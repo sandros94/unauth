@@ -12,7 +12,7 @@ This document specifies the UnAuthZ model. It defines the statements an applicat
 
 The model does not define how statements are kept, who may write them, how grants are transported, or any programming interface. Those belong to the application.
 
-Three design choices run through the whole text. Nothing is found by scanning: a place is addressed by one key compared byte by byte, and a permission is looked up under a fixed few spellings, its own and the wildcards that include it. Time only ever ends statements: a statement may end, nothing starts later, so what grants carry is exact from the moment they are issued until someone writes. And a read looks only for what it asks: which carried values can bear on a question follows from the catalog alone, so an engine never needs to parse what does not relate to it.
+Three design choices run through the whole text. Nothing is found by scanning: a place is addressed by one key compared byte by byte, and a permission is looked up under a fixed few spellings, its own and the wildcards that include it. Time only ever ends statements: a statement may end, nothing starts later, so what grants carry is exact from their time of issue on, until someone writes. And a read looks only for what it asks: which carried values can bear on a question follows from the catalog alone, so an engine never needs to parse what does not relate to it.
 
 ## 2. Conventions and notation
 
@@ -20,7 +20,7 @@ The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "S
 
 Place keys, permissions and role entries are given in ABNF [RFC5234] in [Appendix C](#appendix-c-abnf). Grants are a JSON object [RFC8259] under the rules of [Section 8.4](#84-the-grants-object). Procedures are given in the pseudocode notation of [Appendix B](#appendix-b-pseudocode-notation). Examples are JSON or plain prose, they are illustrative and never normative.
 
-Every time in this document, the end of a statement, the time grants are issued, the time of a question, is an integer count of seconds since 1970-01-01T00:00:00Z, ignoring leap seconds, the `NumericDate` of [RFC7519] without fractions. A time is at least 0 and at most 253402300799, the last second of the year 9999, and is written in decimal with no leading zero. The cap lies within the integers on whose value JSON implementations agree exactly [RFC8259], and a count of milliseconds, the commonest mistake of unit, exceeds it for every date after 1978 and is refused instead of being read as a far future. Two times compare as integers.
+Every time in this document, the end of a statement, the time grants are issued, the time of a question or of a read, is a `NumericDate` as [RFC7519] defines it: a number of seconds since 1970-01-01T00:00:00Z, ignoring leap seconds, which need not be whole. Two times compare as numbers: one is **earlier** than another when its number is smaller, and **later** when it is greater. **From** a time **on** means at that time and at every later one. The **time of issue** of grants is the time they were issued at, and **at issue** means at that time.
 
 ## 3. Terminology
 
@@ -41,15 +41,15 @@ A **statement** is one stored assertion about one subject at one place. Every st
 - `deny`: blocks the subject from the permission in `value` at the place and under it, whatever gives it. Nothing placed lower undoes a deny.
 - `exclude`: takes the permission in `value` out of what the subject holds at the place and under it. About a group, it takes out only what that group gave. About the subject itself, it takes out the permission whichever identifier's statement gave it. A statement placed lower gives the permission back there ([Section 7](#7-decision-making)).
 
-`value` is a permission, with wildcards allowed, for `allow`, `deny` and `exclude`, and a role name for `assign`. `place` MAY be absent: an absent place is the root, so an application without places writes none. Present, it is the text of a key ([Section 6](#6-place)). Nothing else stands for the root: a statement whose place is present and is not text is malformed ([Section 11](#11-errors)). `expiresAt`, when present, is the time at which the statement ends. A statement is identified by its kind, its subject, its value and its place: at most one statement exists with a given identity, and only its end can change ([Section 10](#10-changing-statements)).
+`value` is a permission, with wildcards allowed, for `allow`, `deny` and `exclude`, and a role name for `assign`. `place` MAY be absent: an absent place is the root, so an application without places writes none. Present, it is the text of a key ([Section 6](#6-place)). Nothing else stands for the root: a statement whose place is present and is not text is malformed ([Section 11](#11-errors)). `expiresAt`, when present, is the statement's **end**: the time at which it ends. A statement is identified by its kind, its subject, its value and its place: at most one statement exists with a given identity, and only its end can change ([Section 10](#10-changing-statements)).
 
-A statement is **live** at a given time when it has no `expiresAt` or `expiresAt` is later than that time. A statement with no `expiresAt` is **permanent**. Nothing in the model starts at a later time: time only ever ends statements.
+A statement is **live** at a given time when it has no end or its end is later than that time, and it has **ended** from its end on. A statement with no end is **permanent**, and one with an end is **dated**. Nothing in the model starts at a later time: time only ever ends statements.
 
-A **role** is a named list of **entries**, defined once and independent of any place. An entry names a permission, names another role, or, prefixed with `-`, is an **exclusion** that removes what it names from what the other entries give. The same role can be assigned at many places. A role declared in the catalog is a **preset**. A role kept in data is a **stored role**: a name and its entries, which the application keeps and hands to an engine with the statements that assign it. [Section 7.1](#71-role-resolution) defines how a role resolves to permissions.
+A **role** is a named list of **entries**, defined once and independent of any place. An entry names a permission, names another role, or, prefixed with `-`, is an **exclusion** that removes what it names from what the other entries give. The same role can be assigned at many places. A role declared in the catalog is a **preset**. A role kept in data is a **stored role**: a name and its entries, which the application keeps and hands to an engine with the statements that assign it. A role's **name** is an identifier the application chooses, as it chooses a subject's. The model compares names byte by byte and reads nothing in one, and a role has no other identity: an application that keeps the stored roles of several tenants gives each a name that holds its tenant. [Section 7.1](#71-role-resolution) defines the form of a name and how a role resolves to permissions.
 
 A **question** is one permission at one **target** place, asked for a subject, of the statements that apply to it, its own and those of the groups it belongs to, at one **time**: "may Alice, a member of `acme-team`, `event:manage` at `/org=org-1`, now?". A statement **relates to** a question when it can change its answer. A **decision** is the answer to a question together with its reason: allowed or not, and which statement determined it ([Section 7](#7-decision-making)).
 
-A subject's **grants** are what the statements about the subject and about its groups amount to, written in a form that is carried outside the statements and read without them. Grants are issued at one time and hold a copy of every statement that can relate to a question about the subject, each with its end, so that a read at any later time answers as the statements would, until someone writes. Grants are issued for one or more **bases**, the places they speak for. A target under no base is **not covered**, and a read says so instead of answering. Several grants of one subject read together are **sets**. [Section 8](#8-grants) defines what grants hold, how they are issued and read, and the object that carries them.
+A subject's **grants** are what the statements about the subject and about its groups amount to, written in a form that is carried outside the statements and read without them. Grants are issued at one time and hold a copy of every statement that can relate to a question about the subject, each with its end, so that a read from their time of issue on answers as the statements would, until someone writes. Grants are issued for one or more **bases**, the places they speak for. A target under no base is **not covered**, and a read says so instead of answering. Several grants of one subject read together are **sets**. [Section 8](#8-grants) defines what grants hold, how they are issued and read, and the object that carries them.
 
 ### 3.1. What an engine computes
 
@@ -70,7 +70,7 @@ An engine offers the operations below. Each takes everything it needs as input, 
 
 What the model guarantees, in one place. Each row is a consequence of the sections named with it, which hold the rules and the procedures and cite a row by its identifier where they state it. Every row is about what an engine computes from what it is handed. None is about what an application writes, or about what it leaves out of what it hands over ([Section 9](#9-what-an-engine-is-handed), [Section 10](#10-changing-statements)).
 
-Canonical forms. Permissions, place keys and times each have exactly one text form, defined in this document. That form is the only one an engine reads or writes. Any other representation that a store, an application or a carrier uses, a column layout, a numeric id, a compressed token, MUST round-trip to the canonical form without loss, so that two things are equal exactly when their canonical forms are equal ([Section 6](#6-place)).
+Canonical forms. Permissions and place keys each have exactly one text form, defined in this document. That form is the only one an engine reads or writes. Any other representation that a store, an application or a carrier uses, a column layout, a numeric id, a compressed token, MUST round-trip to the canonical form without loss, so that two things are equal exactly when their canonical forms are equal ([Section 6](#6-place)). A time is a number and is compared as one ([Section 2](#2-conventions-and-notation)).
 
 Grants are one JSON object whose members this document defines ([Section 8.4](#84-the-grants-object)). The order of its members and lists carries no meaning, an engine ignores the members it does not know at the top of the object, and an engine reads the grants any other engine issued. This is what lets grants fit a size-constrained carrier such as a cookie-borne token without the model knowing about carriers at all.
 
@@ -85,14 +85,14 @@ What an engine guarantees ([Section 7](#7-decision-making), [Section 5.1](#51-im
 | G5 | Statements at places not covering the target, and statements that do not relate to the permission asked, never influence the answer. |
 | G6 | The same statements, the same question and the same time give the same answer. A question has one time, fixed when it is asked. |
 | G7 | The depth of a place never ranks an allow against an allow, nor anything against a deny: allows add up along the chain and a deny blocks from any covering place. Depth matters to an exclusion alone: it takes out what its own place and wider places give, and what a narrower place gives stands. |
-| G8 | Grants issued at a time answer, for every target they cover and at every later time, exactly as the statements live at issue would answer at that time, with the stored roles and the preset copies as the grants hold them, and everything else as the catalog in force declares it: the permissions, the implications, the structure, and the presets the grants name without a copy ([Section 8.3](#83-reading)). Under the catalog of issue that is the answer of the statements. A target outside every base is reported as not covered, never as denied. |
+| G8 | Grants answer, for every target they cover and from their time of issue on, exactly as the statements live at issue would answer at the time of the read, with the stored roles and the preset copies as the grants hold them, and everything else as the catalog in force declares it: the permissions, the implications, the structure, and the presets the grants name without a copy ([Section 8.3](#83-reading)). Under the catalog of issue that is the answer of the statements. A target outside every base is reported as not covered, never as denied. |
 | G9 | A role that cannot be resolved gives nothing, and so does every role that names it, with or without `-`: a role that no longer exists, and a role on a cycle of references. An entry that names such a role is never skipped, since skipping an exclusion would widen the role. |
 
 ## 5. Catalog
 
 The catalog is the vocabulary an engine holds without a store. It declares the permissions the application recognises, the implications between them, the presets, and the structure of places when the application chooses to declare it ([Section 6](#6-place)). An application defines it in code or loads it as data ([Section 5.2](#52-catalog-data-and-fingerprint)), and an engine reads it as it was given. Nothing in a catalog is asked of a store.
 
-A resource, an action, a role name and a level of the structure ([Section 6](#6-place)) are each one **token**: a lowercase ASCII letter followed by at most thirty-one lowercase letters, digits, `-` or `_`, as [Appendix C](#appendix-c-abnf) gives it. A permission is a resource and an action joined by `:`. This spelling is the canonical form of [Section 4](#4-invariants), compared byte by byte, and there is no other: `Report:read` is not a permission in another form, it is refused. An application whose vocabulary is spelled otherwise maps it onto tokens where it defines the catalog.
+A resource, an action and a level of the structure ([Section 6](#6-place)) are each one **token**: a lowercase ASCII letter followed by any number of lowercase letters, digits, `-` or `_`, as [Appendix C](#appendix-c-abnf) gives it. A role name has a form of its own ([Section 7.1](#71-role-resolution)). A permission is a resource and an action joined by `:`. This spelling is the canonical form of [Section 4](#4-invariants), compared byte by byte, and there is no other: `Report:read` is not a permission in another form, it is refused. An application whose vocabulary is spelled otherwise maps it onto tokens where it defines the catalog.
 
 A permission not in the catalog is **unknown**. An engine MUST refuse an unknown permission in the catalog itself, in a question, and in a statement or a stored role it is asked to validate ([Section 10](#10-changing-statements)). A statement or a stored role read from a store that names an unknown permission, because the catalog changed after it was written or because it was written without validation, is **inert**: an allow or an exclusion of it gives or removes nothing, a deny of it blocks nothing, and the rest of the statement or role applies as written. Grants are read the same way: what they name that the catalog in force does not declare is inert too ([Section 8.3](#83-reading)). Whether such a statement is rewritten or removed is the application's.
 
@@ -100,7 +100,7 @@ This document reserves no name. No permission, no role and no subject means anyt
 
 The wildcard `*` MAY stand for the resource (`*:read`), for the action (`event:*`) or for both. The wildcard for every permission is written `*`. `*:*` is not a spelling of it, and an engine MUST refuse it. A wildcard resolves, at the time of the check, to every permission the catalog declares that matches it: `*:read` is every declared permission whose action is `read`, not every resource crossed with `read`. A catalog that grows is therefore covered without a new write. A wildcard that matches no declared permission is unknown, as a permission not in the catalog is. Wildcards are legal in statements and in role entries, never in a question or in an implication. No other pattern is recognised.
 
-An engine MUST refuse a catalog that declares the same permission twice, a name that is not a token, an implication whose permissions are not both concrete and declared, a cycle of implications, since two permissions that imply each other are one permission, a structure that declares no level, which `false` says, or in which a level sits under a level that itself sits nowhere, or a preset that references a stored role or breaks a rule of [Section 7.1](#71-role-resolution). A refused catalog defines nothing: an engine has a catalog or has none.
+An engine MUST refuse a catalog that declares the same permission twice, a resource, an action or a level that is not a token, a preset under a name that is not a role name, an implication whose permissions are not both concrete and declared, a cycle of implications, since two permissions that imply each other are one permission, a structure that declares no level, which `false` says, or in which a level sits under a level that itself sits nowhere, or a preset that references a stored role or breaks a rule of [Section 7.1](#71-role-resolution). A refused catalog defines nothing: an engine has a catalog or has none.
 
 An engine derives from the catalog a **fingerprint** that grants carry, so that a read knows whether they were issued under another catalog, and which part of it differs ([Section 5.2](#52-catalog-data-and-fingerprint)).
 
@@ -194,7 +194,7 @@ In the example, the chain of `/org=acme/unit=u7` is itself, `/org=acme` and `/`.
 
 ## 7. Decision making
 
-A question is asked for one subject, of the statements that apply to it: those about the subject itself, and those about every group it belongs to, as the application's source of memberships knows them at that moment. The application reads them, and MAY look the memberships up in the same read ([Section 9](#9-what-an-engine-is-handed)). An engine is handed those statements with the subject's own identifier, and nothing else about groups.
+A question is asked for one subject, of the statements that apply to it: those about the subject itself, and those about every group it belongs to, as the application's source of memberships knows them at the time of the question. The application reads them, and MAY look the memberships up in the same read ([Section 9](#9-what-an-engine-is-handed)). An engine is handed those statements with the subject's own identifier, and nothing else about groups.
 
 An engine takes every statement it is handed as applying to the subject. A statement whose subject is the subject's own identifier is about the subject itself. Any other is about one of its groups, and statements with the same subject are about the same group. That is all an engine knows of groups: it compares identifiers for equality, and knows nothing about who is in which group.
 
@@ -206,7 +206,7 @@ A question is answered from the live statements at the places covering the targe
 
 An engine does not check any other statement either. A question reads the statements at the keys of the chain of its target, compared byte by byte, and of those the assignments and the ones whose value is a spelling it looks up. To find them it reads the place of everything handed in: an absent place is the root, and a text is compared with the keys of the chain. What gives it nothing to compare is refused as malformed ([Section 11](#11-errors)): an item that is not a statement in shape at all, a number, a text or a list for example, and a statement whose place is present and is not text. A text equal to no key of the chain is a statement elsewhere, whatever its spelling. Beyond its place, a statement a question does not read is not checked, whatever it holds, so the cost of a question does not grow with what is handed over beside what it reads ([Section 1](#1-introduction), [Section 13](#13-security-considerations)).
 
-A question has one time, fixed when it is asked: the application gives it, or names the clock an engine reads once before it decides anything. An engine MUST decide every step of the question against that one time (G6). The same holds for issuing, for a read of grants and for the validation of a statement.
+A question has one time, fixed when it is asked: the application gives it, or names the clock an engine reads once before it decides anything. An engine reads a clock at the resolution its language offers, and never coarser than one second. An engine MUST decide every step of the question against that one time (G6). The same holds for issuing, for a read of grants and for the validation of a statement.
 
 First, the denies. If a live deny about the subject or about one of its groups relates to the question, the answer is denied, whatever is given, and nothing more needs to be read (G2, G3). A deny MAY name a wildcard: it then blocks every permission the wildcard expands to, so a deny of `*` at a place blocks the subject from everything at and under that place.
 
@@ -219,7 +219,7 @@ Two consequences follow. A subject denied a permission at a wide place does not 
 The decision names the statement that decided: the deny that blocked, or the allow or assignment whose permissions were left and satisfied the question. When several statements would decide alike, an engine names one of them, and this document does not say which.
 
 ```
-ask(statements, subject, permission, target, now):
+ask(statements, subject, permission, target, t):
   blocking = permission and every permission it implies
   wanted   = permission and every permission that implies it
   for each live deny d in statements at a place on the chain of target:
@@ -238,11 +238,13 @@ ask(statements, subject, permission, target, now):
   return denied
 ```
 
-`given(s)` is the expansion of the permission of an allow, or the `P` of the role of an assignment ([Section 7.1](#71-role-resolution)). `expand` resolves a wildcard against the catalog in force. `removed(X)` is the expansion of `X` together with every permission that implies one of them. A permission in `wanted` satisfies the question, a permission in `blocking` is what a deny must name to block it.
+A statement is live when it is live at `t`, the time of the question. `given(s)` is the expansion of the permission of an allow, or the `P` of the role of an assignment ([Section 7.1](#71-role-resolution)). `expand` resolves a wildcard against the catalog in force. `removed(X)` is the expansion of `X` together with every permission that implies one of them. A permission in `wanted` satisfies the question, a permission in `blocking` is what a deny must name to block it.
 
 A question names one permission at one target. An engine MUST refuse a question that names no permission, an unknown permission or a wildcard. Whether an action needs several permissions, all of them or any of them, at one place or at several, is the application's to decide: it asks one question for each and combines the answers itself. Each answer is exact for its own permission, place and time, and the model says nothing of how answers combine.
 
 ### 7.1. Role resolution
+
+A role name is made of ASCII letters of either case, digits, `-` and `_`, and has no bound on its length ([Appendix C](#appendix-c-abnf)). It never starts with `-`, which marks an exclusion in an entry, and is never made of digits alone, which is how grants write a position ([Section 8.4](#84-the-grants-object)). An identifier the application already keeps for a role, a UUID for example, is therefore a name as it stands. A name has one spelling and is compared byte by byte: `Editor` and `editor` are two roles.
 
 A role entry is read as follows: an entry prefixed with `-` is an exclusion of what follows the prefix, an entry that is `*` or contains `:` names a permission, possibly with wildcards, and any other entry names a role. What follows `-` is read by the same rule, so `-billing:read` excludes a permission and `-ops` excludes a role: everything the role `ops` resolves to is taken out, with every permission that implies one of them. The `-` prefix is legal only inside a role definition. The order of entries carries no meaning. An exclusion that removes nothing has no effect. A role with no entries is valid and gives nothing. Examples: `support = ["*:read", "-billing:read"]` reads everything except billing, and `manager = ["owner", "-ops"]` holds everything `owner` holds except what `ops` holds. An exclusion removes what it names and every permission that implies it, whether it names a permission or a role, as [Section 5.1](#51-implications) states.
 
@@ -274,12 +276,12 @@ Grants are issued for one subject, at one time, from the statements live at that
 1. **The bases**, the places the grants speak for. The root when none is named. A target under no base is not covered.
 2. **A copy of every statement that can relate to a question** about the subject: its kind, its value as written, its place, and its end when it has one. A permission is kept as written, wildcards included. An assignment is kept as the name of its role, and the **definition** of the role is kept once, as it was written: its entries, with their wildcards, references and exclusions, and the definition of every role it references. Nothing of a role is resolved at issue, so that a read resolves it with the catalog then in force. A stored role always travels with its definition, since a read has no store. A preset travels in one of two ways, the same for every preset of the grants: with a **copy** of its definition, or by its name alone. A copy keeps the preset as it was at issue, whatever a later catalog declares. A name alone makes the grants smaller, and means what the catalog in force declares when they are read ([Section 8.3](#83-reading)). The concrete permissions the grants name are written once, in a table that definitions and entries point into.
 3. **Bundles.** What a group gave the subject is kept together as a **bundle** when that group also has an exclusion in the grants. Every value of the bundle, and the group's exclusion itself, carries the bundle's number, so that the exclusion closes its own bundle and nothing else. Values outside every bundle are the subject's own or came from groups without exclusions, and an exclusion without a number is the subject's own and reaches everything. Denies carry no number. A bundle number never says which group it was, and the numbers are assigned anew at each issue.
-4. **The time they were issued**, so that a read at an earlier time is refused.
+4. **The time they were issued**: their age is counted from it, and a read at an earlier time is refused.
 5. **The revision of this format and the fingerprint of the catalog** they were issued under, so that an engine refuses a format it cannot read, and knows which part of the catalog has changed since.
 
 Grants hold nothing else about the subject: not the names of its groups, not who placed a statement, not statements that had ended at issue, not statements about other subjects. An application MAY add members of its own to the object that carries the grants, and an engine ignores them ([Section 8.4](#84-the-grants-object)).
 
-Grants freeze what the statements held at issue. A statement that ends later ends in the grants too, because its end travels with it: a value whose end has passed does not count, and nothing else changes. A statement placed or removed later is not in the grants: the delay between such a write and the next issue is the application's choice, through where it keeps its session and for how long. An application that accepts no delay asks the statements directly ([Section 7](#7-decision-making)).
+Grants freeze what the statements held at issue. A statement that ends later ends in the grants too, because its end travels with it: a value whose end has passed does not count, and nothing else changes. A statement placed or removed later is not in the grants: the delay between such a write and the next issue is the application's choice, through the maximum age it gives its reads ([Section 8.3](#83-reading)) and the lifetime of the carrier it chose. An application that accepts no delay asks the statements directly ([Section 7](#7-decision-making)).
 
 Membership is frozen too. Grants reflect the groups the subject was in when they were issued. Joining or leaving a group afterwards changes nothing until new grants are issued.
 
@@ -297,9 +299,11 @@ Two engines issuing from the same statements for the same subject, bases and tim
 
 ### 8.3. Reading
 
-A read takes grants, one permission, one target and one time, and gives one of three answers: **allowed**, **denied**, or **not covered**. It refuses instead of answering when their format revision is not the engine's own, when the time of the question is earlier than the time of issue, or when something it reads is malformed ([Section 11](#11-errors)). A refusal is not an answer, and the model does not say what the application does next.
+A read takes grants, one permission, one target and one time, and gives one of three answers: **allowed**, **denied**, or **not covered**. It refuses instead of answering when their format revision is not the engine's own, when the time of the read is earlier than the time of issue, when the grants are older than the maximum age the application gave, or when something it reads is malformed ([Section 11](#11-errors)). A refusal is not an answer, and the model does not say what the application does next.
 
-The clock that reads grants is rarely the clock that issued them: another server reads them, or a browser. The application MAY therefore give a read a **clock tolerance**: a count of seconds by which the clock that reads may be off from the clock that issued, in either direction, as [RFC7519] allows for the times of a token. Under a clock tolerance `T`, a read at a time `t` refuses grants as issued in the future only when `t + T` is earlier than their time of issue, which serves a clock that runs behind, and `live(e, t)` below holds while `e + T` is later than `t`, which serves a clock that runs ahead: an end counts `T` later, for a deny and an exclusion as for an allow. A read earlier than the time of issue answers from what the grants hold. This document names no clock tolerance, and none applies unless the application gives one. The same tolerance goes wherever an engine refuses grants as issued in the future. A question asked of statements, the issuing of grants and a validation take none: each has one clock, and an application that wants another time there gives that time ([Section 7](#7-decision-making)). G8 is stated without a clock tolerance: under one, a read and a question asked of the statements at the same time MAY differ on what ended less than `T` before it.
+The clock that reads grants is rarely the clock that issued them: another server reads them, or a browser. The application MAY therefore give a read a **clock tolerance**: a count of seconds by which the clock that reads may be off from the clock that issued, in either direction, as [RFC7519] allows for the times of a token. Under a clock tolerance `T`, a read at a time `t` refuses grants as issued in the future only when `t + T` is earlier than their time of issue, which serves a clock that runs behind, and `live(e, t)` below holds while `e + T` is later than `t`, which serves a clock that runs ahead: an end counts `T` later, for a deny and an exclusion as for an allow. A read earlier than the time of issue answers from what the grants hold. This document names no clock tolerance, and none applies unless the application gives one. The same tolerance goes wherever an engine refuses grants as issued in the future. A question asked of statements, the issuing of grants and the validation of a statement take none: each has one clock, and an application that wants another time there gives that time ([Section 7](#7-decision-making)). G8 is stated without a clock tolerance: under one, a read and a question asked of the statements at the same time MAY differ on what ended less than `T` before it.
+
+The application MAY also give a read a **maximum age**: a count of seconds. The **age** of grants at a time `t` is `t` less their time of issue. Under a maximum age `M`, grants answer while their time of issue plus `M` is later than `t`, as a statement that ends then is live, and a read at `t` refuses them as too old otherwise. A clock tolerance `T` moves that end as it moves every other: grants are then too old only when their time of issue plus `M` plus `T` is not later than `t`. This document names no maximum age, and none applies unless the application gives one. A maximum age goes wherever a clock tolerance does. It bounds the delay of [Section 8.5](#85-when-grants-are-issued-again).
 
 A read looks only for what it asks ([Section 1](#1-introduction)). It reads the revision, the fingerprint, the time of issue and the bases, then the entries under the values it looks up, with their items, then the definitions of the roles it resolves. It checks the form of what it reads and of nothing else, so its cost does not grow with what the grants hold beside that. Checking a whole object is another operation, for where the application receives one ([Section 8.4](#84-the-grants-object)).
 
@@ -312,7 +316,8 @@ A role is looked up by name too: the entries a read tries are those named after 
 ```
 read(grants, p, target, t):
   refuse when grants are of another format revision
-  refuse when t < issue time of grants
+  refuse when t is earlier than the time of issue
+  refuse when a maximum age M is given and not live(time of issue + M, t)
   refuse when anything read below is malformed
   if no base covers target: return not covered
   for each deny (value v, place P, end e) with v a spelling of blocking(p):
@@ -327,10 +332,10 @@ read(grants, p, target, t):
         return allowed, that value
   return denied
 
-live(e, t): e is absent, or e > t
+live(e, t): e is absent, or e is later than t
 ```
 
-This read gives the answer of the walk of [Section 7](#7-decision-making): a given value counts when it is live, its place covers the target, and no live exclusion that applies to it sits at its place or under it on the chain. A deny on a group blocks every member, so denies belong to no bundle. For every covered target the grants and the statements live at issue agree at every time under the catalog of issue (G8), and the two readings never diverge before someone writes.
+This read gives the answer of the walk of [Section 7](#7-decision-making): a given value counts when it is live, its place covers the target, and no live exclusion that applies to it sits at its place or under it on the chain. A deny on a group blocks every member, so denies belong to no bundle. For every covered target the grants and the statements live at issue agree from the time of issue on under the catalog of issue (G8), and the two readings never diverge before someone writes.
 
 **Under another catalog.** A read compares the two segments of the fingerprint the grants carry with those of the catalog in force ([Section 5.2](#52-catalog-data-and-fingerprint)). The two segments do not weigh the same, because a preset is written in permissions and never the reverse.
 
@@ -346,7 +351,7 @@ Several sets of one subject MAY be read together, for example a small set for th
 
 ### 8.4. The grants object
 
-Grants are written as one JSON object [RFC8259]. An engine reads the members below and ignores any other member of the object, so an application MAY add members of its own beside them, as a token carries claims of several kinds [RFC7519]. Inside the members below nothing else is allowed. The order of members, of lists and of items carries no meaning, and neither does whitespace. Every number is an integer.
+Grants are written as one JSON object [RFC8259]. An engine reads the members below and ignores any other member of the object, so an application MAY add members of its own beside them, as a token carries claims of several kinds [RFC7519]. Inside the members below nothing else is allowed. The order of members, of lists and of items carries no meaning, and neither does whitespace. Every number is an integer, except a time ([Section 2](#2-conventions-and-notation)).
 
 - `v`: the revision of this format, the string `"1"` for this document. A later revision of this document raises it only when a read of grants written under the earlier one would differ.
 - `ct`: the fingerprint of the catalog the grants were issued under, its two segments joined by `.` ([Section 5.2](#52-catalog-data-and-fingerprint)).
@@ -360,7 +365,7 @@ Grants are written as one JSON object [RFC8259]. An engine reads the members bel
 
 A **definition** is the list of the entries of a role ([Section 7.1](#71-role-resolution)), in any order. A role entry that names a concrete permission is written as the position of that permission in `pm`, an integer. One that excludes a concrete permission is written as `-` followed by that position, a string. Every other role entry is written as it is in the role, a string: a pattern, a role name, or `-` followed by either. A concrete permission is never written by its name in a definition.
 
-A position is counted from 0. Where it is written in a string or as a member name, it is written in decimal digits, with no sign and no leading zero. No name can be taken for a position, since every token starts with a letter ([Appendix C](#appendix-c-abnf)).
+A position is counted from 0. Where it is written in a string or as a member name, it is written in decimal digits, with no sign and no leading zero. No name can be taken for a position: a permission and a pattern hold a `:` or are `*`, and a role name is never made of digits alone ([Section 7.1](#71-role-resolution)).
 
 An entry is an object with up to three members: `a` for what is given, `d` for what is denied, `x` for what is taken out. `d` and `x` appear only in entries whose name is a permission or a pattern. Each member is a list of **items**, and an item is a list of up to three elements: the index of the place in `pl`, or `null` for the root, then the end, or `null` when permanent, then the bundle number. Trailing elements that are `null` MAY be omitted, so `[]` is the root with no end and no bundle, `[3]` is the fourth place of `pl`, `[3,1794819600]` adds an end, and `[null,null,2]` is the root in bundle 2. Each item is read on its own, so the same item written twice changes nothing. An entry with no member, and a member with no item, say nothing and are not refused.
 
@@ -373,9 +378,11 @@ Grants are well formed when all of the following hold. An engine asked to **vali
 - `ps` and `sr` share no name. Every name in them is a role name, and every definition holds role entries in the form above and nothing else, with positions that exist in `pm`.
 - Every name in `nt` is a pattern, a role name, or a permission: its name where the grants hold no `pm`, a position that exists in `pm` where they hold one.
 - Every entry holds `a`, `d` or `x` and nothing else, with `d` and `x` only under a permission or a pattern.
-- Every item holds at most three elements: a place index that exists in `pl` or `null`, an end that is a time or `null`, and a bundle number or `null`. A bundle number is an integer from 1 to the largest value a time may take, and an item of `d` holds none.
+- Every item holds at most three elements: a place index that exists in `pl` or `null`, an end that is a time or `null`, and a bundle number or `null`. A bundle number is an integer from 1 to 9007199254740991, the largest on whose value JSON implementations agree exactly [RFC8259], and an item of `d` holds none.
 
 These checks are about form alone. Whether the catalog in force knows a permission, a pattern, a place or a role that the grants name is not one of them: what it does not know is inert or gives nothing ([Section 8.3](#83-reading)).
+
+An engine asked to validate grants then checks their time of issue as a read does, under the clock tolerance and the maximum age it is given ([Section 8.3](#83-reading)).
 
 Grants that hold only some of the entries are grants too. An application MAY hand an engine the entries a question relates to and nothing else, with the tables they point into, and the engine validates what it is handed ([Section 9](#9-what-an-engine-is-handed)).
 
@@ -463,9 +470,9 @@ An application MAY carry grants in any other form, abbreviated, compressed or sp
 
 ### 8.5. When grants are issued again
 
-Grants need no reissue for an expiry: every end travels with its value. They are issued again when the statements about the subject or its groups change by a write, when the subject's groups change, when a stored role they hold is edited, when the catalog changes what they rest on, or when the application moved or removed places they cover ([Section 10](#10-changing-statements)). For the catalog an engine gives the signal ([Section 8.3](#83-reading)): a read tells of diverged roles, and goes on answering with them for as long as the application accepts what they give. Grants that name their presets without copies follow the catalog, and need no reissue when a preset changes. For the others the application decides, from the delay it accepts and the lifetime it gives its session, and it MAY record when statements last changed, to compare with `at` where a read happens anyway.
+Grants need no reissue when a statement ends: every end travels with its value. They are out of date when the statements about the subject or its groups change by a write, when the subject's groups change, when a stored role they hold is edited, when the catalog changes what they rest on, or when the application moves or removes places they cover ([Section 10](#10-changing-statements)). For the catalog an engine gives the signal ([Section 8.3](#83-reading)): a read tells of diverged roles, and goes on answering with them for as long as the application accepts what they give. Grants that name their presets without copies follow the catalog, and need no reissue when a preset changes. Of every other change grants tell nothing. The application decides the delay it accepts and gives it to its reads as their maximum age ([Section 8.3](#83-reading)). Grants older than that are refused, and the application issues them again. It MAY issue them again sooner, where it makes one of these changes itself. Where it accepts no delay, it asks the statements ([Section 8.1](#81-what-grants-hold)).
 
-Grants have no end of their own. They answer for as long as their carrier lives, and the lifetime of the carrier is the longest any of these delays can be.
+Grants have no end of their own. Without a maximum age they answer for as long as their carrier lives, and the lifetime of the carrier is then the longest any of these delays can be.
 
 ## 9. What an engine is handed
 
@@ -481,7 +488,7 @@ What is left out changes an answer in one direction or the other. An allow or an
 
 An engine compares keys, permissions and subjects byte by byte and reads their canonical form only ([Section 4](#4-invariants)). A read that folds case, ignores punctuation or matches by a pattern hands an engine the statements of another place or of another subject. The places under a place are found by the range of keys that [Section 6](#6-place) gives, never by a pattern match, since a canonical key may hold characters that a pattern reads as wildcards. A question finds its statements by that same comparison: a statement written under another spelling of a key on the chain is not at that key, is not read, and is not reported ([Section 13](#13-security-considerations)).
 
-The time of a question is the one the application gave, or the clock the engine read once ([Section 7](#7-decision-making)). An application that leaves ended statements out of what it reads uses that same time, never the clock of its store. A statement that has ended counts for nothing from then on and MAY be dropped.
+The time of a question is the one the application gave, or the clock the engine read once ([Section 7](#7-decision-making)). An application that leaves ended statements out of what it reads uses that same time, never the clock of its store. A statement that has ended counts for nothing and MAY be dropped.
 
 A statement whose place no longer exists in the application is not an error: an engine never asks whether a place exists.
 
@@ -510,12 +517,13 @@ An engine refuses rather than guesses. Every refusal names one of the reasons be
 - **invalid catalog**: the catalog breaks a rule of [Section 5](#5-catalog). The engine has no catalog.
 - **unknown permission**: a permission not in the catalog, in a question, or in a statement or a stored role being validated. Statements read from a store that name one are inert, and so are grants that do, never an error ([Section 5](#5-catalog)).
 - **outside the structure**: a canonical key that does not fit the structure, in a question, in a base or in a statement being validated. Statements read from a store at such a key are inert, and so is such a key in grants, never an error ([Section 6](#6-place)).
-- **malformed**: a key, a permission, a pattern, a role entry or a time that does not match its canonical form, `*:*` and a non-canonical key included, in what an operation reads, an item handed over as a statement that is not one in shape at all or whose place is present and is not text ([Section 7](#7-decision-making)), and grants that fail a check of [Section 8.4](#84-the-grants-object), in a validation of the whole or in the part a read meets.
+- **malformed**: a key, a permission, a pattern or a role entry that does not match its canonical form, `*:*` and a non-canonical key included, and a time that is not a `NumericDate`, in what an operation reads, an item handed over as a statement that is not one in shape at all or whose place is present and is not text ([Section 7](#7-decision-making)), and grants that fail a check of [Section 8.4](#84-the-grants-object), in a validation of the whole or in the part a read meets.
 - **invalid question**: no permission, or a wildcard.
 - **invalid role**: a stored role being validated that references an unknown role or holds a cycle ([Section 7.1](#71-role-resolution)), a statement being validated that assigns a role that is neither a preset nor among the stored roles handed in, and two stored roles of one name, when a question reads that name and whenever a role or a statement is validated or grants are issued.
 - **already ended**: a statement being validated whose end is not later than the time of the validation.
 - **other format**: grants whose revision is not the engine's own.
 - **issued in the future**: grants whose time of issue is later than the time of the read, by more than its clock tolerance when the application gives one ([Section 8.3](#83-reading)).
+- **too old**: grants whose time of issue plus the maximum age the application gave is not later than the time of the read, its clock tolerance added when it gives one ([Section 8.3](#83-reading)).
 
 ## 12. Limitations
 
@@ -555,7 +563,7 @@ What the model does not do, with what an application does instead.
 
 **One spelling per name.** Two spellings of one accented name are two places, and a deny placed at one is missed at the other. An application MUST bring every name to one form before it becomes a value in a key.
 
-**Clock and unit.** A read lifts an expired deny or exclusion on its own. A clock that runs ahead lifts them early, and a time counted in the wrong unit lifts them at once or never. An engine refuses a time above the cap of [Section 2](#2-conventions-and-notation), which a count of milliseconds exceeds. Every time in the model is an integer count of seconds ([Section 2](#2-conventions-and-notation)), and an engine applies no clock tolerance of its own. The one an application gives a read of grants ([Section 8.3](#83-reading)) moves denies and allows alike: a dated allow lasts that much longer, and so does a dated deny. An application keeps it small, [RFC7519] speaks of no more than a few minutes, and sizes it for the clocks it knows: a browser's may be off by any amount. A question asked of statements takes no clock tolerance, and an application that wants one there gives an earlier time.
+**Clock and unit.** A read lifts an ended deny or exclusion on its own. A clock that runs ahead lifts them early, and a time counted in the wrong unit lifts them at once or never. An engine cannot tell a wrong unit: a count of milliseconds is a `NumericDate` too, of a far future. Every time in the model is a count of seconds ([Section 2](#2-conventions-and-notation)), and the unit of a time is the application's to get right where it writes one. An engine applies no clock tolerance of its own. The one an application gives a read of grants ([Section 8.3](#83-reading)) moves denies and allows alike: a dated allow lasts that much longer, so does a dated deny, and so do grants under a maximum age. An application keeps it small, [RFC7519] speaks of no more than a few minutes, and sizes it for the clocks it knows: a browser's may be off by any amount. A question asked of statements takes no clock tolerance, and an application that wants one there gives an earlier time.
 
 **A deny restricts an identity, not content.** A subject denied a permission still obtains whatever the application serves without identification, by asking from another browser, another device or another network. An application that needs content kept from someone MUST NOT serve that content to requests that do not identify themselves.
 
@@ -571,11 +579,11 @@ What the model does not do, with what an application does instead.
 
 **The catalog is authority.** Changing the catalog changes what subjects hold without any statement being written. A new permission falls under every wildcard that matches it, a new implication widens what every statement naming it gives or blocks, and an edited preset changes for everyone assigned it. No rule of this document checks a change of the catalog. An application SHOULD review one as it would a change to the statements.
 
-**Copies of presets outlive a change of the catalog.** Grants that hold copies answer with the presets as they were at issue, whatever the catalog declares since ([Section 8.3](#83-reading)). A catalog that takes a permission out of a preset, or removes the preset, reaches those grants only when they are issued again. A read says which roles have diverged and does nothing about it. An application that changes a preset to take something away issues the grants again before it relies on the change, or carries presets by name, which follow the catalog at once. A stored role held under a name that a later catalog gives to a preset is read as the stored role, and told as diverged the same way. Grants have no end of their own, so the delay lasts at most as long as their carrier ([Section 8.5](#85-when-grants-are-issued-again)).
+**Copies of presets outlive a change of the catalog.** Grants that hold copies answer with the presets as they were at issue, whatever the catalog declares since ([Section 8.3](#83-reading)). A catalog that takes a permission out of a preset, or removes the preset, reaches those grants only when they are issued again. A read says which roles have diverged and does nothing about it. An application that changes a preset to take something away issues the grants again before it relies on the change, or carries presets by name, which follow the catalog at once. A stored role held under a name that a later catalog gives to a preset is read as the stored role, and told as diverged the same way. Grants have no end of their own, so the delay lasts at most as long as the maximum age the application gives its reads, or as their carrier when it gives none ([Section 8.5](#85-when-grants-are-issued-again)).
 
 **Keys have no bound in the model.** An engine checks a key against its grammar, and against the structure when the catalog declares one, before computing anything. A structure in which no level nests under itself bounds the depth of every key. A value has no bound, and neither has the depth where a level nests under itself, so an application MAY refuse keys over a length or depth it declares, so that a hostile request cannot hand it a chain of thousands of places.
 
-**Roles have no bound in the model.** A stored role may hold any number of entries and nest other roles to any depth, and an engine resolves it whatever its size. Every question that reaches such a role pays for its size. An application that lets its users write roles MAY refuse one over a number of entries or a depth of nesting it declares, when the role is written, as it may for the keys of places.
+**Roles have no bound in the model.** A stored role may bear a name of any length, hold any number of entries and nest other roles to any depth, and an engine resolves it whatever its size. Every question that reaches such a role pays for its size. An application that lets its users write roles MAY refuse one over a length of name, a number of entries or a depth of nesting it declares, when the role is written, as it may for the keys of places.
 
 **Gate writes on the statements.** Grants keep answering as the statements stood when they were issued ([Section 8.1](#81-what-grants-hold)), so a subject whose permission to write was removed a minute ago still holds it in grants issued before. An application that gates a write asks the statements, which the write touches anyway.
 
@@ -660,30 +668,26 @@ literal     = ALPHA / DIGIT / "-" / "." / "_" / "~"
             / ";" / "=" / ":" / "@"
 pct-encoded = "%" uphex uphex
 uphex       = DIGIT / %x41-46
-token       = lowalpha *31( lowalpha / DIGIT / "-" / "_" )
+token       = lowalpha *( lowalpha / DIGIT / "-" / "_" )
 lowalpha    = %x61-7A
 ```
 
-ALPHA and DIGIT are defined in [RFC5234]. `token` is shared with permissions and role names below. `level` never matches `=`, so a segment ends its level at its first `=` and no key parses in two ways. The grammar alone admits keys that are not canonical. A key is canonical when, in addition, `pct-encoded` appears only for an octet that `literal` does not match, and the octets of each value once decoded form valid UTF-8 [RFC3629]. Whether a canonical key fits the structure is a separate check ([Section 6](#6-place)). Every canonical key is a `path-absolute` of [RFC3986].
+ALPHA and DIGIT are defined in [RFC5234]. `token` is shared with permissions below. `level` never matches `=`, so a segment ends its level at its first `=` and no key parses in two ways. The grammar alone admits keys that are not canonical. A key is canonical when, in addition, `pct-encoded` appears only for an octet that `literal` does not match, and the octets of each value once decoded form valid UTF-8 [RFC3629]. Whether a canonical key fits the structure is a separate check ([Section 6](#6-place)). Every canonical key is a `path-absolute` of [RFC3986].
 
 Permissions and role entries ([Section 5](#5-catalog), [Section 7.1](#71-role-resolution)):
 
 ```
 permission  = token ":" token
 pattern     = "*" / token ":" "*" / "*" ":" token / permission
-role-name   = token
+role-name   = ( ALPHA / "_" ) *namechar
+            / 1*DIGIT ( ALPHA / "_" / "-" ) *namechar
+namechar    = ALPHA / DIGIT / "-" / "_"
 role-entry  = pattern / role-name / "-" ( pattern / role-name )
 ```
 
-A `permission` is a `pattern` without `*`. Every `permission`, `pattern` and `role-name` has exactly one spelling, so each is canonical as written. `*:*` is not a `pattern`.
+A `permission` is a `pattern` without `*`. Every `permission`, `pattern` and `role-name` has exactly one spelling, so each is canonical as written. `*:*` is not a `pattern`. A `role-name` never starts with `-` and is never made of digits alone, so a `role-entry` reads in one way and no name is taken for a position in grants ([Section 8.4](#84-the-grants-object)).
 
-Times ([Section 2](#2-conventions-and-notation)):
-
-```
-time        = "0" / ( %x31-39 *DIGIT )
-```
-
-A `time` is an integer count of seconds with no leading zero, at most 253402300799.
+A time ([Section 2](#2-conventions-and-notation)) is a `number` of [RFC8259], and has no grammar of its own in this document.
 
 Grants are a JSON object [RFC8259] with the members of [Section 8.4](#84-the-grants-object).
 
