@@ -18,6 +18,7 @@ import {
   defineOpaqueSession,
   kvSessionStore,
 } from "../../src/session/index.ts";
+import { hashOpaqueToken } from "../../src/token/opaque-token.ts";
 
 interface Data {
   userId: string;
@@ -519,7 +520,7 @@ describe("defineOpaqueSession", () => {
     const event = request();
     await sessions.use(event).update({ userId: "u1" });
     const token = cookieValue(cookieLine(event));
-    expect(entries.get(`s:${token}`)?.ttl).toBe(3600);
+    expect(entries.get(`s:${await hashOpaqueToken(token)}`)?.ttl).toBe(3600);
     expect((await sessions.use(request({ cookie: `__Host-unauth=${token}` })).record).data).toEqual(
       {
         userId: "u1",

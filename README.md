@@ -52,7 +52,7 @@ export async function useAuthSession(event: H3Event) {
 }
 ```
 
-An opaque session with `defineOpaqueSession`: the cookie carries a random token, a store of yours (five verbs over a table, or `kvSessionStore` over any `CacheDriver`) holds the session under it, so sessions can be listed and revoked. Unlike the JWE manager, whose data travels in the cookie, this one reads the store only when asked: `use()` is synchronous, `record` is a promise.
+An opaque session with `defineOpaqueSession`: the cookie carries a random token, a store of yours (five verbs over a table, or `kvSessionStore` over any `CacheDriver`) holds the session under it, so sessions can be listed and revoked. `kvSessionStore` keys each entry by the SHA-256 of the token, and a store of yours should do the same with `hashOpaqueToken` from `unauth/token`: whoever reads the store then holds no session. Unlike the JWE manager, whose data travels in the cookie, this one reads the store only when asked: `use()` is synchronous, `record` is a promise.
 
 ```ts
 import type { H3Event } from "h3";

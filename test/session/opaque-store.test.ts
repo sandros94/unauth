@@ -6,6 +6,7 @@ import {
   kvSessionStore,
   readRecord,
 } from "../../src/session/opaque-store.ts";
+import { hashOpaqueToken } from "../../src/token/opaque-token.ts";
 
 interface Data {
   userId: string;
@@ -98,20 +99,30 @@ describe.each(stores)("%s", (_name, make) => {
 });
 
 describe("kvSessionStore", () => {
-  it("keys by prefix and raw token, with the record's end as ttl", async () => {
+  it("keys by prefix and the token's hash, never the token, with the record's end as ttl", async () => {
     const memory = memoryDriver();
     const store = kvSessionStore<Data>(memory.driver, { prefix: "s:" });
+    const key = `s:${await hashOpaqueToken("tok")}`;
     await store.save("tok", record());
-    expect([...memory.entries.keys()]).toEqual(["s:tok"]);
-    expect(memory.entries.get("s:tok")?.ttl).toBe(3600);
+    expect([...memory.entries.keys()]).toEqual([key]);
+    expect(memory.entries.get(key)?.ttl).toBe(3600);
     await store.touch("tok", { updatedAt: NOW, expiresAt: undefined });
-    expect(memory.entries.get("s:tok")?.ttl).toBeUndefined();
+    expect(memory.entries.get(key)?.ttl).toBeUndefined();
+    await store.rekey("tok", "next", { updatedAt: NOW, expiresAt: undefined });
+    expect([...memory.entries.keys()]).toEqual([`s:${await hashOpaqueToken("next")}`]);
+  });
+
+  it("finds nothing under an entry keyed by the raw token", async () => {
+    const memory = memoryDriver();
+    const store = kvSessionStore<Data>(memory.driver);
+    memory.entries.set("tok", { value: record() });
+    expect(await store.find("tok")).toBeNull();
   });
 
   it("treats junk under a key as a miss", async () => {
     const memory = memoryDriver();
     const store = kvSessionStore<Data>(memory.driver);
-    memory.entries.set("tok", { value: "junk" });
+    memory.entries.set(await hashOpaqueToken("tok"), { value: "junk" });
     expect(await store.find("tok")).toBeNull();
     expect(await store.touch("tok", { updatedAt: NOW, expiresAt: NOW })).toBe(false);
   });
