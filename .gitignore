@@ -1,4 +1,4 @@
-# .gitignore v1.8.2
+# .gitignore v1.8.5
 # https://gist.github.com/Sandros94/7f3dc1539c8f5905c495aa1bb417589c
 
 # Dependencies
@@ -41,6 +41,7 @@ dist-ssr
 !.env.example
 
 # Testing
+.vitest
 reports
 coverage
 *.lcov
@@ -61,6 +62,7 @@ logs
 .agents/worktrees/
 .claude/agent-memory/
 .claude/worktrees/
+.playwright-mcp/
 
 # VSCode
 .history
