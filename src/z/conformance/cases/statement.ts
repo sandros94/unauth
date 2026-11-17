@@ -18,8 +18,10 @@ const twoAuditors: readonly StoredRole[] = [
 
 /** Monday 2026-11-09 09:00 UTC, in seconds: when every case is validated. */
 const VALIDATED_AT = 1794214800;
-/** The last second of the year 9999, the largest time the model allows. */
-const LAST_TIME = 253402300799;
+/** The last second of the year 9999: a time like any other. */
+const YEAR_9999 = 253402300799;
+/** An identifier the application keeps for a stored role, as it stands. */
+const UUID = "3f2a9c1e-7b4d-4e8a-9f60-2c5d8e1b7a43";
 
 const DAY = 86400;
 
@@ -90,8 +92,31 @@ export const statementCases: readonly StatementCase[] = [
     kind: "allow",
     subject: "ann",
     value: "report:read",
-    expiresAt: LAST_TIME,
+    expiresAt: YEAR_9999,
   }),
+  valid("end-a-fraction-later", "An end half a second after the validation", {
+    kind: "allow",
+    subject: "ann",
+    value: "report:read",
+    expiresAt: VALIDATED_AT + 0.5,
+  }),
+  ...(
+    [
+      ["uuid", "a UUID", UUID],
+      ["uuid-uppercase", "a UUID in uppercase", UUID.toUpperCase()],
+      ["leading-digit", "`3f2a-x`, which starts with a digit", "3f2a-x"],
+      ["leading-underscore", "`_ops`, which starts with `_`", "_ops"],
+      ["one-character", "`a`, of one character", "a"],
+      ["uppercase", "`Auditor`, with an uppercase letter", "Auditor"],
+    ] as const
+  ).map(([id, title, name]) =>
+    valid(
+      `assign-stored-named-${id}`,
+      `An assignment of a stored role named ${title}, handed in`,
+      { kind: "assign", subject: "ann", value: name },
+      [{ name, entries: ["report:read"] }],
+    ),
+  ),
   valid("members-of-the-application", "A statement carrying a row id and a note of its own", {
     kind: "allow",
     subject: "ann",
@@ -203,11 +228,26 @@ export const statementCases: readonly StatementCase[] = [
     subject: "ann",
     value: "report:read",
   }),
-  refused("assign-uppercase", "An assignment of a role spelled otherwise", [malformed("value")], {
-    kind: "assign",
-    subject: "ann",
-    value: "Viewer",
-  }),
+  refused(
+    "assign-uppercase",
+    "An assignment of `Viewer`, a role name, though not the preset `viewer`: neither a preset nor handed in",
+    [roleInvalid("value")],
+    { kind: "assign", subject: "ann", value: "Viewer" },
+  ),
+  ...(
+    [
+      ["digits", "a name of digits alone", "7"],
+      ["dash", "a name that starts with `-`", "-viewer"],
+      ["colon", "a name with `:`", "viewer:all"],
+      ["space", "a name with a space", "data analyst"],
+    ] as const
+  ).map(([id, title, value]) =>
+    refused(`assign-${id}`, `An assignment of ${title}`, [malformed("value")], {
+      kind: "assign",
+      subject: "ann",
+      value,
+    }),
+  ),
   refused(
     "assign-with-two-of-one-name",
     "An assignment while two stored roles of one name are handed in: what is handed is refused",
@@ -318,24 +358,24 @@ export const statementCases: readonly StatementCase[] = [
     until(VALIDATED_AT - DAY),
   ),
   refused("end-zero", "An end at time 0", [ended("expiresAt")], until(0)),
-  refused("end-negative", "An end before 1970", [malformed("expiresAt")], until(-1)),
-  refused(
+  refused("end-negative", "An end before 1970: a time, ended", [ended("expiresAt")], until(-1)),
+  valid(
     "end-fraction",
-    "An end with a fraction of a second",
-    [malformed("expiresAt")],
+    "An end with a fraction of a second, after the validation",
     until(VALIDATED_AT + 0.5),
   ),
-  refused(
+  valid(
     "end-milliseconds",
-    "An end counted in milliseconds",
-    [malformed("expiresAt")],
+    "An end counted in milliseconds: a time of a far future, which an engine cannot tell",
     until(VALIDATED_AT * 1000),
   ),
+  valid("end-past-the-cap", "An end one second after the year 9999: a time", until(YEAR_9999 + 1)),
+  refused("end-null", "An end read as `null` from a column", [malformed("expiresAt")], until(null)),
   refused(
-    "end-past-the-cap",
-    "An end one second after the year 9999",
+    "end-not-finite",
+    "An end that is not a finite number",
     [malformed("expiresAt")],
-    until(LAST_TIME + 1),
+    until(Number.POSITIVE_INFINITY),
   ),
   refused(
     "end-string",
@@ -345,10 +385,27 @@ export const statementCases: readonly StatementCase[] = [
   ),
   refused(
     "end-fraction-in-the-past",
-    "An end with a fraction of a second, before the validation: not a time, so not ended either",
-    [malformed("expiresAt")],
+    "An end half a second before the validation: ended",
+    [ended("expiresAt")],
     until(VALIDATED_AT - 0.5),
   ),
+  {
+    ...valid(
+      "end-later-validated-between-two-seconds",
+      "An end half a second past the second, validated a quarter of a second past it: still to come",
+      until(VALIDATED_AT + 0.5),
+    ),
+    at: VALIDATED_AT + 0.25,
+  },
+  {
+    ...refused(
+      "end-passed-validated-between-two-seconds",
+      "The same end, validated three quarters of a second past the second: ended",
+      [ended("expiresAt")],
+      until(VALIDATED_AT + 0.5),
+    ),
+    at: VALIDATED_AT + 0.75,
+  },
   refused(
     "end-string-in-the-past",
     "An end written as text, a day before the validation",

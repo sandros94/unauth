@@ -198,7 +198,8 @@ describe("rolesOf: the names of the roles held at the place asked", () => {
       code: "ERR_AUTHZ_GRANTS_FORMAT",
     });
     expect(refused(() => held(grants, undefined, MONDAY - 1))).toMatchObject({
-      code: "ERR_AUTHZ_GRANTS_FUTURE",
+      code: "ERR_AUTHZ_GRANTS_TIME",
+      cause: { reason: "future" },
     });
     expect(
       refused(() => rolesOf(catalog, grants, undefined, { now, clockTolerance: -1 })),
@@ -212,7 +213,7 @@ describe("rolesOf: the names of the roles held at the place asked", () => {
       { ...grants, nt: { viewer: { a: [[0]] } } },
       { ...grants, nt: { viewer: { d: [[]] } } },
       { ...grants, nt: { viewer: { a: 7 } } },
-      { ...grants, nt: { viewer: { a: [[null, MONDAY * 1000]] } } },
+      { ...grants, nt: { viewer: { a: [[null, String(MONDAY)]] } } },
       { ...grants, nt: { viewer: { a: [[], 7] } } },
       { ...grants, pl: [7], nt: { viewer: { a: [[0]] } } },
       { ...grants, pl: [null], nt: { viewer: { a: [[0]] } } },

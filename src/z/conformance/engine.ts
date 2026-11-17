@@ -55,7 +55,7 @@ export interface ClockOptions {
   now?: () => number;
 }
 
-/** The time of a read of grants, and the clock tolerance the application gives it. */
+/** The time of a read of grants, and the clock tolerance and the maximum age the application gives it. */
 export interface GrantsReadOptions extends ClockOptions {
   /**
    * The clock tolerance of the read, a count of seconds, for a clock that reads grants other than
@@ -64,6 +64,12 @@ export interface GrantsReadOptions extends ClockOptions {
    * and an exclusion as for an allow. None applies when absent.
    */
   clockTolerance?: number;
+  /**
+   * The maximum age of the grants, a count of seconds. Under a maximum age `M` the grants are
+   * refused as too old when their time of issue plus `M`, plus the clock tolerance, is not later
+   * than the time of the read. None applies when absent.
+   */
+  maxAge?: number;
 }
 
 /** A part of grants an application may leave out at issue: `"presets"` carries presets by name alone. */
@@ -116,8 +122,10 @@ export interface Engine {
   /**
    * Validates one whole grants object against every rule of its form, where the application
    * receives one: throws `ERR_AUTHZ_MALFORMED` for a rule that fails, `ERR_AUTHZ_GRANTS_FORMAT`
-   * for another revision, `ERR_AUTHZ_GRANTS_FUTURE` when the clock reads earlier than the issue by
-   * more than the clock tolerance, when one is given.
+   * for another revision, and `ERR_AUTHZ_GRANTS_TIME` with the reason in its `cause`: `future`
+   * when the clock reads earlier than the issue by more than the clock tolerance, when one is
+   * given, `old` when the issue plus the maximum age and the clock tolerance is not later than the
+   * clock.
    */
   assertGrants(catalog: Catalog, value: unknown, options?: GrantsReadOptions): void;
   issueGrants(catalog: Catalog, read: SubjectStatements, options?: IssueGrantsOptions): unknown;

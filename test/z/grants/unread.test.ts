@@ -98,11 +98,11 @@ describe("a read of grants looks only where its question looks (Section 8.3)", (
       "an own `__proto__` entry",
       JSON.parse(JSON.stringify(lea).replace('"nt":{', '"nt":{"__proto__":{"d":[[]]},')),
     ],
-    ["a role name not a token, with no entry under it", { ...lea, sr: { ...lea.sr, Desk: [] } }],
     [
-      "an own `__proto__` copy, with no entry under it",
-      JSON.parse(JSON.stringify(lea).replace('"ps":{', '"ps":{"__proto__":[],')),
+      "a role name with a space, with no entry under it",
+      { ...lea, sr: { ...lea.sr, "front desk": [] } },
     ],
+    ["a role name of digits alone, with no entry under it", { ...lea, sr: { ...lea.sr, "7": [] } }],
     ["a name in both `ps` and `sr`, read as the copy", { ...lea, sr: { ...lea.sr, player: [] } }],
     [
       "a broken copy of a preset the catalog declares, under its own presets",
@@ -122,6 +122,14 @@ describe("a read of grants looks only where its question looks (Section 8.3)", (
     });
   });
 
+  it("answers past an own `__proto__` copy with no entry under it, a role name like any other", () => {
+    const grants: unknown = JSON.parse(
+      JSON.stringify(lea).replace('"ps":{', '"ps":{"__proto__":[],'),
+    );
+    expect(read(grants, send)).toStrictEqual(answer);
+    expect(() => assertGrants(catalog, grants, { now })).not.toThrow();
+  });
+
   const where: [string, unknown][] = [
     [
       "a malformed entry under a value it looks up",
@@ -134,8 +142,8 @@ describe("a read of grants looks only where its question looks (Section 8.3)", (
     ["a deny under a role it tries", { ...lea, nt: { ...lea.nt, viewer: { d: [[]] } } }],
     ["an item it reads pointing nowhere", { ...lea, nt: { ...lea.nt, desk: { a: [[0], [9]] } } }],
     [
-      "an item it reads with an end in milliseconds",
-      { ...lea, nt: { ...lea.nt, desk: { a: [[0, MONDAY * 1000]] } } },
+      "an item it reads with an end written as text",
+      { ...lea, nt: { ...lea.nt, desk: { a: [[0, String(MONDAY)]] } } },
     ],
     ["a deny it reads with a bundle", { ...lea, nt: { ...lea.nt, "0": { d: [[null, null, 1]] } } }],
     [
@@ -153,8 +161,12 @@ describe("a read of grants looks only where its question looks (Section 8.3)", (
     ],
     ["the permission it looks up twice in `pm`", { ...lea, pm: [...lea.pm, "chat:send"] }],
     [
-      "a role name not a token, with an entry under it",
-      { ...lea, sr: { ...lea.sr, Desk: [] }, nt: { ...lea.nt, Desk: { a: [[0]] } } },
+      "a role name with a space, with an entry under it",
+      {
+        ...lea,
+        sr: { ...lea.sr, "front desk": [] },
+        nt: { ...lea.nt, "front desk": { a: [[0]] } },
+      },
     ],
     ["`ps` written as a list", { ...lea, ps: [] }],
     ["`sr` written as a list", { ...lea, sr: [["player"]] }],
@@ -243,7 +255,8 @@ describe("a read of grants looks only where its question looks (Section 8.3)", (
 
   it("refuses the time of issue before entries it would read", () => {
     expect(refused(() => read({ ...lea, nt: [] }, send, MONDAY - 1))).toMatchObject({
-      code: "ERR_AUTHZ_GRANTS_FUTURE",
+      code: "ERR_AUTHZ_GRANTS_TIME",
+      cause: { reason: "future" },
     });
     expect(
       refused(() => assertGrants(catalog, { ...lea, nt: [] }, { now: () => (MONDAY - 1) * 1000 })),

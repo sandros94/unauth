@@ -1,5 +1,5 @@
 import type { CompiledCatalog } from "../compiled.ts";
-import { compareBytes, isToken } from "../grammar.ts";
+import { compareBytes, isRoleName } from "../grammar.ts";
 import { chainOf } from "../keys.ts";
 import { isLive } from "../time.ts";
 import {
@@ -21,7 +21,7 @@ import { placesOf, roleNames } from "./read.ts";
  * those items point at, each checked to be a string and only compared with the keys of the chain.
  *
  * @throws `ERR_AUTHZ_MALFORMED` (`grants`) for what it reads that is not in its form: `nt` not an
- * object, `ps` or `sr` of another type, a role name an entry is found under that is not a token,
+ * object, `ps` or `sr` of another type, a name an entry is found under that is not a role name,
  * such an entry or one of its items, `pl` of another type where an item names a place, and a place
  * read from `pl` that is not a string.
  */
@@ -53,7 +53,7 @@ function namesOf(
   const names: string[] = [];
   for (const name of roleNames(catalog, ps, sr)) {
     if (!Object.hasOwn(nt, name)) continue;
-    if (!isToken(name)) throw shapeError(name);
+    if (!isRoleName(name)) throw shapeError(name);
     const items = readItems(readEntryMembers(own(nt, name), false), "a", placeOf);
     if (items.some((item) => isLive(item.end, time) && chain.has(item.place))) names.push(name);
   }

@@ -3,7 +3,7 @@ import type { UnauthError } from "../../error.ts";
 import type { Statement, StatementKind } from "../types.ts";
 import type { CompiledCatalog } from "./compiled.ts";
 import { malformed } from "./errors.ts";
-import { isPattern, isToken } from "./grammar.ts";
+import { isPattern, isRoleName } from "./grammar.ts";
 import { assertKey, chainOf, keyMalformed } from "./keys.ts";
 import { blocking, down, isSpellingOf, wanted } from "./permissions.ts";
 import { assertTime } from "./time.ts";
@@ -18,7 +18,7 @@ export interface ReadStatement {
   /** A pattern, or a role name for `assign`. */
   readonly value: string;
   readonly place: string;
-  /** The second it ends, `undefined` when permanent. */
+  /** The time it ends, `undefined` when permanent. */
   readonly expiresAt: number | undefined;
   readonly source: Statement;
 }
@@ -133,7 +133,8 @@ function readWellFormed(statement: unknown, canonical = new Set<string>()): Read
   if (!isRecord(statement)) throw statementMalformed(statement);
   const { kind, subject, value, place, expiresAt } = statement;
   if (!isKind(kind) || !isFilled(subject) || !isFilled(value)) throw statementMalformed(statement);
-  if (kind === "assign" ? !isToken(value) : !isPattern(value)) throw statementMalformed(statement);
+  if (kind === "assign" ? !isRoleName(value) : !isPattern(value))
+    throw statementMalformed(statement);
   return {
     kind,
     subject,

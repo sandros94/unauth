@@ -40,8 +40,10 @@ describe("readWrittenStatements", () => {
       { kind: "allow", subject: "a", value: "Report:read" },
       { kind: "deny", subject: "a", value: "*:*" },
       { kind: "exclude", subject: "a", value: "-report:read" },
-      { kind: "assign", subject: "a", value: "Viewer" },
       { kind: "assign", subject: "a", value: "-viewer" },
+      { kind: "assign", subject: "a", value: "7" },
+      { kind: "assign", subject: "a", value: "data viewer" },
+      { kind: "assign", subject: "a", value: "viewer:all" },
     ];
     for (const shape of shapes) {
       expect(refused(() => read(shape))).toMatchObject({
@@ -58,11 +60,14 @@ describe("readWrittenStatements", () => {
       code: "ERR_AUTHZ_MALFORMED",
       cause: { what: "place", value: "/org=acme/" },
     });
-    for (const expiresAt of [1794528000000, 1.5, -1, "1794528000", null]) {
+    for (const expiresAt of [Number.NaN, Number.POSITIVE_INFINITY, "1794528000", null, {}]) {
       expect(refused(() => read({ ...base, expiresAt }))).toMatchObject({
         code: "ERR_AUTHZ_MALFORMED",
         cause: { what: "time" },
       });
+    }
+    for (const expiresAt of [1794528000000, 1794528000.5, -1]) {
+      expect(readWrittenStatements([{ ...base, expiresAt }])[0]?.expiresAt).toBe(expiresAt);
     }
   });
 
@@ -71,6 +76,7 @@ describe("readWrittenStatements", () => {
       { kind: "allow", subject: "a", value: "invoice:read" },
       { kind: "allow", subject: "a", value: "report:read", place: "/unit=u7" },
       { kind: "assign", subject: "a", value: "deleted" },
+      { kind: "assign", subject: "a", value: "Viewer" },
     ];
     expect(readWrittenStatements(rows).map((statement) => statement.source)).toEqual(rows);
   });

@@ -9,8 +9,10 @@ export const DAY = 86400;
 export const FRIDAY_MIDNIGHT = 1794528000;
 /** Monday 2026-11-16 09:00 UTC, the end of Ed's editor. */
 export const NEXT_MONDAY = 1794819600;
-/** The last second a time may name. */
-export const LAST_TIME = 253402300799;
+/** The last second of the year 9999: a time like any other, and a bundle number below the largest. */
+export const YEAR_9999 = 253402300799;
+/** The largest bundle number, the largest integer on whose value JSON implementations agree. */
+export const LARGEST_BUNDLE = 9007199254740991;
 
 export const ACME = "/org=acme";
 export const ARCHIVES = "/org=acme/area=archives";
@@ -139,7 +141,9 @@ export function readCase(
   id: string,
   title: string,
   read: Pick<GrantsCase, "catalog" | "grants" | "expect"> &
-    Partial<Pick<GrantsCase, "issuedUnder" | "whole" | "diverged" | "at" | "clockTolerance">>,
+    Partial<
+      Pick<GrantsCase, "issuedUnder" | "whole" | "diverged" | "at" | "clockTolerance" | "maxAge">
+    >,
   permission: string,
   place?: string,
 ): GrantsCase {

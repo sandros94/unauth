@@ -101,7 +101,7 @@ const scenario: Scenario = {
       at: MONDAY + 179,
       grants: ["bob"],
       question: { permission: "doc:read", place: "/org=acme" },
-      expect: "ERR_AUTHZ_GRANTS_FUTURE",
+      expect: "ERR_AUTHZ_GRANTS_TIME (future)",
     },
     {
       step: "write",
@@ -166,7 +166,7 @@ const fake: Engine = {
       if (!isRecord(set)) refuse("ERR_AUTHZ_MALFORMED");
       if (set.v !== "1") refuse("ERR_AUTHZ_GRANTS_FORMAT");
       if (typeof set.at !== "number" || at + clockTolerance < set.at)
-        refuse("ERR_AUTHZ_GRANTS_FUTURE");
+        refuse("ERR_AUTHZ_GRANTS_TIME", { reason: "future" });
       const place = question.place ?? "/";
       const bases = Array.isArray(set.bs) ? (set.bs as string[]) : undefined;
       if (bases !== undefined && !bases.some((base) => covers(base, place))) continue;
@@ -186,7 +186,7 @@ const fake: Engine = {
       if (!isRecord(set)) refuse("ERR_AUTHZ_MALFORMED");
       if (set.v !== "1") refuse("ERR_AUTHZ_GRANTS_FORMAT");
       if (typeof set.at !== "number" || at + clockTolerance < set.at)
-        refuse("ERR_AUTHZ_GRANTS_FUTURE");
+        refuse("ERR_AUTHZ_GRANTS_TIME", { reason: "future" });
     }
     return fakeDiverged(catalog, sets).diverged;
   },
@@ -195,7 +195,7 @@ const fake: Engine = {
     if (!isRecord(value) || value.broken === true) refuse("ERR_AUTHZ_MALFORMED");
     if (value.v !== "1") refuse("ERR_AUTHZ_GRANTS_FORMAT");
     if (typeof value.at !== "number" || seconds(options?.now) + clockTolerance < value.at) {
-      refuse("ERR_AUTHZ_GRANTS_FUTURE");
+      refuse("ERR_AUTHZ_GRANTS_TIME", { reason: "future" });
     }
   },
   validateStatement: (catalog, value, options) => {
@@ -817,7 +817,7 @@ describe("runGrantsCase", () => {
     ]);
     expect(failureOf(() => runGrantsCase(fake, { ...grantsCase, at: MONDAY - 5 }))).toMatchObject({
       expected: "allowed",
-      received: "ERR_AUTHZ_GRANTS_FUTURE",
+      received: "ERR_AUTHZ_GRANTS_TIME (future)",
     });
     const behind: ReadStep = {
       step: "read",
@@ -829,13 +829,55 @@ describe("runGrantsCase", () => {
     const issuedFirst: Scenario = { ...scenario, steps: [...scenario.steps.slice(0, 6), behind] };
     expect(failureOf(() => runScenario(fake, issuedFirst))).toMatchObject({
       step: 6,
-      received: "ERR_AUTHZ_GRANTS_FUTURE",
+      received: "ERR_AUTHZ_GRANTS_TIME (future)",
     });
     const tolerated = {
       ...issuedFirst,
       steps: [...issuedFirst.steps.slice(0, 6), { ...behind, clockTolerance: 5 }],
     };
     expect(() => runScenario(fake, tolerated)).not.toThrow();
+  });
+
+  it("gives a read the maximum age the case or the step states, and no maxAge at all when it states none", () => {
+    const given: [string, unknown][] = [];
+    const engine: Engine = {
+      ...fake,
+      could: (catalog, grants, question, options) => {
+        given.push(["could", maxAgeOf(options)]);
+        return fake.could(catalog, grants, question, options);
+      },
+      diverged: (catalog, grants, options) => {
+        given.push(["diverged", maxAgeOf(options)]);
+        return fake.diverged(catalog, grants, options);
+      },
+      assertGrants: (catalog, value, options) => {
+        given.push(["assertGrants", maxAgeOf(options)]);
+        fake.assertGrants(catalog, value, options);
+      },
+    };
+    expect(() => runGrantsCase(engine, grantsCase)).not.toThrow();
+    expect(() => runGrantsCase(engine, { ...grantsCase, maxAge: 900 })).not.toThrow();
+    expect(given).toEqual([
+      ["could", "absent"],
+      ["diverged", "absent"],
+      ["assertGrants", "absent"],
+      ["could", 900],
+      ["diverged", 900],
+      ["assertGrants", 900],
+    ]);
+    given.length = 0;
+    const question = { subject: "ann", permission: "doc:read", place: "/org=acme" };
+    const steps: Scenario["steps"] = [
+      { step: "ask", at: MONDAY, question, expect: "allowed", issuedAt: MONDAY },
+      { step: "issue", at: MONDAY, as: "ann", subject: "ann", presets: "names" },
+      { step: "read", at: MONDAY, grants: "ann", question, expect: "allowed", maxAge: 60 },
+    ];
+    expect(() => runScenario(engine, { ...scenario, steps })).not.toThrow();
+    expect(given.filter(([name]) => name === "could")).toEqual([
+      ...[1, 2, 3, 4].map(() => ["could", "absent"]),
+      ["could", 60],
+      ["could", 60],
+    ]);
   });
 
   it("never gives a question, issuing or the read of grants an ask issues a clockTolerance", () => {
@@ -892,7 +934,11 @@ describe("runGrantsCase", () => {
       received: { assertGrants: "ERR_AUTHZ_MALFORMED" },
     });
     expect(() =>
-      runGrantsCase(fake, { ...grantsCase, at: MONDAY - 1, expect: "ERR_AUTHZ_GRANTS_FUTURE" }),
+      runGrantsCase(fake, {
+        ...grantsCase,
+        at: MONDAY - 1,
+        expect: "ERR_AUTHZ_GRANTS_TIME (future)",
+      }),
     ).not.toThrow();
     const lenient: Engine = { ...fake, assertGrants: () => undefined };
     expect(
@@ -900,12 +946,50 @@ describe("runGrantsCase", () => {
         runGrantsCase(lenient, {
           ...grantsCase,
           at: MONDAY - 1,
-          expect: "ERR_AUTHZ_GRANTS_FUTURE",
+          expect: "ERR_AUTHZ_GRANTS_TIME (future)",
         }),
       ),
     ).toMatchObject({
-      expected: { assertGrants: "ERR_AUTHZ_GRANTS_FUTURE" },
+      expected: { assertGrants: "ERR_AUTHZ_GRANTS_TIME (future)" },
       received: { assertGrants: "valid" },
+    });
+  });
+
+  it("tells the two reasons of grants refused for their time apart, by the cause of the error", () => {
+    const early = {
+      ...grantsCase,
+      at: MONDAY - 1,
+      expect: "ERR_AUTHZ_GRANTS_TIME (future)",
+    } as const;
+    const refusingWith = (cause?: unknown): Engine => {
+      const swapped = <T>(run: () => T): T => {
+        try {
+          return run();
+        } catch (error) {
+          if (error instanceof UnauthError && error.code === "ERR_AUTHZ_GRANTS_TIME") {
+            refuse("ERR_AUTHZ_GRANTS_TIME", cause);
+          }
+          throw error;
+        }
+      };
+      return {
+        ...fake,
+        could: (catalog, grants, question, options) =>
+          swapped(() => fake.could(catalog, grants, question, options)),
+        diverged: (catalog, grants, options) =>
+          swapped(() => fake.diverged(catalog, grants, options)),
+        assertGrants: (catalog, value, options) =>
+          swapped(() => fake.assertGrants(catalog, value, options)),
+      };
+    };
+    expect(() => runGrantsCase(refusingWith({ reason: "future" }), early)).not.toThrow();
+    expect(failureOf(() => runGrantsCase(refusingWith({ reason: "old" }), early))).toMatchObject({
+      expected: "ERR_AUTHZ_GRANTS_TIME (future)",
+      received: "ERR_AUTHZ_GRANTS_TIME (old)",
+    });
+    expect(failureOf(() => runGrantsCase(refusingWith(), early))).toMatchObject({
+      expected: "ERR_AUTHZ_GRANTS_TIME (future)",
+      received: "ERR_AUTHZ_GRANTS_TIME (no reason)",
     });
   });
 });
@@ -1236,7 +1320,7 @@ describe("the cases themselves", () => {
       let last = 0;
       for (const [index, step] of item.steps.entries()) {
         if (step.step === "write" || step.step === "deploy") continue;
-        if (step.step === "read" && step.expect === "ERR_AUTHZ_GRANTS_FUTURE") continue;
+        if (step.step === "read" && step.expect === "ERR_AUTHZ_GRANTS_TIME (future)") continue;
         if (step.step === "read" && (step.clockTolerance ?? 0) > 0) continue;
         if (step.at < last) backwards.push(`${item.id} step ${index}`);
         if ((step.step === "ask" || step.step === "hand") && (step.issuedAt ?? step.at) > step.at) {
@@ -1303,6 +1387,10 @@ function tolerance(given: number | undefined): number {
 
 function toleranceOf(options: object | undefined): unknown {
   return options !== undefined && "clockTolerance" in options ? options.clockTolerance : "absent";
+}
+
+function maxAgeOf(options: object | undefined): unknown {
+  return options !== undefined && "maxAge" in options ? options.maxAge : "absent";
 }
 
 function seconds(now: (() => number) | undefined): number {

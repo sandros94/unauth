@@ -1,11 +1,11 @@
 import { isRecord } from "../../../_internal/shared.ts";
 import { UnauthError } from "../../../error.ts";
-import { malformed } from "../errors.ts";
-import { isPermission, isToken, readEntry } from "../grammar.ts";
+import { grantsTime, malformed } from "../errors.ts";
+import { isPermission, isRoleName, readEntry } from "../grammar.ts";
 import { isCanonicalKey } from "../keys.ts";
-import { MAX_TIME, isTime } from "../time.ts";
+import { type ReadTimes, isTime } from "../time.ts";
 
-/** One item of grants as read: its place, the second it ends, and its bundle. */
+/** One item of grants as read: its place, the time it ends, and its bundle. */
 export interface GrantsItemRead {
   readonly place: string;
   readonly end: number | undefined;
@@ -47,14 +47,17 @@ export function readHead(grants: unknown): GrantsHead {
   return { grants, ct, at };
 }
 
-/** `ERR_AUTHZ_GRANTS_FUTURE` when `time` is earlier than the issue of `head`. */
-export function assertIssued(head: GrantsHead, time: number): void {
-  if (time < head.at) {
-    throw new UnauthError(
-      "The grants were issued after the time asked.",
-      "ERR_AUTHZ_GRANTS_FUTURE",
-      { status: 401 },
-    );
+/**
+ * Checks the time of issue of `head` against the times of a read, in the order the model gives:
+ * `ERR_AUTHZ_GRANTS_TIME` (`future`) when `latest` is earlier than it, then (`old`) when a
+ * maximum age is given and the time of issue plus it is not later than `earliest`. The maximum
+ * age is taken off the clock, never added to the time of issue, so a fraction there is not rounded
+ * away.
+ */
+export function assertIssued(head: GrantsHead, times: ReadTimes): void {
+  if (times.latest < head.at) throw grantsTime("future");
+  if (times.maxAge !== undefined && head.at <= times.earliest - times.maxAge) {
+    throw grantsTime("old");
   }
 }
 
@@ -127,14 +130,14 @@ export function readItems(
 
 /**
  * A definition of `ps` or `sr`, every entry as written in the role. `ERR_AUTHZ_MALFORMED` for a
- * name that is not a token, a value that is not a list, or an entry not in its form.
+ * name that is not a role name, a value that is not a list, or an entry not in its form.
  */
 export function readDefinition(
   name: string,
   written: unknown,
   permissionAt: (index: number) => string | undefined,
 ): string[] {
-  if (!isToken(name) || !Array.isArray(written)) throw shapeError(name);
+  if (!isRoleName(name) || !Array.isArray(written)) throw shapeError(name);
   const list: readonly unknown[] = written;
   const entries: string[] = [];
   for (const entry of list) {
@@ -174,7 +177,12 @@ function readItem(item: unknown, deny: boolean, placeOf: PlaceOf): GrantsItemRea
 }
 
 function isBundle(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= MAX_TIME;
+  return (
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= Number.MAX_SAFE_INTEGER
+  );
 }
 
 function roleEntryOf(

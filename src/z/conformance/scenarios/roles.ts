@@ -9,6 +9,9 @@ const U1 = "/org=acme/unit=u1";
 const TUESDAY = MONDAY + DAY;
 const WEDNESDAY = MONDAY + 2 * DAY;
 
+/** Reading a resource whose name is a token of forty characters. */
+const LONG_READ = `${"quarterly-".repeat(4)}:read`;
+
 const roles: CatalogData = {
   permissions: [
     "report:read",
@@ -417,6 +420,62 @@ export const roleScenarios: readonly Scenario[] = [
       }),
       issue(MONDAY, "ann", "ann"),
       read(TUESDAY, "ann", { permission: "report:read", place: ACME }, "denied"),
+    ],
+  },
+  {
+    id: "roles/names-in-two-cases",
+    title:
+      "The catalog declares `editor`, which writes, and the application keeps a stored `Editor`, which only reads, and a stored role named by a UUID, built on `Editor` less reading: Ann assigned `Editor` reads and does not write, Bob assigned `editor` writes and does not read, Cy reads nothing, and grants answer alike",
+    proves: ["G1", "G8"],
+    catalog: {
+      permissions: ["report:read", "report:write"],
+      presets: { editor: ["report:write"] },
+      places: { "/": ["org"] },
+    },
+    roles: [
+      { name: "Editor", entries: ["report:read"] },
+      { name: "3f2a9c1e-7b4d-4e8a-9f60-2c5d8e1b7a43", entries: ["Editor", "-report:read"] },
+    ],
+    statements: [
+      assign("ann", "Editor", ACME),
+      assign("bob", "editor", ACME),
+      assign("cy", "3f2a9c1e-7b4d-4e8a-9f60-2c5d8e1b7a43", ACME),
+    ],
+    steps: [
+      ask(MONDAY, { subject: "ann", permission: "report:read", place: ACME }, "allowed", {
+        issuedAt: MONDAY,
+      }),
+      ask(MONDAY, { subject: "ann", permission: "report:write", place: ACME }, "denied", {
+        issuedAt: MONDAY,
+      }),
+      ask(MONDAY, { subject: "bob", permission: "report:write", place: ACME }, "allowed", {
+        issuedAt: MONDAY,
+      }),
+      ask(MONDAY, { subject: "bob", permission: "report:read", place: ACME }, "denied", {
+        issuedAt: MONDAY,
+      }),
+      ask(MONDAY, { subject: "cy", permission: "report:read", place: ACME }, "denied", {
+        issuedAt: MONDAY,
+      }),
+    ],
+  },
+  {
+    id: "roles/preset-gives-a-long-permission",
+    title:
+      "A preset gives a permission whose resource is a token of forty characters: Ann, assigned it, is allowed, from the statements that relate and from grants",
+    proves: ["G5", "G8"],
+    catalog: {
+      permissions: [LONG_READ],
+      presets: { viewer: [LONG_READ] },
+      places: { "/": ["org"] },
+    },
+    statements: [assign("ann", "viewer", ACME)],
+    steps: [
+      ask(MONDAY, { subject: "ann", permission: LONG_READ, place: ACME }, "allowed", {
+        issuedAt: MONDAY,
+      }),
+      issue(MONDAY, "ann", "ann"),
+      read(TUESDAY, "ann", { permission: LONG_READ, place: ACME }, "allowed"),
     ],
   },
 ];

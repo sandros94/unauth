@@ -1,4 +1,4 @@
-import type { KnownUnauthErrorCode } from "../../error.ts";
+import type { KnownUnauthErrorCode, UnauthErrorCauseMap } from "../../error.ts";
 import type { CatalogData } from "../catalog.ts";
 import type { Statement, StatementIdentity, StoredRole } from "../types.ts";
 import type { Diverged, Question } from "./engine.ts";
@@ -6,8 +6,20 @@ import type { Diverged, Question } from "./engine.ts";
 /** The guarantees of the model, by the identifier its Section 4 gives them. */
 export type RuleId = "G1" | "G2" | "G3" | "G4" | "G5" | "G6" | "G7" | "G8" | "G9";
 
-/** What a step expects in place of an answer: the code of the error the engine must throw. */
-export type ScenarioRefusal = Extract<KnownUnauthErrorCode, `ERR_AUTHZ_${string}`>;
+/**
+ * Grants refused for their time, with the reason the `cause` of the error must give: the model
+ * has two reasons for this one code (Section 11), issued in the future and too old.
+ */
+export type GrantsTimeRefusal =
+  `ERR_AUTHZ_GRANTS_TIME (${UnauthErrorCauseMap["ERR_AUTHZ_GRANTS_TIME"]["reason"]})`;
+
+/**
+ * What a step expects in place of an answer: the code of the error the engine must throw, and for
+ * grants refused for their time the reason beside it.
+ */
+export type ScenarioRefusal =
+  | Exclude<Extract<KnownUnauthErrorCode, `ERR_AUTHZ_${string}`>, "ERR_AUTHZ_GRANTS_TIME">
+  | GrantsTimeRefusal;
 
 /**
  * One case: what is stored, then what happens, each step with the answer the model requires.
@@ -27,7 +39,7 @@ export interface Scenario {
   steps: readonly ScenarioStep[];
 }
 
-/** One step. `at` is the time it happens, in seconds since the epoch. */
+/** One step. `at` is the time it happens, in seconds since the epoch, between two seconds or not. */
 export type ScenarioStep = AskStep | DeployStep | HandStep | IssueStep | ReadStep | WriteStep;
 
 /**
@@ -119,6 +131,8 @@ export interface ReadStep {
    * absent.
    */
   clockTolerance?: number;
+  /** The maximum age of the read, in seconds, given to the engine as `maxAge`. None when absent. */
+  maxAge?: number;
 }
 
 /**
@@ -186,7 +200,7 @@ export interface GrantsCase {
   /**
    * What validating the whole object, each set on its own, must give at `at`: `"valid"` or the
    * code it must throw. @default the read's refusal when it refuses the grants for what they are,
-   * malformed, of another format or issued in the future, `"valid"` otherwise
+   * malformed, of another format, issued in the future or too old, `"valid"` otherwise
    */
   whole?: "valid" | ScenarioRefusal;
   /** What the read must tell has diverged. Unchecked when absent. */
@@ -196,6 +210,11 @@ export interface GrantsCase {
    * `clockTolerance`. None when absent.
    */
   clockTolerance?: number;
+  /**
+   * The maximum age, in seconds, the read, `diverged` and the whole validation are given as
+   * `maxAge`. None when absent.
+   */
+  maxAge?: number;
 }
 
 /** The code validation reports a problem of the value with. */

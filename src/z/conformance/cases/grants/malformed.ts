@@ -3,7 +3,7 @@ import {
   ACME,
   DAY,
   FRIDAY_MIDNIGHT,
-  LAST_TIME,
+  LARGEST_BUNDLE,
   MONDAY,
   readCase,
   reports,
@@ -28,9 +28,12 @@ export const malformedCases: readonly GrantsCase[] = [
       ["no-fingerprint", "No catalog fingerprint", without(zoe, "ct")],
       ["no-time", "No time of issue", without(zoe, "at")],
       ["time-as-string", "The time of issue written as a string", { ...zoe, at: String(MONDAY) }],
-      ["time-fraction", "A time of issue with a fraction", { ...zoe, at: MONDAY + 0.5 }],
-      ["time-over-cap", "A time of issue past the year 9999", { ...zoe, at: LAST_TIME + 1 }],
-      ["time-negative", "A time of issue before 1970", { ...zoe, at: -1 }],
+      ["time-null", "A time of issue written as `null`", { ...zoe, at: null }],
+      [
+        "time-infinite",
+        "A time of issue that is not a finite number",
+        { ...zoe, at: Number.POSITIVE_INFINITY },
+      ],
       ["not-an-object", "A string in place of grants", "grants"],
       ["null", "`null` in place of grants", null],
       [
@@ -74,9 +77,14 @@ export const malformedCases: readonly GrantsCase[] = [
         { ...zoe, nt: [["report:*", { a: [[0]] }]] },
       ],
       [
-        "stored-role-name-uppercase-assigned",
-        "A stored role named with an uppercase letter, and an entry under that name",
-        { ...tabled, sr: { Analyst: [0] }, nt: { Analyst: { a: [[0]] } } },
+        "stored-role-named-by-digits-assigned",
+        "A stored role named by digits alone, as a position is written, and an entry under that name",
+        { ...tabled, sr: { "7": [0] }, nt: { "7": { a: [[0]] } } },
+      ],
+      [
+        "stored-role-name-with-a-space-assigned",
+        "A stored role named with a space, and an entry under that name",
+        { ...tabled, sr: { "data analyst": [0] }, nt: { "data analyst": { a: [[0]] } } },
       ],
       [
         "stored-role-named-as-permission-assigned",
@@ -175,9 +183,9 @@ export const malformedCases: readonly GrantsCase[] = [
         { ...tabled, sr: { analyst: ["*:*"] } },
       ],
       [
-        "definition-role-uppercase",
-        "A definition naming a role with an uppercase letter",
-        { ...tabled, sr: { analyst: ["Writer"] } },
+        "definition-role-with-a-space",
+        "A definition naming a role with a space",
+        { ...tabled, sr: { analyst: ["data writer"] } },
       ],
       ["definition-null", "A definition holding `null`", { ...tabled, sr: { analyst: [null] } }],
       [
@@ -226,16 +234,15 @@ export const malformedCases: readonly GrantsCase[] = [
         { ...zoe, nt: { "report:*": { a: [[0.5]] } } },
       ],
       [
-        "item-end-in-milliseconds",
-        "An end counted in milliseconds",
-        { ...zoe, nt: { "report:*": { a: [[0, FRIDAY_MIDNIGHT * 1000]] } } },
-      ],
-      [
         "item-end-as-string",
         "An end written as a string",
         { ...zoe, nt: { "report:*": { a: [[0, String(FRIDAY_MIDNIGHT)]] } } },
       ],
-      ["item-end-negative", "An end before 1970", { ...zoe, nt: { "report:*": { a: [[0, -1]] } } }],
+      [
+        "item-end-infinite",
+        "An end that is not a finite number",
+        { ...zoe, nt: { "report:*": { a: [[0, Number.POSITIVE_INFINITY]] } } },
+      ],
       [
         "item-bundle-zero",
         "A bundle numbered 0",
@@ -248,8 +255,8 @@ export const malformedCases: readonly GrantsCase[] = [
       ],
       [
         "item-bundle-over-cap",
-        "A bundle number past the largest value a time may take",
-        { ...zoe, nt: { "report:*": { a: [[0, null, LAST_TIME + 1]] } } },
+        "A bundle number past 9007199254740991, the largest a bundle may take",
+        { ...zoe, nt: { "report:*": { a: [[0, null, LARGEST_BUNDLE + 1]] } } },
       ],
       [
         "item-bundle-fraction",
@@ -317,10 +324,10 @@ export const malformedCases: readonly GrantsCase[] = [
       "denied",
     ],
     [
-      "stored-role-name-uppercase",
-      "A stored role named with an uppercase letter that no entry is found under: its name is never checked, and the entry analyst names a role in no table",
-      { ...tabled, sr: { Analyst: [0] } },
-      "denied",
+      "stored-role-named-by-digits",
+      "A stored role named by digits alone that no entry is found under: its name is never checked, and the stored analyst answers",
+      { ...tabled, sr: { "analyst": [0], "7": [1] } },
+      "allowed",
     ],
     [
       "stored-role-named-as-permission",

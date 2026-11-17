@@ -53,9 +53,10 @@ export interface Catalog<TPermission extends string = string, TPreset extends st
  * a question asked later.
  *
  * @throws `ERR_AUTHZ_CATALOG_INVALID` for a member the model does not define, a permission
- * declared twice, a name that is not a lowercase token, an implication between undeclared
- * permissions or in a cycle, a preset that does not resolve, or `places` that declare no level or
- * put a level under one that sits nowhere.
+ * declared twice, a resource, an action or a level that is not a lowercase token, a preset whose
+ * name is not a role name, an implication between undeclared permissions or in a cycle, a preset
+ * that does not resolve, or `places` that declare no level or put a level under one that sits
+ * nowhere.
  *
  * @example
  * export const catalog = defineCatalog({

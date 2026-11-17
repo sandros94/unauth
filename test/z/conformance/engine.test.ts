@@ -67,3 +67,30 @@ describe("the engine against every case of the model", () => {
     expect(runConformance(engine, cases).failed).toEqual([]);
   });
 });
+
+describe("the cases against an engine that ignores the maximum age", () => {
+  const ageless: Engine = {
+    ...engine,
+    could: (catalog, grants, question, options) =>
+      could(catalog, grants, question, { ...options, maxAge: undefined }),
+    diverged: (catalog, grants, options) =>
+      diverged(catalog, grants, { ...options, maxAge: undefined }),
+    assertGrants: (catalog, value, options) =>
+      assertGrants(catalog, value, { ...options, maxAge: undefined }),
+  };
+
+  it("fails every case and scenario that reads grants too old", () => {
+    const failed = new Set(runConformance(ageless, cases).failed.map((failure) => failure.id));
+    for (const id of [
+      "grants/age-refused-at-the-bound",
+      "grants/age-tolerance-refused-at-its-bound",
+      "grants/age-zero-at-issue",
+      "grants/age-one-set-too-old",
+      "grants/age-under-another-catalog",
+      "grants/maximum-age-bounds-a-revocation",
+    ]) {
+      expect(failed).toContain(id);
+    }
+    expect(failed.has("grants/age-answered-before-the-bound")).toBe(false);
+  });
+});

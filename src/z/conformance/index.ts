@@ -23,6 +23,7 @@ export type {
   ExpectedIssue,
   FromGrants,
   GrantsCase,
+  GrantsTimeRefusal,
   HandStep,
   IssueCode,
   IssueStep,

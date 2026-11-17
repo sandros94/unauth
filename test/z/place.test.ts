@@ -28,7 +28,7 @@ const NOT_CANONICAL = [
   "/org=%ED%A0%80",
   "/org=%C0%AF",
   "/org=a%",
-  `/${"x".repeat(33)}=a`,
+  `/X${"x".repeat(39)}=a`,
 ];
 
 describe("placeKey", () => {

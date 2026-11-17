@@ -8,14 +8,34 @@ export interface EntryParts {
   name: string;
 }
 
-/** Whether `value` is a token: a lowercase ASCII letter, then up to 31 lowercase letters, digits, `-` or `_`. */
+/**
+ * Whether `value` is a token, a resource, an action or a level: a lowercase ASCII letter, then any
+ * number of lowercase letters, digits, `-` or `_`.
+ */
 export function isToken(value: unknown): value is string {
-  if (typeof value !== "string" || value.length === 0 || value.length > 32) return false;
+  if (typeof value !== "string" || value.length === 0) return false;
   if (!TOKEN_START[value.charCodeAt(0)]) return false;
   for (let index = 1; index < value.length; index++) {
     if (!TOKEN_PART[value.charCodeAt(index)]) return false;
   }
   return true;
+}
+
+/**
+ * Whether `value` is a role name: ASCII letters of either case, digits, `-` and `_`, of any length.
+ * It never starts with `-`, which marks an exclusion, and is never made of digits alone, which is
+ * how grants write a position. Two names are one role only when they are the same bytes.
+ */
+export function isRoleName(value: unknown): value is string {
+  if (typeof value !== "string" || value.length === 0) return false;
+  if (value.charCodeAt(0) === DASH) return false;
+  let digitsAlone = true;
+  for (let index = 0; index < value.length; index++) {
+    const code = value.charCodeAt(index);
+    if (!NAME_PART[code]) return false;
+    if (!DIGIT[code]) digitsAlone = false;
+  }
+  return !digitsAlone;
 }
 
 /** Whether `value` is a concrete permission: two tokens joined by `:`. */
@@ -48,7 +68,7 @@ export function readEntry(entry: unknown): EntryParts | undefined {
   if (name === "*" || name.includes(":")) {
     return isPattern(name) ? { exclude, kind: "pattern", name } : undefined;
   }
-  return isToken(name) ? { exclude, kind: "role", name } : undefined;
+  return isRoleName(name) ? { exclude, kind: "role", name } : undefined;
 }
 
 /**
@@ -73,6 +93,9 @@ export function sortedUnique(values: Iterable<string>): string[] {
 
 const TOKEN_START = asciiTable(/[a-z]/);
 const TOKEN_PART = asciiTable(/[a-z0-9_-]/);
+const NAME_PART = asciiTable(/[A-Za-z0-9_-]/);
+const DIGIT = asciiTable(/[0-9]/);
+const DASH = 0x2d;
 
 function asciiTable(allowed: RegExp): readonly boolean[] {
   return Array.from({ length: 128 }, (_, code) => allowed.test(String.fromCharCode(code)));

@@ -13,6 +13,8 @@ const catalog: CatalogData = {
 const auditor: StoredRole = { name: "auditor", entries: ["report:read", "billing:read"] };
 const oncall: StoredRole = { name: "oncall", entries: ["triage", "deploy:run"] };
 const triage: StoredRole = { name: "triage", entries: ["report:read"] };
+/** An identifier the application keeps for a stored role, as it stands. */
+const UUID = "3f2a9c1e-7b4d-4e8a-9f60-2c5d8e1b7a43";
 
 export const roleCases: readonly RoleCase[] = [
   valid("permissions", "Concrete permissions", { name: "analyst", entries: ["report:write"] }),
@@ -61,9 +63,53 @@ export const roleCases: readonly RoleCase[] = [
     entries: ["report:read"],
     id: 7,
   }),
-  refused("name-uppercase", "A name spelled with an uppercase letter", [malformed("name")], {
-    name: "Analyst",
+  ...(
+    [
+      ["name-uppercase", "A name with an uppercase letter", "Analyst"],
+      ["name-uuid", "A UUID the application keeps for the role", UUID],
+      ["name-uuid-uppercase", "A UUID in uppercase", UUID.toUpperCase()],
+      ["name-leading-digit", "A name that starts with a digit", "3f2a-x"],
+      ["name-digit-then-dash", "A name of a digit and `-`", "1-"],
+      ["name-leading-underscore", "A name that starts with `_`", "_ops"],
+      ["name-one-character", "A name of one character", "a"],
+      ["name-of-forty", "A name of forty characters", `r${"x".repeat(39)}`],
+    ] as const
+  ).map(([id, title, name]) => valid(id, title, { name, entries: ["report:read"] })),
+  valid(
+    "references-by-any-name",
+    "A role built on a stored role named by a UUID, excluding one named `3f2a-x`",
+    { name: "Lead", entries: [UUID, "-3f2a-x"] },
+    [
+      { name: UUID, entries: ["report:*"] },
+      { name: "3f2a-x", entries: ["report:write"] },
+    ],
+  ),
+  refused(
+    "references-another-case",
+    "A role built on `Viewer`, which is not the preset `viewer` and was not handed in",
+    [roleInvalid("entries", 0)],
+    { name: "lead", entries: ["Viewer"] },
+  ),
+  refused(
+    "name-digits",
+    "A name of digits alone, as grants write a position",
+    [malformed("name")],
+    {
+      name: "7",
+      entries: ["report:read"],
+    },
+  ),
+  refused("name-colon", "A name with `:`", [malformed("name")], {
+    name: "team:lead",
     entries: ["report:read"],
+  }),
+  refused("name-space", "A name with a space", [malformed("name")], {
+    name: "data analyst",
+    entries: ["report:read"],
+  }),
+  refused("entry-digits", "An entry of digits alone", [malformed("entries", 0)], {
+    name: "analyst",
+    entries: ["7"],
   }),
   refused("name-empty", "An empty name", [malformed("name")], {
     name: "",
@@ -187,14 +233,14 @@ export const roleCases: readonly RoleCase[] = [
   ),
   refused(
     "every-fault-at-once",
-    "A name in another spelling, an undeclared permission, an entry in another spelling and a role nobody handed in: each reported",
+    "A name with a space, an undeclared permission, an entry in another spelling and a role nobody handed in: each reported",
     [
       malformed("name"),
       unknownPermission("entries", 1),
       malformed("entries", 2),
       roleInvalid("entries", 3),
     ],
-    { name: "Analyst", entries: ["report:read", "legacy:export", "Report:read", "intern"] },
+    { name: "data analyst", entries: ["report:read", "legacy:export", "Report:read", "intern"] },
   ),
   refused(
     "no-name-and-no-list",
@@ -211,9 +257,9 @@ export const roleCases: readonly RoleCase[] = [
   ),
   refused(
     "entries-in-another-spelling-only",
-    "An excluded permission, a role and a pattern in another spelling: never also unknown",
+    "An excluded permission and a pattern in another spelling, and a role named by digits alone: never also unknown",
     [malformed("entries", 0), malformed("entries", 1), malformed("entries", 2)],
-    { name: "clerk", entries: ["-Legacy:import", "Intern", "Invoice:*"] },
+    { name: "clerk", entries: ["-Legacy:import", "-007", "Invoice:*"] },
   ),
   refused(
     "through-a-stored-role-naming-an-unknown",

@@ -74,12 +74,31 @@ export function roleInvalid(
   return new UnauthError(message, "ERR_AUTHZ_ROLE_INVALID", { status: 400, cause });
 }
 
+/** `ERR_AUTHZ_MALFORMED` (`role`) for a name that is not a role name. */
+export function roleNameMalformed(name: unknown): UnauthError<"ERR_AUTHZ_MALFORMED"> {
+  return malformed("The role's name is not in its one form.", { what: "role", value: name });
+}
+
 /** `ERR_AUTHZ_ROLE_INVALID` (`unknown`) for a name that is neither a preset nor a stored role handed in. */
 export function roleUnknown(role: string): UnauthError<"ERR_AUTHZ_ROLE_INVALID"> {
   return roleInvalid("The role is neither a preset nor a stored role handed in.", {
     role,
     reason: "unknown",
   });
+}
+
+/**
+ * `ERR_AUTHZ_GRANTS_TIME` (401) for grants read before their time of issue (`future`) or once
+ * older than the maximum age (`old`).
+ */
+export function grantsTime(
+  reason: UnauthErrorCauseMap["ERR_AUTHZ_GRANTS_TIME"]["reason"],
+): UnauthError<"ERR_AUTHZ_GRANTS_TIME"> {
+  const message =
+    reason === "future"
+      ? "The grants were issued after the time asked."
+      : "The grants are too old.";
+  return new UnauthError(message, "ERR_AUTHZ_GRANTS_TIME", { status: 401, cause: { reason } });
 }
 
 /** `ERR_AUTHZ_STATEMENT_ENDED` (400) for the end of a statement being validated. */

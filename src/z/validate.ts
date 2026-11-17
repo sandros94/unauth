@@ -84,7 +84,7 @@ export function assertStatement(
  * a preset is not refused, though a preset wins wherever the name is read.
  *
  * Issues: `ERR_AUTHZ_MALFORMED` for a value that is not a stored role or a name that is not a
- * token (`role`), an entry not in its one form (`entry`); `ERR_AUTHZ_PERMISSION_UNKNOWN` for an
+ * role name (`role`), an entry not in its one form (`entry`); `ERR_AUTHZ_PERMISSION_UNKNOWN` for an
  * entry that names an unknown permission, or a pattern that matches none;
  * `ERR_AUTHZ_ROLE_INVALID` for a reference, with or without `-`, to a role that is neither a
  * preset nor among `roles`, directly or through the stored roles referenced (`reference`), and for

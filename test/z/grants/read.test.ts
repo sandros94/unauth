@@ -156,7 +156,8 @@ describe("time passing", () => {
   it("reads at the second of issue, and refuses a second before", () => {
     expect(read(grants, join, MONDAY).allowed).toBe(false);
     expect(refused(() => read(grants, join, MONDAY - 1))).toMatchObject({
-      code: "ERR_AUTHZ_GRANTS_FUTURE",
+      code: "ERR_AUTHZ_GRANTS_TIME",
+      cause: { reason: "future" },
     });
   });
 });
@@ -271,7 +272,7 @@ describe("bases", () => {
       refused(() =>
         read([platform, later], { permission: "report:read", place: "/server=s1" }, MONDAY),
       ),
-    ).toMatchObject({ code: "ERR_AUTHZ_GRANTS_FUTURE" });
+    ).toMatchObject({ code: "ERR_AUTHZ_GRANTS_TIME", cause: { reason: "future" } });
     const unfit = { ...named, bs: ["/org=acme/"] };
     expect(
       refused(() =>
@@ -543,17 +544,25 @@ describe("grants written by hand", () => {
     expect(read(withRl, { permission: "chat:read" }, MONDAY).allowed).toBe(true);
   });
 
-  it("never read through an own `__proto__` entry, and are refused for it when checked whole", () => {
-    const grants: unknown = JSON.parse(
+  it("read an own `__proto__` entry as the role of that name, never through the prototype", () => {
+    const now = () => MONDAY * 1000;
+    const orphan: unknown = JSON.parse(
       `{"v":"1","ct":"${ct}","at":${MONDAY},"nt":{"__proto__":{"a":[[]]}}}`,
     );
-    expect(read(grants, { permission: "chat:read" }, MONDAY)).toStrictEqual({
+    expect(read(orphan, { permission: "chat:read" }, MONDAY)).toStrictEqual({
       allowed: false,
       covered: true,
     });
-    expect(
-      refused(() => assertGrants(catalog, grants, { now: () => MONDAY * 1000 })),
-    ).toMatchObject({ code: "ERR_AUTHZ_MALFORMED", cause: { what: "grants" } });
+    expect(() => assertGrants(catalog, orphan, { now })).not.toThrow();
+    const defined: unknown = JSON.parse(
+      `{"v":"1","ct":"${ct}","at":${MONDAY},"pm":["chat:read"],"sr":{"__proto__":[0]},"nt":{"__proto__":{"a":[[]]}}}`,
+    );
+    expect(read(defined, { permission: "chat:read" }, MONDAY)).toMatchObject({
+      allowed: true,
+      by: { kind: "assign", value: "__proto__" },
+    });
+    expect(() => assertGrants(catalog, defined, { now })).not.toThrow();
+    expect(Object.prototype).not.toHaveProperty("a");
   });
 });
 
@@ -742,14 +751,13 @@ describe("grants issued under another catalog", () => {
       ).code,
     ).toBe("ERR_AUTHZ_MALFORMED");
     expect(
-      refused(() => read({ ...named, ct: otherPresets }, { permission: "chat:read" }, MONDAY - 1))
-        .code,
-    ).toBe("ERR_AUTHZ_GRANTS_FUTURE");
+      refused(() => read({ ...named, ct: otherPresets }, { permission: "chat:read" }, MONDAY - 1)),
+    ).toMatchObject({ code: "ERR_AUTHZ_GRANTS_TIME", cause: { reason: "future" } });
     expect(
       refused(() =>
         read({ ...named, ct: otherPresets, nt: [] }, { permission: "chat:read" }, MONDAY - 1),
-      ).code,
-    ).toBe("ERR_AUTHZ_GRANTS_FUTURE");
+      ),
+    ).toMatchObject({ code: "ERR_AUTHZ_GRANTS_TIME", cause: { reason: "future" } });
   });
 });
 
@@ -771,9 +779,8 @@ describe("refusals", () => {
     ["a `ct` with a segment of 12 characters", { ...valid, ct: `${ct}A` }],
     ["a `ct` outside the URL-safe alphabet", { ...valid, ct: `${ct.slice(0, 22)}+` }],
     ["no `at`", { ...valid, at: undefined }],
-    ["`at` in milliseconds", { ...valid, at: MONDAY * 1000 }],
-    ["a fractional `at`", { ...valid, at: MONDAY + 0.5 }],
     ["`at` as text", { ...valid, at: String(MONDAY) }],
+    ["`at` that is not a finite number", { ...valid, at: Number.NaN }],
     ["no `nt`", { ...valid, nt: undefined }],
     ["`nt` as a list", { ...valid, nt: [] }],
     ["`bs` that is not a list", { ...valid, bs: ACME }],
@@ -788,11 +795,8 @@ describe("refusals", () => {
     ["`sr` that is a list", { ...valid, sr: [[0]] }],
     ["`ps` that is a list", { ...valid, ps: [[0]] }],
     ["a definition that is not a list", { ...valid, sr: { desk: 0 } }],
-    ["a role name that is not a token", { ...valid, sr: { Desk: [0] } }],
-    [
-      "an own `__proto__` definition",
-      JSON.parse(`{"v":"1","ct":"${ct}","at":${MONDAY},"ps":{"__proto__":[]},"nt":{}}`),
-    ],
+    ["a role name with a space", { ...valid, sr: { "front desk": [0] } }],
+    ["a role name of digits alone", { ...valid, sr: { "7": [0] } }],
     ["a name in both `ps` and `sr`", { ...valid, ps: { desk: [] } }],
     ["a permission by name in a definition", { ...valid, sr: { desk: ["chat:read"] } }],
     ["an excluded permission by name in a definition", { ...valid, sr: { desk: ["-chat:read"] } }],
@@ -819,13 +823,16 @@ describe("refusals", () => {
     ["a negative place index", { ...plain, nt: { "chat:read": { a: [[-1]] } } }],
     ["a fractional place index", { ...plain, nt: { "chat:read": { a: [[0.5]] } } }],
     ["a place written as a key", { ...plain, nt: { "chat:read": { a: [[ACME]] } } }],
-    ["an end in milliseconds", { ...plain, nt: { "chat:read": { a: [[null, FRIDAY * 1000]] } } }],
-    ["a negative end", { ...plain, nt: { "chat:read": { a: [[null, -1]] } } }],
+    ["an end as text", { ...plain, nt: { "chat:read": { a: [[null, String(FRIDAY)]] } } }],
+    [
+      "an end that is not a finite number",
+      { ...plain, nt: { "chat:read": { a: [[null, Number.POSITIVE_INFINITY]] } } },
+    ],
     ["bundle zero", { ...plain, nt: { "chat:read": { a: [[null, null, 0]] } } }],
     ["a fractional bundle", { ...plain, nt: { "chat:read": { x: [[null, null, 1.5]] } } }],
     [
-      "a bundle past the largest time",
-      { ...plain, nt: { "chat:read": { a: [[null, null, 253402300800]] } } },
+      "a bundle past the largest bundle number",
+      { ...plain, nt: { "chat:read": { a: [[null, null, 9007199254740992]] } } },
     ],
     ["a deny with a bundle", { ...plain, nt: { "chat:read": { d: [[null, null, 1]] } } }],
     ["a permission by name beside `pm`", { ...valid, nt: { "chat:read": { a: [[]] } } }],
@@ -850,8 +857,8 @@ describe("refusals", () => {
     "a permission not in its form in `pm`",
     "a position in `pm`",
     "a definition that is not a list",
-    "a role name that is not a token",
-    "an own `__proto__` definition",
+    "a role name with a space",
+    "a role name of digits alone",
     "a name in both `ps` and `sr`",
     "a permission by name in a definition",
     "an excluded permission by name in a definition",
@@ -900,9 +907,33 @@ describe("refusals", () => {
     },
   );
 
-  it("accepts the largest bundle and the largest end", () => {
-    const grants = { ...plain, nt: { "chat:read": { a: [[null, 253402300799, 253402300799]] } } };
+  it("accepts the largest bundle and an end past the year 9999", () => {
+    const grants = {
+      ...plain,
+      nt: { "chat:read": { a: [[null, 253402300800, 9007199254740991]] } },
+    };
     expect(read(grants, ask, MONDAY).allowed).toBe(true);
+    expect(() => assertGrants(catalog, grants, { now: () => MONDAY * 1000 })).not.toThrow();
+  });
+
+  it("reads a time of issue and ends as NumericDates: fractions, milliseconds, before 1970", () => {
+    const now = () => MONDAY * 1000;
+    const reads = { ...plain, nt: { "chat:read": { a: [[]] } } };
+    for (const at of [MONDAY - 0.5, -1, 0]) {
+      expect(read({ ...reads, at }, ask, MONDAY).allowed).toBe(true);
+      expect(() => assertGrants(catalog, { ...reads, at }, { now })).not.toThrow();
+    }
+    for (const at of [MONDAY + 0.5, MONDAY * 1000]) {
+      expect(refused(() => read({ ...reads, at }, ask, MONDAY))).toMatchObject({
+        code: "ERR_AUTHZ_GRANTS_TIME",
+        cause: { reason: "future" },
+      });
+    }
+    const far = { ...plain, nt: { "chat:read": { a: [[null, FRIDAY * 1000]] } } };
+    expect(read(far, ask, FRIDAY + 1).allowed).toBe(true);
+    const ended = { ...plain, nt: { "chat:read": { a: [[null, -1]] } } };
+    expect(read(ended, ask, MONDAY).allowed).toBe(false);
+    expect(() => assertGrants(catalog, ended, { now })).not.toThrow();
   });
 
   it("reads as inert what only the catalog does not know, never as malformed", () => {
@@ -941,10 +972,12 @@ describe("refusals", () => {
 
   it("refuses a read before issue before the entries are read, and a whole check after them", () => {
     expect(refused(() => read(valid, ask, MONDAY - 1))).toMatchObject({
-      code: "ERR_AUTHZ_GRANTS_FUTURE",
+      code: "ERR_AUTHZ_GRANTS_TIME",
+      cause: { reason: "future" },
     });
     expect(refused(() => read({ ...valid, nt: [] }, ask, MONDAY - 1))).toMatchObject({
-      code: "ERR_AUTHZ_GRANTS_FUTURE",
+      code: "ERR_AUTHZ_GRANTS_TIME",
+      cause: { reason: "future" },
     });
     expect(
       refused(() =>

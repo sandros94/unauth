@@ -1,14 +1,14 @@
 import type { CompiledCatalog, ResolvedRole } from "./compiled.ts";
 import { catalogInvalid } from "./errors.ts";
-import { type EntryParts, isToken, readEntry } from "./grammar.ts";
+import { type EntryParts, isRoleName, readEntry } from "./grammar.ts";
 import { expand } from "./permissions.ts";
 import { type RoleWalk, isBreak, walkRoles } from "./roles.ts";
 
 /**
  * Resolves the presets of catalog data, against `catalog`, whose permissions, implications and
- * structure are compiled already. `ERR_AUTHZ_CATALOG_INVALID` for a name that is not a token, an
- * entry that does not match its grammar, a permission or wildcard that matches no declared
- * permission, a role that is not a preset, and a cycle of references, `-role` included.
+ * structure are compiled already. `ERR_AUTHZ_CATALOG_INVALID` for a name that is not a role name,
+ * an entry that does not match its grammar, a permission or wildcard that matches no
+ * declared permission, a role that is not a preset, and a cycle of references, `-role` included.
  */
 export function resolvePresets(
   catalog: CompiledCatalog,
@@ -16,8 +16,8 @@ export function resolvePresets(
 ): Map<string, ResolvedRole> {
   const parsed = new Map<string, EntryParts[]>();
   for (const [name, entries] of Object.entries(presets ?? {})) {
-    if (!isToken(name))
-      throw invalid("The catalog names a preset that is not a token.", "token", name);
+    if (!isRoleName(name))
+      throw invalid("The catalog names a preset whose name is not a role name.", "preset", name);
     parsed.set(
       name,
       entries.map((entry) => {
@@ -75,12 +75,7 @@ export function resolvePresets(
   return resolved;
 }
 
-function invalid(
-  message: string,
-  reason: "token" | "preset" | "cycle",
-  value: string,
-  preset?: string,
-) {
+function invalid(message: string, reason: "preset" | "cycle", value: string, preset?: string) {
   return catalogInvalid(message, {
     reason,
     at: preset === undefined ? "presets" : `presets.${preset}`,

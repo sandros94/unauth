@@ -69,14 +69,14 @@ export const handedScenarios: readonly Scenario[] = [
         subject: "ann",
         value: "billing:read",
         place: ACME,
-        expiresAt: MONDAY * 1000,
+        expiresAt: null,
       }),
     ],
   },
   {
     id: "decision/malformed-and-read",
     title:
-      "A row the question reads holds a time or a role name in another form: refused, asked of the statements and issued alike",
+      "A row the question reads holds an end or a role name not in its form: refused, asked of the statements and issued alike",
     proves: [],
     catalog: reports,
     steps: [
@@ -85,7 +85,7 @@ export const handedScenarios: readonly Scenario[] = [
         subject: "ann",
         value: "report:read",
         place: ACME,
-        expiresAt: MONDAY * 1000,
+        expiresAt: null,
       }),
       refused(readsInUnit, {
         kind: "allow",
@@ -98,17 +98,17 @@ export const handedScenarios: readonly Scenario[] = [
         subject: "ann",
         value: "*:read",
         place: U1,
-        expiresAt: MONDAY + 0.5,
+        expiresAt: Number.NaN,
       }),
-      refused(readsInUnit, assign("ann", "Writer", ACME)),
+      refused(readsInUnit, assign("ann", "-writer", ACME)),
       refused(readsInUnit, {
         kind: "assign",
         subject: "ann",
         value: "writer",
         place: U1,
-        expiresAt: -1,
+        expiresAt: Number.POSITIVE_INFINITY,
       }),
-      refused({ permission: "billing:read", place: U1 }, assign("ann", "Writer", ACME)),
+      refused({ permission: "billing:read", place: U1 }, assign("ann", "data writer", ACME)),
     ],
   },
   {

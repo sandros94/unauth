@@ -122,9 +122,13 @@ describe("a clock tolerance in a read of grants (Section 8.3)", () => {
 
   it.each(reads)("%s refuses a clock behind the issue when no tolerance is given", (_, run) => {
     expect(() => run(at(MONDAY))).not.toThrow();
-    expect(refused(() => run(at(MONDAY - 5)))).toMatchObject({ code: "ERR_AUTHZ_GRANTS_FUTURE" });
+    expect(refused(() => run(at(MONDAY - 5)))).toMatchObject({
+      code: "ERR_AUTHZ_GRANTS_TIME",
+      cause: { reason: "future" },
+    });
     expect(refused(() => run(at(MONDAY - 1, 0)))).toMatchObject({
-      code: "ERR_AUTHZ_GRANTS_FUTURE",
+      code: "ERR_AUTHZ_GRANTS_TIME",
+      cause: { reason: "future" },
     });
   });
 
@@ -132,11 +136,13 @@ describe("a clock tolerance in a read of grants (Section 8.3)", () => {
     expect(() => run(at(MONDAY - 5, 10))).not.toThrow();
     expect(() => run(at(MONDAY - 10, 10))).not.toThrow();
     expect(refused(() => run(at(MONDAY - 11, 10)))).toMatchObject({
-      code: "ERR_AUTHZ_GRANTS_FUTURE",
+      code: "ERR_AUTHZ_GRANTS_TIME",
+      cause: { reason: "future" },
     });
     expect(() => run(at(MONDAY - 300, 300))).not.toThrow();
     expect(refused(() => run(at(MONDAY - 301, 300)))).toMatchObject({
-      code: "ERR_AUTHZ_GRANTS_FUTURE",
+      code: "ERR_AUTHZ_GRANTS_TIME",
+      cause: { reason: "future" },
     });
   });
 
@@ -224,7 +230,8 @@ describe("the bound engine", () => {
     expect(authz.could(grants, question, at(END + 5, 10)).allowed).toBe(true);
     expect(authz.could(grants, question, at(END + 5)).allowed).toBe(false);
     expect(refused(() => authz.could(grants, question, at(END - 61)))).toMatchObject({
-      code: "ERR_AUTHZ_GRANTS_FUTURE",
+      code: "ERR_AUTHZ_GRANTS_TIME",
+      cause: { reason: "future" },
     });
     expect(() => authz.diverged(grants, at(END - 61, 1))).not.toThrow();
     expect(authz.rolesOf(issued, undefined, at(MONDAY - 1, 1))).toStrictEqual(

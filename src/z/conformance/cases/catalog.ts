@@ -15,6 +15,12 @@ const REPORTS = "NFb8S-LrGCw.sESKyO9Fmp0";
 /** The second segment of every catalog that declares no preset: the hash of `{}`. */
 const NO_PRESETS = "RBNvo1WzZ4o";
 
+/** A token of forty characters. */
+const FORTY = `r${"x".repeat(39)}`;
+
+/** An identifier the application keeps for a role, as it stands. */
+const UUID = "3f2a9c1e-7b4d-4e8a-9f60-2c5d8e1b7a43";
+
 /** Reading and writing reports in organisations, nothing else. */
 const plain: CatalogData = {
   permissions: ["report:read", "report:write"],
@@ -284,10 +290,19 @@ export const catalogCases: readonly CatalogCase[] = [
     expect: "ERR_AUTHZ_CATALOG_INVALID",
   },
   {
-    id: "catalog/permission-token-too-long",
-    title: "A resource of thirty-three characters",
+    id: "catalog/permission-token-past-thirty-two",
+    title: "A resource of thirty-three characters: a token has no bound on its length",
     catalog: { permissions: ["abcdefghijklmnopqrstuvwxyz0123456:read"] },
-    expect: "ERR_AUTHZ_CATALOG_INVALID",
+    expect: "accepted",
+  },
+  {
+    id: "catalog/token-of-forty",
+    title: "A resource, an action and a level of forty characters",
+    catalog: {
+      permissions: [`${FORTY}:${FORTY}`],
+      places: { "/": [FORTY] },
+    },
+    expect: "accepted",
   },
   {
     id: "catalog/permission-wildcard-declared",
@@ -446,10 +461,51 @@ export const catalogCases: readonly CatalogCase[] = [
     catalog: { permissions: ["report:read"], presets: { owner: ["*:*"] } },
     expect: "ERR_AUTHZ_CATALOG_INVALID",
   },
+  ...(
+    [
+      ["uppercase", "with an uppercase letter", "Viewer"],
+      ["uuid", "by a UUID", UUID],
+      ["uuid-uppercase", "by a UUID in uppercase", UUID.toUpperCase()],
+      ["leading-digit", "with a name that starts with a digit", "3f2a-x"],
+      ["leading-underscore", "with a name that starts with `_`", "_ops"],
+      ["one-character", "with a name of one character", "v"],
+    ] as const
+  ).map(([id, title, name]): CatalogCase => ({
+    id: `catalog/preset-name-${id}`,
+    title: `A preset named ${title}`,
+    catalog: { permissions: ["report:read"], presets: { [name]: ["report:read"] } },
+    expect: "accepted",
+  })),
   {
-    id: "catalog/preset-name-not-a-token",
-    title: "A preset named with an uppercase letter",
-    catalog: { permissions: ["report:read"], presets: { Viewer: ["report:read"] } },
+    id: "catalog/preset-names-in-two-cases",
+    title: "Presets `Editor` and `editor`, two roles, one built on the other",
+    catalog: {
+      permissions: ["report:read", "report:write"],
+      presets: { editor: ["report:write"], Editor: ["editor", "report:read"] },
+    },
+    expect: "accepted",
+  },
+  ...(
+    [
+      ["digits", "by digits alone", "7"],
+      ["leading-dash", "with a name that starts with `-`", "-viewer"],
+      ["empty", "with an empty name", ""],
+      ["colon", "with a name holding `:`", "viewer:all"],
+      ["space", "with a name holding a space", "data viewer"],
+    ] as const
+  ).map(([id, title, name]): CatalogCase => ({
+    id: `catalog/preset-name-${id}`,
+    title: `A preset named ${title}`,
+    catalog: { permissions: ["report:read"], presets: { [name]: ["report:read"] } },
+    expect: "ERR_AUTHZ_CATALOG_INVALID",
+  })),
+  {
+    id: "catalog/preset-references-another-case",
+    title: "A preset built on `Viewer` where only `viewer` is declared",
+    catalog: {
+      permissions: ["report:read"],
+      presets: { viewer: ["report:read"], lead: ["Viewer"] },
+    },
     expect: "ERR_AUTHZ_CATALOG_INVALID",
   },
   {

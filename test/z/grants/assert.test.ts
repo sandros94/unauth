@@ -80,7 +80,7 @@ describe("assertGrants", () => {
       [],
       [issued],
       { ...issued, nt: [] },
-      { ...issued, at: MONDAY * 1000 },
+      { ...issued, at: Number.NaN },
       { ...issued, pl: ["/org=acme/"] },
       { ...issued, nt: { "Report:Delete": { a: [[]] } } },
       { ...issued, ct: "other" },
@@ -108,11 +108,35 @@ describe("assertGrants", () => {
     expect(() => assertGrants(catalog, carried(named), { now })).not.toThrow();
   });
 
-  it("throws `ERR_AUTHZ_GRANTS_FUTURE` when the clock reads before their issue", () => {
+  it("throws `ERR_AUTHZ_GRANTS_TIME` (`future`) when the clock reads before their issue", () => {
     expect(
-      refused(() => assertGrants(catalog, carried(), { now: () => (MONDAY - 1) * 1000 })).code,
-    ).toBe("ERR_AUTHZ_GRANTS_FUTURE");
+      refused(() => assertGrants(catalog, carried(), { now: () => (MONDAY - 1) * 1000 })),
+    ).toMatchObject({ code: "ERR_AUTHZ_GRANTS_TIME", cause: { reason: "future" } });
     expect(() => assertGrants(catalog, carried(), { now })).not.toThrow();
+  });
+
+  it("checks the form first, then the time of issue as a read does (Section 8.4)", () => {
+    const early = { now: () => (MONDAY - 1) * 1000 };
+    const late = { now: () => (MONDAY + 60) * 1000, maxAge: 60 };
+    const broken = { ...issued, nt: { ...issued.nt, "report:write": { a: "not a list" } } };
+    for (const options of [early, late]) {
+      expect(refused(() => assertGrants(catalog, broken, options)).code).toBe(
+        "ERR_AUTHZ_MALFORMED",
+      );
+    }
+    expect(
+      refused(() => could(catalog, broken, { permission: "report:read" }, early)),
+    ).toMatchObject({ code: "ERR_AUTHZ_GRANTS_TIME", cause: { reason: "future" } });
+    expect(refused(() => assertGrants(catalog, issued, early))).toMatchObject({
+      code: "ERR_AUTHZ_GRANTS_TIME",
+      cause: { reason: "future" },
+    });
+    expect(refused(() => assertGrants(catalog, issued, late))).toMatchObject({
+      code: "ERR_AUTHZ_GRANTS_TIME",
+      cause: { reason: "old" },
+    });
+    expect(() => assertGrants(catalog, issued, { ...early, clockTolerance: 1 })).not.toThrow();
+    expect(() => assertGrants(catalog, issued, { ...late, clockTolerance: 1 })).not.toThrow();
   });
 
   it("refuses with the code a read refuses with, for every set a read refuses", () => {

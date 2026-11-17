@@ -1,5 +1,6 @@
 import { isRecord } from "../../../_internal/shared.ts";
-import { isPattern, isPermission, isToken } from "../grammar.ts";
+import { isPattern, isPermission, isRoleName } from "../grammar.ts";
+import type { ReadTimes } from "../time.ts";
 import {
   POSITION,
   assertIssued,
@@ -16,15 +17,16 @@ import {
 } from "./form.ts";
 
 /**
- * Checks one set of grants whole, at `time`, in the order the model gives: `v`, then every check
- * of form on the members the model defines, then the time of issue. Members other than those are
- * ignored. What only the catalog does not know is not checked: it is inert when read.
+ * Checks one set of grants whole, at the times of a read: `v`, then every check of form on the
+ * members the model defines, then the time of issue. Members other than those are ignored. What
+ * only the catalog does not know is not checked: it is inert when read.
  *
  * @throws `ERR_AUTHZ_GRANTS_FORMAT` for a `v` other than `"1"`.
  * @throws `ERR_AUTHZ_MALFORMED` (`grants`) for a set that fails any check of form.
- * @throws `ERR_AUTHZ_GRANTS_FUTURE` for `time` earlier than `at`.
+ * @throws `ERR_AUTHZ_GRANTS_TIME` for `latest` earlier than `at` (`future`), and for `at` plus the
+ * maximum age not later than `earliest` (`old`).
  */
-export function assertGrantsSet(grants: unknown, time: number): void {
+export function assertGrantsSet(grants: unknown, times: ReadTimes): void {
   const head = readHead(grants);
   const set = head.grants;
   basesOf(set);
@@ -50,7 +52,7 @@ export function assertGrantsSet(grants: unknown, time: number): void {
     const entry = readEntryMembers(own(nt, name), permission);
     for (const member of MEMBERS) readItems(entry, member, placeOf);
   }
-  assertIssued(head, time);
+  assertIssued(head, times);
 }
 
 /**
@@ -73,7 +75,7 @@ export function readTable(table: unknown[] | undefined): string[] | undefined {
  * definitions by name, an empty map when the member is absent.
  *
  * @throws `ERR_AUTHZ_MALFORMED` (`grants`) for a member that is not an object, a name that is not
- * a token, a definition not in its form.
+ * a role name, a definition not in its form.
  */
 export function readDefinitions(
   definitions: unknown,
@@ -109,6 +111,6 @@ function isValue(name: string, table: readonly string[] | undefined): boolean | 
   }
   if (isPermission(name)) return table ? undefined : true;
   if (isPattern(name)) return true;
-  if (isToken(name)) return false;
+  if (isRoleName(name)) return false;
   return undefined;
 }

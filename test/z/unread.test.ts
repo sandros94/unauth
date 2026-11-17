@@ -96,7 +96,7 @@ describe("a question reads only the statements at the keys of its chain that it 
     ],
     [
       "an assignment on the chain naming no role",
-      { kind: "assign", subject: "eva", value: "Viewer" },
+      { kind: "assign", subject: "eva", value: "-viewer" },
       "statement",
     ],
     [

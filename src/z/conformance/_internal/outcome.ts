@@ -46,6 +46,11 @@ export function attempt<T>(call: () => T): Attempt<T> {
 }
 
 export function describeThrown(error: unknown): string {
+  if (isUnauthError(error, "ERR_AUTHZ_GRANTS_TIME")) {
+    const cause: unknown = error.cause;
+    const reason = isRecord(cause) && typeof cause.reason === "string" ? cause.reason : "no reason";
+    return `${error.code} (${reason})`;
+  }
   if (isUnauthError(error)) return error.code;
   if (error instanceof Error) return `${error.name}: ${error.message}`;
   return `thrown ${String(error)}`;

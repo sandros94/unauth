@@ -140,7 +140,7 @@ describe("diverged", () => {
     for (const broken of [
       { ...issued, pm: [...issued.pm!, "post:write"] },
       { ...issued, ps: { ...issued.ps, viewer: ["*:*"] } },
-      { ...issued, sr: { Desk: [] } },
+      { ...issued, sr: { "front desk": [] } },
       { ...named, nt: [] },
     ]) {
       expect(refused(() => diverged(later, broken, { now }))).toMatchObject({
@@ -165,9 +165,9 @@ describe("diverged", () => {
     expect(refused(() => diverged(catalog, { ...issued, v: "2" }, { now })).code).toBe(
       "ERR_AUTHZ_GRANTS_FORMAT",
     );
-    expect(refused(() => diverged(catalog, issued, { now: () => (MONDAY - 1) * 1000 })).code).toBe(
-      "ERR_AUTHZ_GRANTS_FUTURE",
-    );
+    expect(
+      refused(() => diverged(catalog, issued, { now: () => (MONDAY - 1) * 1000 })),
+    ).toMatchObject({ code: "ERR_AUTHZ_GRANTS_TIME", cause: { reason: "future" } });
     expect(refused(() => diverged(catalog, [issued, null], { now })).code).toBe(
       "ERR_AUTHZ_MALFORMED",
     );

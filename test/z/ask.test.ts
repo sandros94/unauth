@@ -381,7 +381,7 @@ describe("time", () => {
     );
   });
 
-  it("reads the clock once, in seconds, and refuses one counting before the epoch", () => {
+  it("reads the clock once, in milliseconds, and refuses one that reads no finite number", () => {
     let reads = 0;
     const now = () => {
       reads++;
@@ -395,8 +395,11 @@ describe("time", () => {
     expect(decision.allowed).toBe(true);
     expect(reads).toBe(1);
     expect(ask(catalog, read, { permission: "report:read" }).allowed).toBe(false);
+    expect(ask(catalog, read, { permission: "report:read" }, { now: () => -1000 }).allowed).toBe(
+      true,
+    );
     expect(
-      refused(() => ask(catalog, read, { permission: "report:read" }, { now: () => -1000 })),
+      refused(() => ask(catalog, read, { permission: "report:read" }, { now: () => Number.NaN })),
     ).toMatchObject({
       code: "ERR_AUTHZ_MALFORMED",
       cause: { what: "time" },

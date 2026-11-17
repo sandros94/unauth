@@ -2,8 +2,8 @@ import { isRecord } from "../../../_internal/shared.ts";
 import type { UnauthError } from "../../../error.ts";
 import type { StoredRole, ValidationIssue } from "../../types.ts";
 import type { CompiledCatalog } from "../compiled.ts";
-import { malformed, permissionUnknown, roleInvalid } from "../errors.ts";
-import { isToken, readEntry } from "../grammar.ts";
+import { malformed, permissionUnknown, roleInvalid, roleNameMalformed } from "../errors.ts";
+import { isRoleName, readEntry } from "../grammar.ts";
 import { issueOf } from "./issue.ts";
 import { expand } from "../permissions.ts";
 import { entryMalformed, isBreak, readerOver } from "../roles.ts";
@@ -13,8 +13,9 @@ import { entryMalformed, isBreak, readerOver } from "../roles.ts";
  * it may reference, as the model's validation refuses it: its form first, the name then each
  * entry, then, entry by entry, an unknown permission, a reference to a role that is neither a
  * preset nor among `roles`, directly or through the roles referenced, and a cycle. A role of the
- * same name among `roles` is the one being edited, read as replaced. A name that is not a token
- * can be referenced by no role, so its references are followed as those of a role nobody names.
+ * same name among `roles` is the one being edited, read as replaced. A name that is not a role
+ * name can be referenced by no role, so its references are followed as those of a role nobody
+ * names.
  */
 export function roleIssues(
   catalog: CompiledCatalog,
@@ -25,10 +26,7 @@ export function roleIssues(
   const { name, entries } = role;
   const form: ValidationIssue[] = [];
   const found: ValidationIssue[] = [];
-  if (!isToken(name)) {
-    const error = malformed("The role's name is not a token.", { what: "role", value: name });
-    form.push(issueOf(error, ["name"]));
-  }
+  if (!isRoleName(name)) form.push(issueOf(roleNameMalformed(name), ["name"]));
   if (!Array.isArray(entries)) return [...form, issueOf(shapeError(role), ["entries"])];
   const refer = referenceCheck(catalog, name, roles);
   for (const [index, entry] of entries.entries()) {
@@ -58,7 +56,7 @@ function referenceCheck(
   name: unknown,
   roles: ReadonlyMap<string, StoredRole>,
 ): (reference: string) => UnauthError<"ERR_AUTHZ_ROLE_INVALID"> | undefined {
-  const own = isToken(name) ? name : unusedName(catalog, roles);
+  const own = isRoleName(name) ? name : unusedName(catalog, roles);
   const role = typeof name === "string" ? name : "";
   const replaced: StoredRole = { name: own, entries: [own] };
   const reader = readerOver(

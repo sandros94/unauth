@@ -1,5 +1,8 @@
 import type { PlaceCase } from "../types.ts";
 
+/** A level of forty characters: a token has no bound on its length. */
+const FORTY = `l${"x".repeat(39)}`;
+
 export const placeCases: readonly PlaceCase[] = [
   {
     id: "place/root",
@@ -150,7 +153,19 @@ export const placeCases: readonly PlaceCase[] = [
   {
     id: "place/level-of-thirty-three",
     key: "/abcdefghijklmnopqrstuvwxyz0123456=x",
-    expect: "ERR_AUTHZ_MALFORMED",
+    expect: "canonical",
+    chain: ["/abcdefghijklmnopqrstuvwxyz0123456=x", "/"],
+    range: {
+      after: "/abcdefghijklmnopqrstuvwxyz0123456=x/",
+      before: "/abcdefghijklmnopqrstuvwxyz0123456=x0",
+    },
+  },
+  {
+    id: "place/level-of-forty",
+    key: `/${FORTY}=x/${FORTY}=y`,
+    expect: "canonical",
+    chain: [`/${FORTY}=x/${FORTY}=y`, `/${FORTY}=x`, "/"],
+    range: { after: `/${FORTY}=x/${FORTY}=y/`, before: `/${FORTY}=x/${FORTY}=y0` },
   },
   { id: "place/trailing-slash", key: "/org=acme/", expect: "ERR_AUTHZ_MALFORMED" },
   { id: "place/leading-double-slash", key: "//org=acme", expect: "ERR_AUTHZ_MALFORMED" },

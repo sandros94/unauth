@@ -1,7 +1,7 @@
 import type { CatalogData } from "../../catalog.ts";
 import type { Statement } from "../../types.ts";
 
-const TOKEN = "[a-z][a-z0-9_-]{0,31}";
+const TOKEN = "[a-z][a-z0-9_-]*";
 const PATTERN = new RegExp(`^(?:\\*|${TOKEN}:${TOKEN}|${TOKEN}:\\*|\\*:${TOKEN})$`);
 
 /**

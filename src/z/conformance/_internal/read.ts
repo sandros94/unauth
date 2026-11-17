@@ -6,7 +6,7 @@ import { type Attempt, type Context, expectOutcome, fail, untouched } from "./ou
 
 /**
  * Grants as a read is handed them: under which catalog, for which question, at which time, and
- * with the clock tolerance the application gives, none when absent.
+ * with the clock tolerance and the maximum age the application gives, none when absent.
  */
 export interface Reading {
   catalog: Catalog;
@@ -14,6 +14,7 @@ export interface Reading {
   question: Question;
   at: number;
   clockTolerance?: number;
+  maxAge?: number;
 }
 
 /** What a read must give: its answer, and what it tells has diverged when the case says. */
@@ -64,8 +65,8 @@ export function expectRead(
 }
 
 /**
- * Validates grants whole, each set on its own, with the clock tolerance of the read, and checks the first
- * refusal against `expected`, `"valid"` when none may refuse.
+ * Validates grants whole, each set on its own, with the clock tolerance and the maximum age of the
+ * read, and checks the first refusal against `expected`, `"valid"` when none may refuse.
  */
 export function expectWhole(
   engine: Engine,
@@ -94,16 +95,23 @@ export function expectWhole(
  * are about. A malformed part is met only by the reads that look there.
  */
 export const GRANTS_REFUSALS: readonly string[] = [
-  "ERR_AUTHZ_GRANTS_FUTURE",
+  "ERR_AUTHZ_GRANTS_TIME (future)",
+  "ERR_AUTHZ_GRANTS_TIME (old)",
   "ERR_AUTHZ_GRANTS_FORMAT",
 ];
 
 /** The codes a read refuses grants with for what they are, which validating them whole refuses too. */
 export const WHOLE_REFUSALS: readonly string[] = [...GRANTS_REFUSALS, "ERR_AUTHZ_MALFORMED"];
 
-function readOptions(reading: Pick<Reading, "at" | "clockTolerance">): GrantsReadOptions {
-  const { clockTolerance } = reading;
-  return { now: clock(reading.at), ...(clockTolerance !== undefined && { clockTolerance }) };
+function readOptions(
+  reading: Pick<Reading, "at" | "clockTolerance" | "maxAge">,
+): GrantsReadOptions {
+  const { clockTolerance, maxAge } = reading;
+  return {
+    now: clock(reading.at),
+    ...(clockTolerance !== undefined && { clockTolerance }),
+    ...(maxAge !== undefined && { maxAge }),
+  };
 }
 
 function divergedOn(decision: unknown): unknown {

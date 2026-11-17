@@ -12,7 +12,7 @@ import { readAsked, readAskedPlace } from "./_internal/question.ts";
 import { indexRoles } from "./_internal/roles.ts";
 import { readSubjectStatements, readWrittenStatements } from "./_internal/statements.ts";
 import { assertFits } from "./_internal/structure.ts";
-import { clockSeconds, readTimes } from "./_internal/time.ts";
+import { type ReadTimes, clockSeconds, readTimes } from "./_internal/time.ts";
 import type { Catalog } from "./catalog.ts";
 import type {
   Decision,
@@ -35,16 +35,20 @@ export interface IssueGrantsOptions {
    * @default []
    */
   omit?: readonly GrantsPart[];
-  /** The clock, in ms. Read once per call. @default Date.now */
+  /**
+   * The clock, in ms. Read once per call: its reading, in seconds with the fraction its
+   * milliseconds give, is the time of issue the grants carry as `at`. @default Date.now
+   */
   now?: () => number;
 }
 
 /**
  * Writes what the statements that apply to a subject amount to, to be carried in a session or a
  * token and read with {@link could} without the statements. Each value keeps its own end, so
- * nothing is issued again when a statement expires, only when one is written or removed. Every
- * statement handed in applies, as it does for `ask`: what a group gave, the group being any
- * subject but `read.subject`, is bundled with that group's exclusions.
+ * nothing is issued again when a statement ends, only when one is written or removed, or when a
+ * read refuses them as older than its `maxAge`. Every statement handed in applies, as it does
+ * for `ask`: what a group gave, the group being any subject but `read.subject`, is bundled with
+ * that group's exclusions.
  *
  * Statements are kept as written, so a later catalog reads them with what it declares: one the
  * catalog does not know yet is kept too, and so is an assignment of a role that gives nothing.
@@ -96,6 +100,13 @@ export interface CouldOptions {
    * on what ended less than it before. Keep it small. @default 0
    */
   clockTolerance?: number;
+  /**
+   * How old the grants may be, in whole seconds: they are refused as too old once their time of
+   * issue plus it, plus `clockTolerance`, is not later than the time of the read. It bounds how
+   * long a write made since their issue, which grants cannot tell of, goes unseen. Absent, grants
+   * are never refused for their age and answer for as long as their carrier lives.
+   */
+  maxAge?: number;
 }
 
 /**
@@ -130,14 +141,18 @@ export interface CouldOptions {
  * read and `ask` at the same time then differ on what ended less than the tolerance before it.
  * Absent, none applies.
  *
+ * `maxAge` is the delay the application accepts between a write and the grants that tell of it:
+ * past it the read is refused, and the application issues them again. Absent, none applies.
+ *
  * @throws `ERR_AUTHZ_MALFORMED` for grants not in the form {@link issueGrants} writes, in what the
  * question reads of them, and, when a segment of the fingerprint differs, in `pm`, `ps` and `sr`,
  * read whole to tell what has diverged, with the names of `nt` in a set without `pm`.
  * @throws `ERR_AUTHZ_GRANTS_FORMAT` for grants of another format revision.
- * @throws `ERR_AUTHZ_GRANTS_FUTURE` when the clock reads earlier than their issue by more than
- * `clockTolerance`.
- * @throws `ERR_UNAUTH_CONFIG_INVALID` for a `clockTolerance` that is not a non-negative whole
- * number of seconds.
+ * @throws `ERR_AUTHZ_GRANTS_TIME` when the clock reads earlier than their issue by more than
+ * `clockTolerance` (`future`), and when their issue plus `maxAge` and `clockTolerance` is not
+ * later than the clock (`old`).
+ * @throws `ERR_UNAUTH_CONFIG_INVALID` for a `clockTolerance` or a `maxAge` that is not a
+ * non-negative whole number of seconds.
  * @throws what `ask` throws for the question.
  *
  * @example
@@ -150,13 +165,13 @@ export function could<TPermission extends string>(
   options?: CouldOptions,
 ): Decision<Omit<Statement, "subject">> {
   const compiled = compiledOf(catalog);
-  const { latest, earliest } = readTimes(options);
+  const times = readTimes(options);
   const asked = readAsked(compiled, question);
-  const sets = readHeads(grants, latest);
+  const sets = readHeads(grants, times);
   const covering = coveringOf(sets, asked.place);
   let decisive: Omit<Decision<Omit<Statement, "subject">>, "covered"> | undefined;
   for (const set of covering) {
-    const answer = readSet(compiled, set, { ...asked, time: earliest });
+    const answer = readSet(compiled, set, { ...asked, time: times.earliest });
     if (!decisive || (decisive.allowed && !answer.allowed)) decisive = answer;
   }
   const decision = decisive ? { ...decisive, covered: true } : { allowed: false, covered: false };
@@ -170,6 +185,8 @@ export interface DivergedOptions {
   now?: () => number;
   /** The clock tolerance in whole seconds, as {@link CouldOptions} defines it. @default 0 */
   clockTolerance?: number;
+  /** The maximum age in whole seconds, as {@link CouldOptions} defines it. Absent, none applies. */
+  maxAge?: number;
 }
 
 /**
@@ -180,9 +197,9 @@ export interface DivergedOptions {
  * declares as a preset with other entries. `grants` is taken as {@link could} takes it, one set or
  * a list. When a segment differs, `pm`, `ps` and `sr` are read whole, and checked.
  *
- * @throws `ERR_AUTHZ_MALFORMED`, `ERR_AUTHZ_GRANTS_FORMAT` and `ERR_AUTHZ_GRANTS_FUTURE` as
- * {@link could} throws them, for what it reads, and `ERR_UNAUTH_CONFIG_INVALID` for
- * `clockTolerance` as {@link could} does.
+ * @throws `ERR_AUTHZ_MALFORMED`, `ERR_AUTHZ_GRANTS_FORMAT` and `ERR_AUTHZ_GRANTS_TIME` as
+ * {@link could} throws them, for what it reads, and
+ * `ERR_UNAUTH_CONFIG_INVALID` for `clockTolerance` and `maxAge` as {@link could} does.
  *
  * @example
  * const told = diverged(catalog, session.data.grants);
@@ -194,7 +211,7 @@ export function diverged(
   options?: DivergedOptions,
 ): Diverged | undefined {
   const compiled = compiledOf(catalog);
-  return divergedOf(compiled, readHeads(grants, readTimes(options).latest));
+  return divergedOf(compiled, readHeads(grants, readTimes(options)));
 }
 
 /** Options of {@link assertGrants}. */
@@ -203,6 +220,8 @@ export interface AssertGrantsOptions {
   now?: () => number;
   /** The clock tolerance in whole seconds, as {@link CouldOptions} defines it. @default 0 */
   clockTolerance?: number;
+  /** The maximum age in whole seconds, as {@link CouldOptions} defines it. Absent, none applies. */
+  maxAge?: number;
 }
 
 /**
@@ -215,9 +234,10 @@ export interface AssertGrantsOptions {
  * @throws `ERR_AUTHZ_MALFORMED` for a value that is not in the form {@link issueGrants} writes, an
  * array included.
  * @throws `ERR_AUTHZ_GRANTS_FORMAT` for grants of another format revision.
- * @throws `ERR_AUTHZ_GRANTS_FUTURE` when the clock reads earlier than their issue by more than
- * `clockTolerance`.
- * @throws `ERR_UNAUTH_CONFIG_INVALID` for `clockTolerance` as {@link could} does.
+ * @throws `ERR_AUTHZ_GRANTS_TIME` when the clock reads earlier than their issue by more than
+ * `clockTolerance` (`future`), and when their issue plus `maxAge` and `clockTolerance` is not
+ * later than the clock (`old`).
+ * @throws `ERR_UNAUTH_CONFIG_INVALID` for `clockTolerance` and `maxAge` as {@link could} does.
  *
  * @example
  * const grants = payload.grants;
@@ -230,11 +250,11 @@ export function assertGrants(
   options?: AssertGrantsOptions,
 ): asserts value is Grants {
   compiledOf(catalog);
-  const { latest } = readTimes(options);
+  const times = readTimes(options);
   if (Array.isArray(value)) {
     throw malformed("The grants are not one set.", { what: "grants", value });
   }
-  assertGrantsSet(value, latest);
+  assertGrantsSet(value, times);
 }
 
 /** Options of {@link rolesOf}. */
@@ -243,6 +263,8 @@ export interface RolesOfOptions {
   now?: () => number;
   /** The clock tolerance in whole seconds, as {@link CouldOptions} defines it. @default 0 */
   clockTolerance?: number;
+  /** The maximum age in whole seconds, as {@link CouldOptions} defines it. Absent, none applies. */
+  maxAge?: number;
 }
 
 /**
@@ -251,10 +273,11 @@ export interface RolesOfOptions {
  * something is allowed is asked with {@link could}.
  *
  * A role is held when one of its assignment items is live at the time of the call, under
- * `clockTolerance` as `could` reads it, at the place asked or at a place covering it. The names
- * are sorted by bytes, each once. `question` is the question as `could` takes it, of which only
- * `place` is read: absent, or with no `place`, it asks at the root. `grants` is one set or a list,
- * as `could` takes it, and a set whose bases do not cover the place gives nothing.
+ * `clockTolerance` as `could` reads it, at the place asked or at a place covering it. Grants older
+ * than `maxAge` are refused as `could` refuses them. The names are sorted by bytes, each once.
+ * `question` is the question as `could` takes it, of which only `place` is read: absent, or with
+ * no `place`, it asks at the root. `grants` is one set or a list, as `could` takes it, and a set
+ * whose bases do not cover the place gives nothing.
  *
  * It lists assigned names only: someone assigned `editor`, whose definition names `viewer`, holds
  * `editor` and not `viewer`. A role is found as `could` finds it: the names `ps` and `sr` hold and
@@ -273,8 +296,8 @@ export interface RolesOfOptions {
  * @throws `ERR_AUTHZ_MALFORMED` (`grants`) for what it reads that is not in the form
  * {@link issueGrants} writes, an entry found under a role name, one of its items and a place an
  * item points at that is not a string included.
- * @throws `ERR_AUTHZ_GRANTS_FORMAT` and `ERR_AUTHZ_GRANTS_FUTURE` as {@link could} throws them.
- * @throws `ERR_UNAUTH_CONFIG_INVALID` for `clockTolerance` as {@link could} does.
+ * @throws `ERR_AUTHZ_GRANTS_FORMAT` and `ERR_AUTHZ_GRANTS_TIME` as {@link could} throws them.
+ * @throws `ERR_UNAUTH_CONFIG_INVALID` for `clockTolerance` and `maxAge` as {@link could} does.
  *
  * @example
  * const roles = rolesOf(catalog, session.data.grants, { place });
@@ -291,17 +314,17 @@ export function rolesOf(
   options?: RolesOfOptions,
 ): string[] {
   const compiled = compiledOf(catalog);
-  const { latest, earliest } = readTimes(options);
+  const times = readTimes(options);
   const place = readAskedPlace(compiled, question);
-  const sets = readHeads(grants, latest);
-  return heldRoles(compiled, coveringOf(sets, place), { place, time: earliest });
+  const sets = readHeads(grants, times);
+  return heldRoles(compiled, coveringOf(sets, place), { place, time: times.earliest });
 }
 
-function readHeads(grants: unknown, time: number): GrantsHead[] {
+function readHeads(grants: unknown, times: ReadTimes): GrantsHead[] {
   const list: readonly unknown[] = Array.isArray(grants) ? grants : [grants];
   return list.map((set) => {
     const head = readHead(set);
-    assertIssued(head, time);
+    assertIssued(head, times);
     return head;
   });
 }

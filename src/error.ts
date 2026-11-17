@@ -35,7 +35,7 @@ export type KnownUnauthErrorCode =
   | "ERR_AUTHZ_QUESTION_INVALID" // a question naming no permission, or a wildcard
   | "ERR_AUTHZ_ROLE_INVALID" // a role that is not a preset nor handed in, a stored role that references one or loops, or two stored roles of one name
   | "ERR_AUTHZ_GRANTS_FORMAT" // grants of another format revision
-  | "ERR_AUTHZ_GRANTS_FUTURE" // grants whose time of issue is later than the time of the read by more than the clock tolerance
+  | "ERR_AUTHZ_GRANTS_TIME" // grants read before their time of issue, or once older than the maximum age, the clock tolerance counted
   | "ERR_AUTHZ_STATEMENT_ENDED"; // a statement being validated whose end is not later than the time of the call
 
 /** An {@link UnauthError} `code`: a {@link KnownUnauthErrorCode}, or any code of the application's own. */
@@ -164,6 +164,12 @@ export interface UnauthErrorCauseMap {
    * statements and roles may.
    */
   ERR_AUTHZ_QUESTION_INVALID: { reason: "empty" | "wildcard" };
+  /**
+   * Why grants cannot be read at the time of the call: `future`, their time of issue is later than
+   * it by more than the clock tolerance; `old`, their time of issue plus the maximum age and the
+   * clock tolerance is not later than it.
+   */
+  ERR_AUTHZ_GRANTS_TIME: { reason: "future" | "old" };
   /** The end, in seconds, of a statement being validated that has ended by the time of the call. */
   ERR_AUTHZ_STATEMENT_ENDED: { expiresAt: number };
 }

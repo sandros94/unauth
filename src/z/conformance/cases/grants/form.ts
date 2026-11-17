@@ -1,7 +1,8 @@
 import type { GrantsCase } from "../../types.ts";
 import {
   ACME,
-  LAST_TIME,
+  LARGEST_BUNDLE,
+  YEAR_9999,
   diverged,
   readCase,
   reports,
@@ -116,8 +117,15 @@ export const formCases: readonly GrantsCase[] = [
     ],
     [
       "item-largest-bundle",
-      "A bundle numbered with the largest value a time may take",
-      { ...zoe, nt: { "report:*": { a: [[0, null, LAST_TIME]] } } },
+      "A bundle numbered 9007199254740991, the largest bundle number",
+      { ...zoe, nt: { "report:*": { a: [[0, null, LARGEST_BUNDLE]] } } },
+      "report:read",
+      "allowed",
+    ],
+    [
+      "item-bundle-past-the-year-9999",
+      "A bundle numbered past the last second of the year 9999, the bound an earlier text gave it",
+      { ...zoe, nt: { "report:*": { a: [[0, null, YEAR_9999 + 1]] } } },
       "report:read",
       "allowed",
     ],

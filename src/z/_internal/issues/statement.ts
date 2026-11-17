@@ -2,7 +2,7 @@ import { isRecord } from "../../../_internal/shared.ts";
 import type { ValidationIssue } from "../../types.ts";
 import type { CompiledCatalog } from "../compiled.ts";
 import { permissionUnknown, placeOutside, roleUnknown, statementEnded } from "../errors.ts";
-import { isPattern, isToken } from "../grammar.ts";
+import { isPattern, isRoleName } from "../grammar.ts";
 import { issueOf } from "./issue.ts";
 import { isCanonicalKey, keyMalformed } from "../keys.ts";
 import { expand } from "../permissions.ts";
@@ -33,7 +33,7 @@ export function statementIssues(
   if (!isKind(kind)) shape("kind");
   if (!isFilled(subject)) shape("subject");
   const named = isKind(kind) ? namedBy(kind, value) : undefined;
-  if (isKind(kind) ? !named : !isPattern(value) && !isToken(value)) shape("value");
+  if (isKind(kind) ? !named : !isPattern(value) && !isRoleName(value)) shape("value");
   const key = place === undefined ? "/" : isCanonicalKey(place) ? place : undefined;
   if (key === undefined) form.push(issueOf(keyMalformed(place), ["place"]));
   if (expiresAt !== undefined && !isTime(expiresAt)) {
@@ -55,6 +55,6 @@ export function statementIssues(
 /** What the value names for the kind, `undefined` when it is not in its form for the kind. */
 function namedBy(kind: string, value: unknown): { role: boolean; value: string } | undefined {
   if (kind !== "assign" && isPattern(value)) return { role: false, value };
-  if (kind === "assign" && isToken(value)) return { role: true, value };
+  if (kind === "assign" && isRoleName(value)) return { role: true, value };
   return undefined;
 }

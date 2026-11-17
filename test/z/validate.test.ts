@@ -59,14 +59,14 @@ describe("validateStatement", () => {
     }
   });
 
-  it("accepts an end one second after the time, and the last second there is", () => {
-    for (const expiresAt of [NOW + 1, 253402300799]) {
+  it("accepts an end later than the time, a fraction, the year 9999 and a count of milliseconds", () => {
+    for (const expiresAt of [NOW + 1, NOW + 0.5, 253402300799, 253402300800, NOW * 1000]) {
       expect(issues({ kind: "allow", subject: "sue", value: "chat:read", expiresAt })).toEqual([]);
     }
   });
 
   it("reports a statement that has ended: an end equal to the time or before it", () => {
-    for (const expiresAt of [NOW, NOW - 1, 0]) {
+    for (const expiresAt of [NOW, NOW - 1, NOW - 0.5, 0, -1]) {
       for (const kind of ["allow", "deny"]) {
         expect(issues({ kind, subject: "sue", value: "chat:read", expiresAt })).toStrictEqual([
           {
@@ -123,10 +123,11 @@ describe("validateStatement", () => {
       ["value"],
     ],
     [
-      "a role name that is not a token",
-      { kind: "assign", subject: "sue", value: "Desk" },
+      "a role name with a space",
+      { kind: "assign", subject: "sue", value: "front desk" },
       ["value"],
     ],
+    ["a role name of digits alone", { kind: "assign", subject: "sue", value: "7" }, ["value"]],
     [
       "a permission assigned as a role",
       { kind: "assign", subject: "sue", value: "chat:read" },
@@ -161,14 +162,14 @@ describe("validateStatement", () => {
   });
 
   it("reports an end that is not a time as malformed", () => {
-    for (const expiresAt of [-1, 1.5, 1794528000000, "1794528000", null]) {
+    for (const expiresAt of [Number.NaN, Number.POSITIVE_INFINITY, "1794528000", null, {}]) {
       expect(
         issues({ kind: "allow", subject: "sue", value: "chat:read", expiresAt }),
       ).toStrictEqual([
         {
           code: "ERR_AUTHZ_MALFORMED",
           path: ["expiresAt"],
-          message: "The time is not a count of seconds.",
+          message: "The time is not a number of seconds.",
           cause: { what: "time", value: expiresAt },
         },
       ]);
@@ -246,7 +247,7 @@ describe("validateStatement", () => {
       subject: "sue",
       value: "Chat:kick",
       place: "/Unit=u7",
-      expiresAt: 1.5,
+      expiresAt: "1.5",
     };
     expect(brief(issues(statement))).toStrictEqual([
       ["ERR_AUTHZ_MALFORMED", ["value"]],
@@ -274,7 +275,7 @@ describe("validateStatement", () => {
       cause: { what: "roles" },
     });
     expect(
-      refused(() => validateStatement(catalog, statement, { now: () => -1000 })),
+      refused(() => validateStatement(catalog, statement, { now: () => Number.NaN })),
     ).toMatchObject({ code: "ERR_AUTHZ_MALFORMED", cause: { what: "time" } });
   });
 });
@@ -347,12 +348,15 @@ describe("validateRole", () => {
     ["not an object", null, "role", []],
     ["no entries", { name: "desk" }, "role", ["entries"]],
     ["entries that are not a list", { name: "desk", entries: "chat:read" }, "role", ["entries"]],
-    ["a name that is not a token", role("Desk", ["chat:read"]), "role", ["name"]],
+    ["a name with a space", role("front desk", ["chat:read"]), "role", ["name"]],
+    ["a name of digits alone", role("7", ["chat:read"]), "role", ["name"]],
+    ["a name that starts with `-`", role("-desk", ["chat:read"]), "role", ["name"]],
     ["an empty name", role("", ["chat:read"]), "role", ["name"]],
     ["`*:*`", role("desk", ["*:*"]), "entry", ["entries", 0]],
     ["`--chat:read`", role("desk", ["chat:read", "--chat:read"]), "entry", ["entries", 1]],
     ["an entry that is not a string", { name: "desk", entries: [7] }, "entry", ["entries", 0]],
-    ["an uppercase entry", role("desk", ["Viewer"]), "entry", ["entries", 0]],
+    ["an uppercase permission", role("desk", ["Chat:read"]), "entry", ["entries", 0]],
+    ["an entry of digits alone", role("desk", ["7"]), "entry", ["entries", 0]],
   ])("reports %s as malformed", (_, definition, what, path) => {
     const [first] = issues(definition);
     expect(first).toMatchObject({ code: "ERR_AUTHZ_MALFORMED", path, cause: { what } });
@@ -406,7 +410,7 @@ describe("validateRole", () => {
   it("reports every independent problem at once, form first, each entry where it sits", () => {
     const definition = {
       name: "desk",
-      entries: ["Viewer", "chat:kick", "ghost", "desk", 7, "owner"],
+      entries: ["front desk", "chat:kick", "ghost", "desk", 7, "owner"],
     };
     expect(brief(issues(definition))).toStrictEqual([
       ["ERR_AUTHZ_MALFORMED", ["entries", 0]],
@@ -417,8 +421,8 @@ describe("validateRole", () => {
     ]);
   });
 
-  it("still follows the references of a role whose name is not a token, which no role can name", () => {
-    expect(brief(issues(role("Desk", ["ghost", "chat:kick", "Desk"])))).toStrictEqual([
+  it("still follows the references of a role whose name is not a role name, which no role can name", () => {
+    expect(brief(issues(role("7", ["ghost", "chat:kick", "-7"])))).toStrictEqual([
       ["ERR_AUTHZ_MALFORMED", ["name"]],
       ["ERR_AUTHZ_MALFORMED", ["entries", 2]],
       ["ERR_AUTHZ_ROLE_INVALID", ["entries", 0]],
@@ -431,7 +435,7 @@ describe("validateRole", () => {
   });
 
   it("returns issues that survive JSON", () => {
-    const found = issues({ name: "Desk", entries: ["chat:kick", 7] });
+    const found = issues({ name: "front desk", entries: ["chat:kick", 7] });
     expect(found).toHaveLength(3);
     expect(JSON.parse(JSON.stringify(found))).toStrictEqual(found);
   });

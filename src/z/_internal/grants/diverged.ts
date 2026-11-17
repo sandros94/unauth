@@ -1,7 +1,7 @@
 import { isRecord } from "../../../_internal/shared.ts";
 import type { Diverged } from "../../types.ts";
 import type { CompiledCatalog } from "../compiled.ts";
-import { isPattern, isPermission, isToken, sortedUnique } from "../grammar.ts";
+import { isPattern, isPermission, isRoleName, sortedUnique } from "../grammar.ts";
 import { type GrantsHead, own, ownList, shapeError } from "./form.ts";
 import { readDefinitions, readTable } from "./validate.ts";
 
@@ -58,7 +58,7 @@ function namedPermissions(grants: Record<string, unknown>): string[] {
   const nt = own(grants, "nt");
   if (!isRecord(nt)) throw shapeError(nt);
   const names = Object.keys(nt);
-  for (const name of names) if (!isPattern(name) && !isToken(name)) throw shapeError(name);
+  for (const name of names) if (!isPattern(name) && !isRoleName(name)) throw shapeError(name);
   return names.filter(isPermission);
 }
 

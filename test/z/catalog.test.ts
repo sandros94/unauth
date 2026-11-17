@@ -197,9 +197,12 @@ describe("defineCatalog refusals", () => {
   });
 
   it("guards keys named __proto__ taken from data", () => {
-    expect(refuse(JSON.parse('{"permissions":["a:x"],"presets":{"__proto__":["a:x"]}}'))).toBe(
-      "token",
+    const named = defineCatalog(
+      JSON.parse('{"permissions":["a:x"],"presets":{"__proto__":["a:x"]}}'),
     );
+    expect(Object.hasOwn(named.data.presets ?? {}, "__proto__")).toBe(true);
+    expect(Object.getPrototypeOf(named.data.presets)).toBe(Object.prototype);
+    expect(resolveRole(named, "__proto__")).toEqual(["a:x"]);
     expect(refuse(JSON.parse('{"permissions":["a:x"],"implies":{"__proto__":["a:x"]}}'))).toBe(
       "implication",
     );
@@ -214,8 +217,9 @@ describe("defineCatalog refusals", () => {
     for (const permission of ["Report:read", "report", "report:*", "*:read", "*", "*:*", "a:b:c"]) {
       expect(refuse({ permissions: [permission] })).toBe("token");
     }
-    expect(refuse({ permissions: [`a:${"x".repeat(33)}`] })).toBe("token");
-    expect(defineCatalog({ permissions: [`a:${"x".repeat(32)}`, "a-1_b:c"] })).toBeTruthy();
+    expect(
+      defineCatalog({ permissions: [`a:${"x".repeat(33)}`, `${"x".repeat(200)}:b`, "a-1_b:c"] }),
+    ).toBeTruthy();
   });
 
   it("refuses implications that are not between declared concrete permissions, or loop", () => {
@@ -251,7 +255,12 @@ describe("defineCatalog refusals", () => {
 
   it("refuses a preset that does not resolve", () => {
     const permissions = ["a:x", "a:y"];
-    expect(refuse({ permissions, presets: { Viewer: ["a:x"] } })).toBe("token");
+    for (const name of ["7", "-r", "", "r:x", "r x"]) {
+      expect(refuse({ permissions, presets: { [name]: ["a:x"] } })).toBe("preset");
+    }
+    expect(
+      defineCatalog({ permissions, presets: { Viewer: ["a:x"], viewer: ["a:y"] } }),
+    ).toBeTruthy();
     expect(refuse({ permissions, presets: { r: ["a:z"] } })).toBe("preset");
     expect(refuse({ permissions, presets: { r: ["-a:z"] } })).toBe("preset");
     expect(refuse({ permissions, presets: { r: ["b:*"] } })).toBe("preset");
@@ -259,6 +268,8 @@ describe("defineCatalog refusals", () => {
     expect(refuse({ permissions, presets: { r: ["*:*"] } })).toBe("preset");
     expect(refuse({ permissions, presets: { r: ["--a:x"] } })).toBe("preset");
     expect(refuse({ permissions, presets: { r: ["Owner"] } })).toBe("preset");
+    expect(refuse({ permissions, presets: { r: ["7"] } })).toBe("preset");
+    expect(refuse({ permissions, presets: { owner: ["a:x"], r: ["Owner"] } })).toBe("preset");
     expect(refuse({ permissions, presets: { r: ["ghost"] } })).toBe("preset");
     expect(refuse({ permissions, presets: { r: ["-ghost"] } })).toBe("preset");
     expect(refuse({ permissions, presets: { r: ["r"] } })).toBe("cycle");
@@ -388,9 +399,32 @@ describe("compiled permissions", () => {
 });
 
 describe("time", () => {
-  it("accepts integer seconds up to the last second of 9999", () => {
-    for (const value of [0, 1, 1794214800, 253402300799]) expect(assertTime(value)).toBe(value);
-    for (const value of [-1, 1.5, 253402300800, Date.UTC(2026, 0, 1), Number.NaN, "1", null]) {
+  it("accepts any finite number of seconds, a NumericDate", () => {
+    for (const value of [
+      0,
+      1,
+      1794214800,
+      1794214800.5,
+      253402300799,
+      253402300800,
+      Date.UTC(2026, 0, 1),
+      -1,
+      -0.5,
+      Number.MAX_VALUE,
+    ]) {
+      expect(assertTime(value)).toBe(value);
+    }
+    for (const value of [
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+      "1",
+      null,
+      undefined,
+      1n,
+      {},
+      [1],
+    ]) {
       expect(refused(() => assertTime(value))).toMatchObject({
         code: "ERR_AUTHZ_MALFORMED",
         status: 400,
@@ -399,17 +433,16 @@ describe("time", () => {
     }
   });
 
-  it("reads the clock once, in milliseconds, floored to seconds", () => {
+  it("reads the clock once, in milliseconds, as seconds with their fraction", () => {
     let reads = 0;
     const now = () => {
       reads++;
       return 1794214800999;
     };
-    expect(clockSeconds({ now })).toBe(1794214800);
+    expect(clockSeconds({ now })).toBe(1794214800.999);
     expect(reads).toBe(1);
-    expect(refused(() => clockSeconds({ now: () => -1000 }))).toMatchObject({
-      code: "ERR_AUTHZ_MALFORMED",
-    });
+    expect(clockSeconds({ now: () => -1000 })).toBe(-1);
+    expect(clockSeconds({ now: () => -1 })).toBe(-0.001);
     expect(refused(() => clockSeconds({ now: () => Number.NaN }))).toMatchObject({
       code: "ERR_AUTHZ_MALFORMED",
     });

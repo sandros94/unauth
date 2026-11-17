@@ -89,14 +89,17 @@ export function issueSet(
     entry[member].push(itemOf(placeIndex.get(statement.place), statement.expiresAt, bundle));
   }
 
-  const nt: Record<string, GrantsEntry> = {};
-  for (const [name, items] of [...byName].toSorted(([a], [b]) => compareBytes(a, b))) {
-    const entry: GrantsEntry = {};
-    for (const member of ["a", "d", "x"] as const) {
-      if (items[member].length > 0) entry[member] = sortedItems(items[member]);
-    }
-    nt[name] = entry;
-  }
+  const nt: Record<string, GrantsEntry> = Object.fromEntries(
+    [...byName]
+      .toSorted(([a], [b]) => compareBytes(a, b))
+      .map(([name, items]) => {
+        const entry: GrantsEntry = {};
+        for (const member of ["a", "d", "x"] as const) {
+          if (items[member].length > 0) entry[member] = sortedItems(items[member]);
+        }
+        return [name, entry];
+      }),
+  );
   const written = (definitions: Map<string, string[]>) =>
     Object.fromEntries(
       [...definitions]

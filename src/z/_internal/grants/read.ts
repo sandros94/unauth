@@ -1,6 +1,6 @@
 import type { Decision, Statement, StoredRole } from "../../types.ts";
 import type { CompiledCatalog } from "../compiled.ts";
-import { isPermission, isToken } from "../grammar.ts";
+import { isPermission, isRoleName } from "../grammar.ts";
 import { chainOf, covers } from "../keys.ts";
 import { blocking, down, expand, removed, spellings, wanted } from "../permissions.ts";
 import { readerOver } from "../roles.ts";
@@ -46,7 +46,7 @@ export interface AskedOfGrants {
  *
  * @throws `ERR_AUTHZ_MALFORMED` (`grants`) for what it reads that is not in its form: `nt`, `pm`,
  * `ps` or `sr` of another type, `pl` of another type where an item names a place, a place such an
- * item points at that is not a string, a role name an entry is found under that is not a token,
+ * item points at that is not a string, a name an entry is found under that is not a role name,
  * an entry or an item looked up, the permission looked up twice in `pm`, a definition resolved. A
  * name in both `ps` and `sr` is read as the copy.
  */
@@ -97,7 +97,7 @@ export function readSet(
   const given = itemsOf(satisfying, "a");
   const roles = [...roleNames(catalog, ps, sr)].flatMap((name) => {
     if (!Object.hasOwn(nt, name)) return [];
-    if (!isToken(name)) throw shapeError(name);
+    if (!isRoleName(name)) throw shapeError(name);
     const items = (entryOf(name, false)?.a ?? []).filter(applies);
     return items.length > 0 ? [{ name, items }] : [];
   });
