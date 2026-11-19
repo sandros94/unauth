@@ -9,7 +9,7 @@ export type KnownUnauthErrorCode =
   | "ERR_SESSION_INVALID" // `use()` got an event the driver does not take, or a token does not fit its cookies
   | "ERR_SESSION_TOKEN_INVALID" // the request's session token names no live session, or its session header holds no token
   | "ERR_SESSION_READONLY_EVENT" // the session cannot change: the event has no response, or it was already sent
-  | "ERR_SESSION_NONE" // the request has no session to rotate
+  | "ERR_SESSION_NONE" // the request has no session to rotate, or the one it read is gone when its update is written
   // authn (`unauth/n`)
   | "ERR_AUTHN_UNAUTHENTICATED" // no signed-in session; for the application's own guards, never thrown by unauth
   | "ERR_AUTHN_LOGIN_HINT_REQUIRED" // the provider needs to know which account signs in (`loginHint`)
@@ -110,19 +110,11 @@ export interface UnauthErrorCauseMap {
     cause?: unknown;
   };
   /**
-   * Which rule a catalog breaks, and where: `at` is the member, then the name inside it.
-   * `fingerprint` is a catalog object handed in with a fingerprint that is not its own.
+   * Which rule a catalog breaks, and where: `at` is the member, then the name inside it. `shape`
+   * at `catalog` is a value handed in as a catalog that was not made as one.
    */
   ERR_AUTHZ_CATALOG_INVALID: {
-    reason:
-      | "shape"
-      | "token"
-      | "duplicate"
-      | "implication"
-      | "cycle"
-      | "preset"
-      | "places"
-      | "fingerprint";
+    reason: "shape" | "token" | "duplicate" | "implication" | "cycle" | "preset" | "places";
     at: string;
     value?: unknown;
   };

@@ -1,4 +1,4 @@
-import { compiledOf } from "./_internal/compile.ts";
+import { compiledOf } from "./_internal/compiled.ts";
 import type { CompiledCatalog } from "./_internal/compiled.ts";
 import { malformed, optionInvalid } from "./_internal/errors.ts";
 import { divergedOf } from "./_internal/grants/diverged.ts";

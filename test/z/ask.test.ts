@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { compiledOf } from "../../src/z/_internal/compile.ts";
+import { compiledOf } from "../../src/z/_internal/compiled.ts";
 import { blocks, decidePermission } from "../../src/z/_internal/decide.ts";
 import { roleReader } from "../../src/z/_internal/roles.ts";
 import { readWrittenStatements } from "../../src/z/_internal/statements.ts";

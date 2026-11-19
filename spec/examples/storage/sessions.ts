@@ -35,6 +35,21 @@ export function sqliteSessionStore(db: DatabaseSync): OpaqueSessionStore<Session
         record.expiresAt ?? null,
       );
     },
+    update: async (token, record) => {
+      const { changes } = db
+        .prepare(
+          `UPDATE sessions SET subject = ?, data = ?, updated_at = ?, expires_at = ?
+           WHERE token_hash = ?`,
+        )
+        .run(
+          record.data.subject,
+          JSON.stringify(record.data),
+          record.updatedAt,
+          record.expiresAt ?? null,
+          await hashOpaqueToken(token),
+        );
+      return changes > 0;
+    },
     touch: async (token, times) => {
       const { changes } = db
         .prepare("UPDATE sessions SET updated_at = ?, expires_at = ? WHERE token_hash = ?")

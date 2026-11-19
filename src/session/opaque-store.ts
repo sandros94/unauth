@@ -35,6 +35,11 @@ export interface OpaqueSessionStore<TData> {
   find(token: string): Awaitable<OpaqueSessionRecord<TData> | null>;
   /** Stores `record` under `token`, replacing what was there. */
   save(token: string, record: OpaqueSessionRecord<TData>): Awaitable<void>;
+  /**
+   * Writes `record` over the session under `token`. `false` when there is none, and nothing is
+   * stored then: a session removed or moved under another token since it was read never comes back.
+   */
+  update(token: string, record: OpaqueSessionRecord<TData>): Awaitable<boolean>;
   /** Moves the end of the session under `token`; `false` when there is none to move. */
   touch(token: string, times: OpaqueSessionTimes): Awaitable<boolean>;
   /** Moves the session from `from` to `to`, `from` naming nothing after; `false` when there is none. */
@@ -53,8 +58,10 @@ export interface KvSessionStoreOptions {
  * An {@link OpaqueSessionStore} over a key-value {@link CacheDriver} (an ocache storage, a KV
  * namespace, Redis, memory): one entry per token, the SHA-256 of the token (`hashOpaqueToken`) as
  * the key after `prefix`, the record as the value, the driver's `ttl` hint set to the record's
- * end. The driver never sees a token. `touch` and `rekey` are a read and a write; the driver's own
- * consistency decides what a concurrent reader sees in between.
+ * end. The driver never sees a token. `update`, `touch` and `rekey` are a read and a write, and the
+ * driver's own consistency decides what happens in between: a session deleted between the two is
+ * written back. Where a deleted session must never return, write a store whose verbs are each one
+ * conditional statement.
  */
 export function kvSessionStore<TData>(
   driver: CacheDriver,
@@ -73,6 +80,12 @@ export function kvSessionStore<TData>(
     find: async (token) => readRecord<TData>(await driver.get(await keyOf(token))),
     save: async (token, record) => {
       await put(await keyOf(token), record);
+    },
+    update: async (token, record) => {
+      const key = await keyOf(token);
+      if (!readRecord<TData>(await driver.get(key))) return false;
+      await put(key, record);
+      return true;
     },
     touch: async (token, times) => {
       const key = await keyOf(token);

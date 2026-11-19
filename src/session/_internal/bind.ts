@@ -184,7 +184,10 @@ function sessionOf<TData extends object>(
           ...timesAt(current, settings, now),
           data: { ...current.data, ...patch },
         };
-        await binding.store().save(carried, record);
+        if (!(await binding.store().update(carried, record))) {
+          settle(undefined);
+          throw noSessionError(prefix, "update");
+        }
         settle(record);
         return record;
       }
@@ -208,12 +211,12 @@ function sessionOf<TData extends object>(
       writable("update");
       const carried = token();
       const current = await load();
-      if (carried === undefined || !current) throw noSessionError(prefix);
+      if (carried === undefined || !current) throw noSessionError(prefix, "rotate");
       const { token: next } = await createOpaqueToken({ bytes: settings.bytes });
       const times = timesAt(current, settings, settings.now());
       if (!(await binding.store().rekey(carried, next, times))) {
         settle(undefined);
-        throw noSessionError(prefix);
+        throw noSessionError(prefix, "rotate");
       }
       const record = { ...current, ...times };
       settle(record);

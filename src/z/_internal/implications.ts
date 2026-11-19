@@ -1,20 +1,15 @@
 import { catalogInvalid } from "./errors.ts";
 
-/** Both directions of the transitive closure of the implications, each permission left out of its own sets. */
-export interface ImplicationClosure {
-  implies: Map<string, Set<string>>;
-  impliedBy: Map<string, Set<string>>;
-}
-
 /**
- * Closes the direct implications, declared and checked already, both ways, depth first on an
- * explicit stack, so no length of a chain exhausts the call stack. A cycle, a permission implying
+ * Closes the direct implications, declared and checked already, depth first on an explicit
+ * stack, so no length of a chain exhausts the call stack: for each permission that implies any,
+ * every permission it implies, transitively, itself left out. A cycle, a permission implying
  * itself included, is `ERR_AUTHZ_CATALOG_INVALID`: two permissions that imply each other are one
  * permission. The closure itself grows with the square of a chain's length.
  */
 export function closeImplications(
   direct: ReadonlyMap<string, ReadonlySet<string>>,
-): ImplicationClosure {
+): Map<string, Set<string>> {
   const implies = new Map<string, Set<string>>();
   const visiting = new Set<string>();
   const frames: ClosureFrame[] = [];
@@ -57,16 +52,8 @@ export function closeImplications(
     }
   }
 
-  const impliedBy = new Map<string, Set<string>>();
-  for (const [above, below] of implies) {
-    if (below.size === 0) implies.delete(above);
-    for (const permission of below) {
-      let set = impliedBy.get(permission);
-      if (!set) impliedBy.set(permission, (set = new Set()));
-      set.add(above);
-    }
-  }
-  return { implies, impliedBy };
+  for (const [above, below] of implies) if (below.size === 0) implies.delete(above);
+  return implies;
 }
 
 interface ClosureFrame {

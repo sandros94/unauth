@@ -11,40 +11,22 @@ import { assertKey, levelsOf } from "./keys.ts";
 export function compileStructure(
   places: false | Readonly<Record<string, readonly string[]>> | undefined,
 ): Structure {
-  if (places === undefined) return { kind: "open" };
-  if (places === false) return { kind: "none" };
-  const under = new Map<string, Set<string>>();
-  const anywhere = new Set<string>();
-  const levels = new Set<string>();
-  for (const [parent, children] of Object.entries(places)) {
-    if (parent !== "/" && parent !== "*" && !isToken(parent)) {
-      throw catalogInvalid("The catalog names a level that is not a token.", {
-        reason: "token",
-        at: "places",
-        value: parent,
-      });
-    }
+  for (const [parent, children] of Object.entries(places || {})) {
+    if (parent !== "/" && parent !== "*" && !isToken(parent)) throw levelInvalid("places", parent);
     for (const child of children) {
-      if (!isToken(child)) {
-        throw catalogInvalid("The catalog names a level that is not a token.", {
-          reason: "token",
-          at: `places.${parent}`,
-          value: child,
-        });
-      }
-      levels.add(child);
+      if (!isToken(child)) throw levelInvalid(`places.${parent}`, child);
     }
-    if (parent === "*") for (const child of children) anywhere.add(child);
-    else if (children.length > 0) under.set(parent, new Set(children));
   }
-  if (levels.size === 0) {
+  const structure = structureOf(places);
+  if (structure.kind !== "declared") return structure;
+  if (structure.levels.size === 0) {
     throw catalogInvalid("The catalog's places declare no level.", {
       reason: "places",
       at: "places",
     });
   }
-  const reachable = reach(under, anywhere);
-  for (const parent of under.keys()) {
+  const reachable = reach(structure.under, structure.anywhere);
+  for (const parent of structure.under.keys()) {
     if (parent !== "/" && !reachable.has(parent)) {
       throw catalogInvalid("The catalog puts levels under a level that sits nowhere.", {
         reason: "places",
@@ -52,6 +34,27 @@ export function compileStructure(
         value: parent,
       });
     }
+  }
+  return structure;
+}
+
+/**
+ * The structure `places` declares, built as given, with nothing checked. With an object,
+ * every level named under a parent is a level, the levels under `*` may sit anywhere, and a parent
+ * holds the levels named under it.
+ */
+export function structureOf(
+  places: false | Readonly<Record<string, readonly string[]>> | undefined,
+): Structure {
+  if (places === undefined) return { kind: "open" };
+  if (places === false) return { kind: "none" };
+  const under = new Map<string, Set<string>>();
+  const anywhere = new Set<string>();
+  const levels = new Set<string>();
+  for (const [parent, children] of Object.entries(places)) {
+    for (const child of children) levels.add(child);
+    if (parent === "*") for (const child of children) anywhere.add(child);
+    else if (children.length > 0) under.set(parent, new Set(children));
   }
   return { kind: "declared", levels, under, anywhere };
 }
@@ -84,6 +87,14 @@ export function assertFits(catalog: CompiledCatalog, key: string): string {
  */
 export function checkPlace(catalog: CompiledCatalog, place: unknown): string {
   return assertFits(catalog, place === undefined ? "/" : assertKey(place));
+}
+
+function levelInvalid(at: string, value: string) {
+  return catalogInvalid("The catalog names a level that is not a token.", {
+    reason: "token",
+    at,
+    value,
+  });
 }
 
 function reach(

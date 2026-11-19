@@ -120,6 +120,9 @@ export interface OpaqueSession<TData extends object> {
    * idle clock restarts. Without one, creates a session for `update` as its whole data, with a new
    * token in the cookie (or on `token`); an empty `update` creates nothing, so a visitor who never
    * signs in never gets a record. Returns the record after, `undefined` when nothing was created.
+   * @throws `ERR_SESSION_NONE` if the session the request read is gone when the record is written,
+   * removed or moved under a new token meanwhile: nothing is written, and the request has no
+   * session after.
    * @throws `ERR_SESSION_READONLY_EVENT` if a `"cookie"` session has no response, or it was sent.
    * @throws `ERR_SESSION_INVALID` if a new token does not fit its cookies (`cookie.chunkMaxLength`).
    * @throws `TypeError` if `update` is not a plain object, or a function returning one or `undefined`.

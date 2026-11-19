@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compiledOf } from "../../src/z/_internal/compile.ts";
+import { compiledOf } from "../../src/z/_internal/compiled.ts";
 import { covers, isCanonicalKey } from "../../src/z/_internal/keys.ts";
 import { assertFits, checkPlace, fits } from "../../src/z/_internal/structure.ts";
 import { defineCatalog } from "../../src/z/catalog.ts";

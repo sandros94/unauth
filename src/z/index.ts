@@ -30,6 +30,8 @@ export {
   placeKey,
   placeRange,
 } from "./place.ts";
+export { packCatalog } from "./pack.ts";
+export { type PackedCatalog, unpackCatalog } from "./unpack.ts";
 export { type AskOptions, ask } from "./ask.ts";
 export {
   type AssertGrantsOptions,

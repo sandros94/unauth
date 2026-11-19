@@ -9,6 +9,15 @@
 
 **When in doubt, ask before acting.** It is always more important to understand the vision and the request than to assume. There is no shame or wasted time in asking clarifying questions — this applies to every conversation and every task in this project.
 
+## Core Constraint — Bandwidth and Round Trips
+
+**Every round trip and every byte is paid again on each request of every downstream application.** This holds for the whole project, authentication and authorization alike: the library, the module and the playgrounds.
+
+- Before proposing or building anything that reads, fetches or sends, state its cost: round trips to storage, requests between client and server, bytes, and what each of them grows with. A path that adds one needs a reason stronger than convenience.
+- What a client receives is bounded by what the page asks, never by what the user holds.
+- Storage is the application's. The library holds no query, no query builder and no storage binding, and never asks for more data than a question needs so that it can filter it in memory. When a query needs what only the library can compute, the library returns plain values and the application writes the query. A query is shown in documentation, never shipped as code.
+- Do not add a utility that spends round trips, bandwidth or memory only to provide data, unless it is strictly required. Where the application's storage can answer, document the query instead.
+
 ## First-time Setup for Development
 
 - Run `pnpm install` to install dependencies.
@@ -24,7 +33,7 @@
 - `pnpm test` — run all tests.
 - `pnpm test:coverage` — run tests with coverage reporting.
 - `pnpm typecheck` — type-check the library and its tests.
-- `pnpm typecheck:playgrounds` — type-check the four playgrounds (h3 and nitro with the root TypeScript, the two nuxt ones with their own `nuxt typecheck`).
+- `pnpm typecheck:playgrounds` — type-check the playgrounds (h3 and nitro with the root TypeScript, the nuxt ones with their own `nuxt typecheck`).
 
 Each script is independent — `test` does **not** run lint or type-check. **Always run** `pnpm fmt` and `pnpm typecheck` after making changes. After adding or renaming a Nuxt server util, run `pnpm dev:prepare` (it runs `nuxt prepare`) before `pnpm lint`, or the type-aware lint cannot see the auto-import.
 

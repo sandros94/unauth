@@ -1,4 +1,5 @@
-import { compileCatalog, rememberCompiled, readCatalogData } from "./_internal/compile.ts";
+import { compileCatalog, readCatalogData } from "./_internal/compile.ts";
+import { rememberCompiled } from "./_internal/compiled.ts";
 
 /** A permission, or a wildcard over the declared ones: `report:*`, `*:read`, `*`. */
 export type PermissionPattern<TPermission extends string = string> =

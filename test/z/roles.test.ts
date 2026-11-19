@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compiledOf } from "../../src/z/_internal/compile.ts";
+import { compiledOf } from "../../src/z/_internal/compiled.ts";
 import { NO_ROLE, roleReader } from "../../src/z/_internal/roles.ts";
 import { defineCatalog } from "../../src/z/catalog.ts";
 import { resolveRole } from "../../src/z/roles.ts";

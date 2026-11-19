@@ -1,4 +1,4 @@
-import { compiledOf } from "./_internal/compile.ts";
+import { compiledOf } from "./_internal/compiled.ts";
 import { sortedUnique } from "./_internal/grammar.ts";
 import {
   assertQuestionPermission,

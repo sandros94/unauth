@@ -95,14 +95,16 @@ describe("the engine bound to its catalog", () => {
     expect(defineAuthz(catalog).issueGrants(read, { now })).toHaveProperty("ps");
   });
 
-  it("refuses a catalog whose fingerprint is not the one its data gives, when it is defined", () => {
+  it("refuses a catalog object that was not made as one", () => {
     const loaded = { data: authz.catalog.data, fingerprint: "AAAAAAAAAAA.AAAAAAAAAAA" };
-    expect(refused(() => defineAuthz(loaded))).toMatchObject({
-      code: "ERR_AUTHZ_CATALOG_INVALID",
-      cause: { reason: "fingerprint" },
-    });
     const copied = { data: authz.catalog.data, fingerprint: authz.catalog.fingerprint };
-    expect(defineAuthz(copied).catalog).toBe(copied);
+    for (const handBuilt of [loaded, copied]) {
+      expect(refused(() => defineAuthz(handBuilt))).toMatchObject({
+        code: "ERR_AUTHZ_CATALOG_INVALID",
+        cause: { reason: "shape", at: "catalog" },
+      });
+    }
+    expect(defineAuthz(authz.catalog).catalog).toBe(authz.catalog);
   });
 
   it.each([

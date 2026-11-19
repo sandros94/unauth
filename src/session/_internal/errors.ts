@@ -12,9 +12,15 @@ export function tokenError(
   });
 }
 
-/** `ERR_SESSION_NONE` (401): the request has no session to rotate. */
-export function noSessionError(prefix: string): UnauthError<"ERR_SESSION_NONE"> {
-  return new UnauthError(`${prefix} There is no session to rotate.`, "ERR_SESSION_NONE", {
+/**
+ * `ERR_SESSION_NONE` (401): the request has no session to rotate, or the one it read is gone when
+ * its update is written.
+ */
+export function noSessionError(
+  prefix: string,
+  operation: "rotate" | "update",
+): UnauthError<"ERR_SESSION_NONE"> {
+  return new UnauthError(`${prefix} There is no session to ${operation}.`, "ERR_SESSION_NONE", {
     status: 401,
   });
 }

@@ -1,6 +1,6 @@
 import { isRecord } from "../_internal/shared.ts";
 import { type AskOptions, ask } from "./ask.ts";
-import { compiledOf } from "./_internal/compile.ts";
+import { compiledOf } from "./_internal/compiled.ts";
 import { type Catalog, type CatalogData, defineCatalog } from "./catalog.ts";
 import {
   type CouldOptions,
@@ -117,8 +117,8 @@ export interface AuthzOptions {
  * A client that only reads, a browser showing or hiding things, imports the functions it needs and
  * passes the catalog itself: `could(catalog, grants, question)`.
  *
- * @throws `ERR_AUTHZ_CATALOG_INVALID` as {@link defineCatalog} does, and for a catalog whose
- * fingerprint is not the one its data gives.
+ * @throws `ERR_AUTHZ_CATALOG_INVALID` as {@link defineCatalog} does, and for a catalog object that
+ * was not made as one.
  *
  * @example
  * export const authz = defineAuthz({

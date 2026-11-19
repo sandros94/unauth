@@ -1,4 +1,4 @@
-import { compiledOf } from "./_internal/compile.ts";
+import { compiledOf } from "./_internal/compiled.ts";
 import { malformed } from "./_internal/errors.ts";
 import { isToken } from "./_internal/grammar.ts";
 import { assertKey, chainOf, isCanonicalKey, readKey, segmentKey } from "./_internal/keys.ts";

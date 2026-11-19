@@ -1,4 +1,4 @@
-import { compiledOf } from "./_internal/compile.ts";
+import { compiledOf } from "./_internal/compiled.ts";
 import { errorOf } from "./_internal/issues/issue.ts";
 import { roleIssues } from "./_internal/issues/role.ts";
 import { indexRoles, roleReader } from "./_internal/roles.ts";

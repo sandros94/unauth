@@ -57,6 +57,23 @@ describe.each(stores)("%s", (_name, make) => {
     expect(await store.find("t1")).toEqual(record({ data: { userId: "u2" }, updatedAt: NOW + 1 }));
   });
 
+  it("update writes over a session and reports a missing one, storing nothing then", async () => {
+    const { store } = make();
+    const next = record({ data: { userId: "u2" }, updatedAt: NOW + 1 });
+    expect(await store.update("t1", next)).toBe(false);
+    expect(await store.find("t1")).toBeNull();
+    await store.save("t1", record());
+    expect(await store.update("t1", next)).toBe(true);
+    expect(await store.find("t1")).toEqual(next);
+    await store.delete("t1");
+    expect(await store.update("t1", next)).toBe(false);
+    expect(await store.find("t1")).toBeNull();
+    await store.save("t1", record());
+    await store.rekey("t1", "t2", { updatedAt: NOW + 2, expiresAt: NOW + HOUR });
+    expect(await store.update("t1", next)).toBe(false);
+    expect(await store.find("t1")).toBeNull();
+  });
+
   it("touch moves the end and reports a missing session", async () => {
     const { store } = make();
     expect(await store.touch("t1", { updatedAt: NOW + 1, expiresAt: NOW + 2 * HOUR })).toBe(false);
@@ -108,6 +125,8 @@ describe("kvSessionStore", () => {
     expect(memory.entries.get(key)?.ttl).toBe(3600);
     await store.touch("tok", { updatedAt: NOW, expiresAt: undefined });
     expect(memory.entries.get(key)?.ttl).toBeUndefined();
+    await store.update("tok", record({ expiresAt: NOW + 2 * HOUR }));
+    expect(memory.entries.get(key)?.ttl).toBe(7200);
     await store.rekey("tok", "next", { updatedAt: NOW, expiresAt: undefined });
     expect([...memory.entries.keys()]).toEqual([`s:${await hashOpaqueToken("next")}`]);
   });
@@ -125,6 +144,8 @@ describe("kvSessionStore", () => {
     memory.entries.set(await hashOpaqueToken("tok"), { value: "junk" });
     expect(await store.find("tok")).toBeNull();
     expect(await store.touch("tok", { updatedAt: NOW, expiresAt: NOW })).toBe(false);
+    expect(await store.update("tok", record())).toBe(false);
+    expect(memory.entries.get(await hashOpaqueToken("tok"))?.value).toBe("junk");
   });
 });
 
@@ -193,6 +214,12 @@ function tableStore() {
     save: (token, row) => {
       state.statements += 1;
       rows.set(token, structuredClone(row));
+    },
+    update: (token, row) => {
+      state.statements += 1;
+      if (!rows.has(token)) return false;
+      rows.set(token, structuredClone(row));
+      return true;
     },
     touch: (token, times) => {
       state.statements += 1;

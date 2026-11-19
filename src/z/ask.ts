@@ -1,4 +1,4 @@
-import { compiledOf } from "./_internal/compile.ts";
+import { compiledOf } from "./_internal/compiled.ts";
 import { decidePermission } from "./_internal/decide.ts";
 import { readAsked } from "./_internal/question.ts";
 import { askedRoleReader } from "./_internal/roles.ts";

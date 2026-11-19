@@ -1,4 +1,4 @@
-import { compiledOf } from "./_internal/compile.ts";
+import { compiledOf } from "./_internal/compiled.ts";
 import { roleInvalid, roleNameMalformed } from "./_internal/errors.ts";
 import { isRoleName, sortedUnique } from "./_internal/grammar.ts";
 import { roleReader } from "./_internal/roles.ts";

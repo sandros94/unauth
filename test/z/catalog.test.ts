@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compiledOf } from "../../src/z/_internal/compile.ts";
+import { compiledOf } from "../../src/z/_internal/compiled.ts";
 import {
   assertPattern,
   assertQuestionPermission,
@@ -156,21 +156,20 @@ describe("defineCatalog result", () => {
     });
   });
 
-  it("refuses a hand-built catalog whose fingerprint does not match its data", () => {
+  it("takes only a catalog that was made as one: a hand-built object is refused, whatever it holds", () => {
     const real = defineCatalog({ permissions: ["a:x"], presets: { r: ["a:x"] } });
-    expect(resolveRole({ data: real.data, fingerprint: real.fingerprint }, "r")).toEqual(["a:x"]);
-    expect(
-      refused(() => resolveRole({ data: real.data, fingerprint: "x".repeat(23) }, "r")),
-    ).toMatchObject({
-      code: "ERR_AUTHZ_CATALOG_INVALID",
-      status: 500,
-      cause: { reason: "fingerprint" },
-    });
-    const forged = { data: { permissions: ["a:x", "a:x"] }, fingerprint: real.fingerprint };
-    expect(refused(() => compiledOf(forged))).toMatchObject({
-      code: "ERR_AUTHZ_CATALOG_INVALID",
-      cause: { reason: "duplicate" },
-    });
+    for (const handBuilt of [
+      { data: real.data, fingerprint: real.fingerprint },
+      { data: real.data, fingerprint: "x".repeat(23) },
+      { data: { permissions: ["a:x", "a:x"] }, fingerprint: real.fingerprint },
+    ]) {
+      expect(refused(() => resolveRole(handBuilt, "r"))).toMatchObject({
+        code: "ERR_AUTHZ_CATALOG_INVALID",
+        status: 500,
+        cause: { reason: "shape", at: "catalog" },
+      });
+    }
+    expect(resolveRole(defineCatalog(real.data), "r")).toEqual(["a:x"]);
   });
 });
 
