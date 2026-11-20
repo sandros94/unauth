@@ -133,6 +133,17 @@ export type ValidationIssue = {
 }[ValidationIssueCode];
 
 /**
+ * What validating a value gives: every problem found, and the value itself, typed, when there is
+ * none.
+ */
+export interface Validation<TValue> {
+  /** Every problem of the value, empty when it is valid. */
+  issues: ValidationIssue[];
+  /** The value validated, present when `issues` is empty. */
+  value?: TValue;
+}
+
+/**
  * A part of grants that can travel by name instead of as a copy: `presets`, the definitions of the
  * presets they name, then read from the catalog in force, as it declares them when read.
  */

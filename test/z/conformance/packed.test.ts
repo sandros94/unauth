@@ -26,8 +26,8 @@ const packed: Engine = {
   issueGrants,
   placeChain,
   placeRange,
-  validateStatement,
-  validateRole,
+  validateStatement: (catalog, value, options) => validateStatement(catalog, value, options).issues,
+  validateRole: (catalog, value, options) => validateRole(catalog, value, options).issues,
 };
 
 describe("the conformance suite with every catalog packed, through JSON and unpacked", () => {

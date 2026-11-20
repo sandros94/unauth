@@ -69,7 +69,7 @@ describe.each(stores)("%s", (_name, make) => {
     expect(await store.update("t1", next)).toBe(false);
     expect(await store.find("t1")).toBeNull();
     await store.save("t1", record());
-    await store.rekey("t1", "t2", { updatedAt: NOW + 2, expiresAt: NOW + HOUR });
+    await store.rekey("t1", "t2", record({ updatedAt: NOW + 2 }));
     expect(await store.update("t1", next)).toBe(false);
     expect(await store.find("t1")).toBeNull();
   });
@@ -86,15 +86,15 @@ describe.each(stores)("%s", (_name, make) => {
     expect((await store.find("t1"))?.expiresAt).toBeUndefined();
   });
 
-  it("rekey moves the session: the old token names nothing, id and createdAt stay", async () => {
+  it("rekey moves the session and writes the record: the old token names nothing", async () => {
     const { store } = make();
-    expect(await store.rekey("t1", "t2", { updatedAt: NOW + 1, expiresAt: NOW + HOUR })).toBe(
-      false,
-    );
+    const moved = record({ data: { userId: "u2" }, updatedAt: NOW + 1, expiresAt: NOW + 2 * HOUR });
+    expect(await store.rekey("t1", "t2", moved)).toBe(false);
+    expect(await store.find("t2")).toBeNull();
     await store.save("t1", record());
-    expect(await store.rekey("t1", "t2", { updatedAt: NOW + 1, expiresAt: NOW + HOUR })).toBe(true);
+    expect(await store.rekey("t1", "t2", moved)).toBe(true);
     expect(await store.find("t1")).toBeNull();
-    expect(await store.find("t2")).toEqual(record({ updatedAt: NOW + 1 }));
+    expect(await store.find("t2")).toEqual(moved);
   });
 
   it("delete is idempotent", async () => {
@@ -127,8 +127,10 @@ describe("kvSessionStore", () => {
     expect(memory.entries.get(key)?.ttl).toBeUndefined();
     await store.update("tok", record({ expiresAt: NOW + 2 * HOUR }));
     expect(memory.entries.get(key)?.ttl).toBe(7200);
-    await store.rekey("tok", "next", { updatedAt: NOW, expiresAt: undefined });
-    expect([...memory.entries.keys()]).toEqual([`s:${await hashOpaqueToken("next")}`]);
+    await store.rekey("tok", "next", record({ expiresAt: NOW + 3 * HOUR }));
+    const moved = `s:${await hashOpaqueToken("next")}`;
+    expect([...memory.entries.keys()]).toEqual([moved]);
+    expect(memory.entries.get(moved)?.ttl).toBe(10_800);
   });
 
   it("finds nothing under an entry keyed by the raw token", async () => {
@@ -228,12 +230,10 @@ function tableStore() {
       rows.set(token, { ...row, ...times });
       return true;
     },
-    rekey: (from, to, times) => {
+    rekey: (from, to, row) => {
       state.statements += 1;
-      const row = rows.get(from);
-      if (!row) return false;
-      rows.delete(from);
-      rows.set(to, { ...row, ...times });
+      if (!rows.delete(from)) return false;
+      rows.set(to, structuredClone(row));
       return true;
     },
     delete: (token) => {

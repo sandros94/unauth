@@ -130,13 +130,15 @@ export interface OpaqueSession<TData extends object> {
   update(update: OpaqueSessionUpdate<TData>): Promise<OpaqueSessionRecord<TData> | undefined>;
   /**
    * Moves the session under a new token, on `token` after: the old one names nothing from now on,
-   * `id` and `createdAt` stay, the idle clock restarts, the absolute end does not move. Returns
-   * the record as written.
+   * `id` and `createdAt` stay, the idle clock restarts, the absolute end does not move. With
+   * `update`, it is merged into the session's data in the same write. Returns the record as
+   * written.
    * @throws `ERR_SESSION_NONE` without a live session.
    * @throws `ERR_SESSION_READONLY_EVENT` if a `"cookie"` session has no response, or it was sent.
    * @throws `ERR_SESSION_INVALID` if the new token does not fit its cookies (`cookie.chunkMaxLength`).
+   * @throws `TypeError` if `update` is not a plain object, or a function returning one or `undefined`.
    */
-  rotate(): Promise<OpaqueSessionRecord<TData>>;
+  rotate(update?: OpaqueSessionUpdate<TData>): Promise<OpaqueSessionRecord<TData>>;
   /**
    * Removes the session and, on a `"cookie"` session, expires the cookie; no read. The request has
    * no session after, and `update()` would create a new one. Returns {@link OpaqueSessionNone}.

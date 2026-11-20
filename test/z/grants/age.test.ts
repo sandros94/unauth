@@ -1,3 +1,4 @@
+import type { Duration } from "unjwt/session";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { UnauthError } from "../../../src/error.ts";
 import { type AskOptions, ask } from "../../../src/z/ask.ts";
@@ -57,7 +58,7 @@ describe("a maximum age goes wherever a clock tolerance does (Section 8.3)", () 
     expectTypeOf<Has<IssueGrantsOptions>>().toEqualTypeOf<false>();
     expectTypeOf<Has<ValidateStatementOptions>>().toEqualTypeOf<false>();
     expectTypeOf<Has<ValidateRoleOptions>>().toEqualTypeOf<false>();
-    expectTypeOf<CouldOptions["maxAge"]>().toEqualTypeOf<number | undefined>();
+    expectTypeOf<CouldOptions["maxAge"]>().toEqualTypeOf<Duration | undefined>();
   });
 
   it("changes nothing when smuggled into `ask` or `issueGrants`", () => {
@@ -217,15 +218,18 @@ describe("sets read together under a maximum age (Section 8.3)", () => {
   });
 });
 
-describe("a maximum age that is not a non-negative whole number of seconds", () => {
+describe("a maximum age that is not a non-negative duration in whole seconds", () => {
   const bad: unknown[] = [
     -1,
     -0.5,
     0.5,
     Number.NaN,
     Number.POSITIVE_INFINITY,
-    "15m",
-    "900",
+    "soon",
+    "-15m",
+    "0",
+    "0m",
+    "1.5h",
     "",
     null,
     900n,
@@ -243,10 +247,29 @@ describe("a maximum age that is not a non-negative whole number of seconds", () 
   });
 
   it("names the option and the value refused", () => {
-    const options = { maxAge: "15m" } as unknown as CouldOptions;
+    const options = { maxAge: "soon" } as unknown as CouldOptions;
     expect(refused(() => could(catalog, issued, question, options)).message).toBe(
-      '[unauth/z] maxAge needs a non-negative whole number of seconds, got "15m".',
+      '[unauth/z] maxAge needs a non-negative duration in whole seconds, such as 300 or "5m", got "soon".',
     );
+  });
+
+  it("takes a duration, read as its count of seconds", () => {
+    for (const maxAge of [900, "900", "900s", "15m"] as const) {
+      const before = { now: () => (BOUND - 1) * 1000, maxAge };
+      expect(could(catalog, issued, question, before).allowed).toBe(true);
+      const reached = { now: () => BOUND * 1000, maxAge };
+      expect(refused(() => could(catalog, issued, question, reached))).toMatchObject({
+        code: "ERR_AUTHZ_GRANTS_TIME",
+        cause: { reason: "old" },
+      });
+      expect(refused(() => diverged(catalog, issued, reached))).toMatchObject({
+        code: "ERR_AUTHZ_GRANTS_TIME",
+        cause: { reason: "old" },
+      });
+    }
+    expectTypeOf<DivergedOptions["maxAge"]>().toEqualTypeOf<Duration | undefined>();
+    expectTypeOf<AssertGrantsOptions["maxAge"]>().toEqualTypeOf<Duration | undefined>();
+    expectTypeOf<RolesOfOptions["maxAge"]>().toEqualTypeOf<Duration | undefined>();
   });
 
   it("takes 0, a whole number and absent", () => {

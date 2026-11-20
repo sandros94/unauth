@@ -143,12 +143,12 @@ describe("names are compared byte by byte (Section 7.1)", () => {
     const roles: StoredRole[] = [{ name: "EDITOR", entries: ["report:read"] }];
     const read = { ...assigned("EDITOR"), roles };
     expect(ask(catalog, read, { permission: "report:write" }, { now }).allowed).toBe(false);
-    expect(validateStatement(catalog, assigned("EDITOR").statements[0], { roles, now })).toEqual(
-      [],
-    );
-    expect(validateStatement(catalog, assigned("EDITOR").statements[0], { now })).toMatchObject([
-      { code: "ERR_AUTHZ_ROLE_INVALID", path: ["value"] },
-    ]);
+    expect(
+      validateStatement(catalog, assigned("EDITOR").statements[0], { roles, now }).issues,
+    ).toEqual([]);
+    expect(
+      validateStatement(catalog, assigned("EDITOR").statements[0], { now }).issues,
+    ).toMatchObject([{ code: "ERR_AUTHZ_ROLE_INVALID", path: ["value"] }]);
   });
 });
 
@@ -157,7 +157,7 @@ describe("stored roles named as the application chooses (Section 7.1, 10)", () =
 
   it.each(ROLE_NAMES)("validate under %j", (name) => {
     const role: StoredRole = { name, entries: ["report:read"] };
-    expect(validateRole(catalog, role)).toEqual([]);
+    expect(validateRole(catalog, role).issues).toEqual([]);
     expect(
       validateStatement(
         catalog,
@@ -166,16 +166,16 @@ describe("stored roles named as the application chooses (Section 7.1, 10)", () =
           roles: [role],
           now,
         },
-      ),
+      ).issues,
     ).toEqual([]);
   });
 
   it.each(NOT_ROLE_NAMES)("are refused under %j", (name) => {
-    expect(validateRole(catalog, { name, entries: ["report:read"] })).toMatchObject([
+    expect(validateRole(catalog, { name, entries: ["report:read"] }).issues).toMatchObject([
       { code: "ERR_AUTHZ_MALFORMED", path: ["name"], cause: { what: "role", value: name } },
     ]);
     expect(
-      validateStatement(catalog, { kind: "assign", subject: "ann", value: name }, { now }),
+      validateStatement(catalog, { kind: "assign", subject: "ann", value: name }, { now }).issues,
     ).toMatchObject([{ code: "ERR_AUTHZ_MALFORMED", path: ["value"] }]);
   });
 
@@ -185,7 +185,7 @@ describe("stored roles named as the application chooses (Section 7.1, 10)", () =
       { name: "3f2a-x", entries: [UUID, "report:write"] },
     ];
     expect(
-      validateRole(catalog, { name: "Lead", entries: ["3f2a-x", `-${UUID}`] }, { roles }),
+      validateRole(catalog, { name: "Lead", entries: ["3f2a-x", `-${UUID}`] }, { roles }).issues,
     ).toEqual([]);
     expect(resolveRole(catalog, "3f2a-x", { roles })).toEqual(["report:read", "report:write"]);
   });
@@ -233,7 +233,7 @@ describe("stored roles named as the application chooses (Section 7.1, 10)", () =
       statements: [{ kind: "assign", subject: "ann", value: "__proto__" } satisfies Statement],
       roles,
     };
-    expect(validateRole(catalog, roles[0])).toEqual([]);
+    expect(validateRole(catalog, roles[0]).issues).toEqual([]);
     expect(ask(catalog, read, { permission: "report:read" }, { now }).allowed).toBe(true);
     const grants = issueGrants(catalog, read, { now });
     expect(Object.keys(grants.nt)).toEqual(["__proto__"]);

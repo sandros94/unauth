@@ -241,6 +241,22 @@ describe("preset handler types", () => {
     ).toThrow(expect.objectContaining({ code: "ERR_UNAUTH_CONFIG_INVALID" }));
   });
 
+  it("carries the names of the provider's own options", () => {
+    expect(defineGitHubHandler.keys).toEqual([
+      "clientId",
+      "clientSecret",
+      "scopes",
+      "authorizationParams",
+      "id",
+      "label",
+    ]);
+    expect(defineAppleHandler.keys).toEqual(
+      expect.arrayContaining(["clientId", "teamId", "keyId", "privateKey"]),
+    );
+    expect(defineAppleHandler.keys).not.toContain("clientSecret");
+    expectTypeOf(defineGitHubHandler.keys).toEqualTypeOf<readonly (keyof GitHubProviderConfig)[]>();
+  });
+
   it("refuses a preset key list missing a config member or naming another", () => {
     const exact = [
       "clientId",

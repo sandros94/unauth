@@ -116,7 +116,9 @@ describe("a question reads only the statements at the keys of its chain that it 
   it.each([...offChain, ...unrelated, ...related])(
     "is refused whole by `validateStatement` and `issueGrants`: %s",
     (...[, statement]) => {
-      expect(validateStatement(catalog, statement, { roles, now }).length).toBeGreaterThan(0);
+      expect(validateStatement(catalog, statement, { roles, now }).issues.length).toBeGreaterThan(
+        0,
+      );
       expect(
         refused(() =>
           issueGrants(
@@ -161,7 +163,7 @@ describe("the place of every statement handed in is read (Section 3, Section 7)"
       expect(refused(() => answer([statement, ...needed], question))).toMatchObject(expected);
       expect(refused(() => answer([offPlace, statement], question))).toMatchObject(expected);
     }
-    expect(validateStatement(catalog, statement, { roles, now }).length).toBeGreaterThan(0);
+    expect(validateStatement(catalog, statement, { roles, now }).issues.length).toBeGreaterThan(0);
     expect(
       refused(() =>
         issueGrants(
@@ -227,7 +229,7 @@ describe("the place of every statement handed in is read (Section 3, Section 7)"
         expect(refused(() => answer([...needed, item], question))).toMatchObject(expected);
         expect(refused(() => answer([offPlace, item], question))).toMatchObject(expected);
       }
-      expect(validateStatement(catalog, item, { roles, now }).length).toBeGreaterThan(0);
+      expect(validateStatement(catalog, item, { roles, now }).issues.length).toBeGreaterThan(0);
       expect(
         refused(() =>
           issueGrants(
@@ -271,12 +273,14 @@ describe("stored roles, read by name (Section 7.1)", () => {
       ),
     ).toMatchObject(duplicate);
     expect(
-      refused(() => validateRole(catalog, { name: "lead", entries: ["viewer"] }, { roles: twice })),
+      refused(
+        () => validateRole(catalog, { name: "lead", entries: ["viewer"] }, { roles: twice }).issues,
+      ),
     ).toMatchObject(duplicate);
     const statement = { kind: "allow", subject: "eva", value: "report:read" };
-    expect(refused(() => validateStatement(catalog, statement, { roles: twice }))).toMatchObject(
-      duplicate,
-    );
+    expect(
+      refused(() => validateStatement(catalog, statement, { roles: twice }).issues),
+    ).toMatchObject(duplicate);
   });
 
   it("skip a stored role whose shape is broken while no question reads its name", () => {

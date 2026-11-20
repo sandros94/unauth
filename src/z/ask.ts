@@ -70,3 +70,25 @@ export function ask<TPermission extends string, TStatement extends Statement>(
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the source is the very object handed in
   return { allowed, covered: true, by: by.source as TStatement };
 }
+
+/**
+ * Checks a question without asking it, and types it: one permission the catalog declares, never a
+ * wildcard, and a place that is a canonical key and fits the catalog, the root when absent.
+ *
+ * @throws `ERR_AUTHZ_MALFORMED` for a question that is not an object, a permission that is not
+ * written as one, and a place that is not a canonical key.
+ * @throws `ERR_AUTHZ_QUESTION_INVALID` for a permission that is absent, empty or a wildcard.
+ * @throws `ERR_AUTHZ_PERMISSION_UNKNOWN` for a permission the catalog does not declare.
+ * @throws `ERR_AUTHZ_PLACE_OUTSIDE` for a place that does not fit the catalog.
+ *
+ * @example
+ * const question: unknown = await readBody(event);
+ * assertQuestion(catalog, question);
+ * const { allowed } = could(catalog, session.data.grants, question);
+ */
+export function assertQuestion<TPermission extends string>(
+  catalog: Catalog<TPermission>,
+  value: unknown,
+): asserts value is Question<TPermission> {
+  readAsked(compiledOf(catalog), value);
+}

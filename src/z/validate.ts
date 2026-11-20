@@ -5,7 +5,7 @@ import { indexRoles, roleReader } from "./_internal/roles.ts";
 import { statementIssues } from "./_internal/issues/statement.ts";
 import { clockSeconds } from "./_internal/time.ts";
 import type { Catalog } from "./catalog.ts";
-import type { Statement, StoredRole, ValidationIssue } from "./types.ts";
+import type { Statement, StoredRole, Validation, ValidationIssue } from "./types.ts";
 
 /** Options of {@link validateStatement} and {@link assertStatement}. */
 export interface ValidateStatementOptions {
@@ -23,11 +23,11 @@ export interface ValidateRoleOptions {
 
 /**
  * Every problem of a statement before the application writes it, against the catalog, `roles` and
- * the time: an empty list when it is valid. Each issue names the member it is about, for a form to
- * show it there, and carries what {@link assertStatement} throws for it. All independent problems
- * are reported at once, in order: form, then an unknown permission or role, then a place that does
- * not fit, then an end already past. It asks nothing of who writes: whether the writer may is a
- * question of the application's own, asked of the statements first.
+ * the time, and the statement itself, typed, when it has none. Each issue names the member it is
+ * about, for a form to show it there, and carries what {@link assertStatement} throws for it. All
+ * independent problems are reported at once, in order: form, then an unknown permission or role,
+ * then a place that does not fit, then an end already past. It asks nothing of who writes: whether
+ * the writer may is a question of the application's own, asked of the statements first.
  *
  * Issues: `ERR_AUTHZ_MALFORMED` for a value that is not a statement or a member not in its one form
  * (`statement`), a place that is not canonical (`place`), an end that is not a time (`time`);
@@ -41,18 +41,19 @@ export interface ValidateRoleOptions {
  * one name: no member of the statement can fix those.
  *
  * @example
- * const issues = validateStatement(catalog, body, { roles });
- * if (issues.length > 0) return { status: 422, issues };
+ * const { issues, value } = validateStatement(catalog, body, { roles });
+ * if (value === undefined) return { status: 422, issues };
+ * await db.insert(statementsTable).values(value);
  */
 export function validateStatement(
   catalog: Catalog,
   value: unknown,
   options?: ValidateStatementOptions,
-): ValidationIssue[] {
+): Validation<Statement> {
   const compiled = compiledOf(catalog);
   const time = clockSeconds(options);
   const roles = roleReader(compiled, options?.roles);
-  return statementIssues(compiled, roles, value, time);
+  return validated<Statement>(value, statementIssues(compiled, roles, value, time));
 }
 
 /**
@@ -72,16 +73,16 @@ export function assertStatement(
   value: unknown,
   options?: ValidateStatementOptions,
 ): asserts value is Statement {
-  const [issue] = validateStatement(catalog, value, options);
+  const [issue] = validateStatement(catalog, value, options).issues;
   if (issue) throw errorOf(issue);
 }
 
 /**
  * Every problem of a stored role before the application writes it, against the catalog and the
- * stored roles it may reference: an empty list when it is valid. Each issue names the member it is
- * about, `["entries", index]` for an entry, and carries what {@link assertRole} throws for it. A
- * role of the same name among `roles` is the one being edited, and is read as replaced. The name of
- * a preset is not refused, though a preset wins wherever the name is read.
+ * stored roles it may reference, and the role itself, typed, when it has none. Each issue names the
+ * member it is about, `["entries", index]` for an entry, and carries what {@link assertRole} throws
+ * for it. A role of the same name among `roles` is the one being edited, and is read as replaced.
+ * The name of a preset is not refused, though a preset wins wherever the name is read.
  *
  * Issues: `ERR_AUTHZ_MALFORMED` for a value that is not a stored role or a name that is not a
  * role name (`role`), an entry not in its one form (`entry`); `ERR_AUTHZ_PERMISSION_UNKNOWN` for an
@@ -95,15 +96,17 @@ export function assertStatement(
  * (`duplicate`) for two stored roles of one name.
  *
  * @example
- * const issues = validateRole(catalog, { name: "desk", entries: ["viewer", "-report:write"] }, { roles });
+ * const { issues, value } = validateRole(catalog, body, { roles });
+ * if (value === undefined) return { status: 422, issues };
+ * await db.insert(rolesTable).values(value);
  */
 export function validateRole(
   catalog: Catalog,
   value: unknown,
   options?: ValidateRoleOptions,
-): ValidationIssue[] {
+): Validation<StoredRole> {
   const compiled = compiledOf(catalog);
-  return roleIssues(compiled, value, indexRoles(options?.roles));
+  return validated<StoredRole>(value, roleIssues(compiled, value, indexRoles(options?.roles)));
 }
 
 /**
@@ -121,6 +124,11 @@ export function assertRole(
   value: unknown,
   options?: ValidateRoleOptions,
 ): asserts value is StoredRole {
-  const [issue] = validateRole(catalog, value, options);
+  const [issue] = validateRole(catalog, value, options).issues;
   if (issue) throw errorOf(issue);
+}
+
+function validated<TValue>(value: unknown, issues: ValidationIssue[]): Validation<TValue> {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- with no issue, the value is in the form every check read
+  return issues.length === 0 ? { issues, value: value as TValue } : { issues };
 }

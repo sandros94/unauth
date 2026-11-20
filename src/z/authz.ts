@@ -23,7 +23,8 @@ import type {
   Question,
   Statement,
   SubjectStatements,
-  ValidationIssue,
+  StoredRole,
+  Validation,
 } from "./types.ts";
 import {
   type ValidateRoleOptions,
@@ -36,10 +37,9 @@ import {
  * The engine with its catalog given once: the functions of `unauth/z` that take a catalog first,
  * as methods without it. It holds the catalog and the default `omit` of `issueGrants`, nothing else.
  * Where statements are stored, how
- * grants are carried and which queries read them stay the application's. The assertions,
- * `assertGrants`, `assertStatement` and `assertRole`, are not among them: an assertion cannot
- * narrow through a method of an inferred constant, so they are used as
- * `assertGrants(authz.catalog, value)`.
+ * grants are carried and which queries read them stay the application's. The assertions are not
+ * among them: an assertion cannot narrow through a method of an inferred constant, so they are
+ * used as `assertGrants(authz.catalog, value)`.
  */
 export interface Authz<TPermission extends string = string, TPreset extends string = string> {
   /** The checked catalog, for the functions used on their own. */
@@ -66,9 +66,9 @@ export interface Authz<TPermission extends string = string, TPreset extends stri
    */
   issueGrants(read: SubjectStatements, options?: IssueGrantsOptions): Grants;
   /** See {@link validateStatement}. */
-  validateStatement(value: unknown, options?: ValidateStatementOptions): ValidationIssue[];
+  validateStatement(value: unknown, options?: ValidateStatementOptions): Validation<Statement>;
   /** See {@link validateRole}. */
-  validateRole(value: unknown, options?: ValidateRoleOptions): ValidationIssue[];
+  validateRole(value: unknown, options?: ValidateRoleOptions): Validation<StoredRole>;
   /** See {@link resolveRole}. */
   resolveRole(name: string, options?: ResolveRoleOptions): TPermission[];
   /** See {@link relatedValues}. */

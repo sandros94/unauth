@@ -1,9 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import { compiledOf } from "../../src/z/_internal/compiled.ts";
 import { covers, isCanonicalKey } from "../../src/z/_internal/keys.ts";
 import { assertFits, checkPlace, fits } from "../../src/z/_internal/structure.ts";
 import { defineCatalog } from "../../src/z/catalog.ts";
-import { parsePlace, placeChain, placeFits, placeKey, placeRange } from "../../src/z/place.ts";
+import {
+  assertPlace,
+  parsePlace,
+  placeChain,
+  placeCovers,
+  placeFits,
+  placeKey,
+  placeRange,
+} from "../../src/z/place.ts";
 import { refused } from "./_expect.ts";
 
 const NOT_CANONICAL = [
@@ -174,6 +182,57 @@ describe("covers", () => {
     expect(covers("/org=a", "/org=ab")).toBe(false);
     expect(covers("/org=acme", "/org=acme-x")).toBe(false);
     expect(covers("/org=a", "/")).toBe(false);
+  });
+});
+
+describe("placeCovers", () => {
+  it("covers itself and everything under it, and nothing else", () => {
+    expect(placeCovers("/", "/org=a")).toBe(true);
+    expect(placeCovers("/", "/")).toBe(true);
+    expect(placeCovers("/org=a", "/org=a")).toBe(true);
+    expect(placeCovers("/org=a", "/org=a/unit=b")).toBe(true);
+    expect(placeCovers("/org=a/unit=b", "/org=a")).toBe(false);
+    expect(placeCovers("/org=a", "/org=ab")).toBe(false);
+    expect(placeCovers("/org=acme", "/org=acme-x")).toBe(false);
+    expect(placeCovers("/org=a", "/")).toBe(false);
+  });
+
+  it("refuses a key that is not canonical, on either side", () => {
+    expect(refused(() => placeCovers("/org=a/", "/org=a"))).toMatchObject({
+      code: "ERR_AUTHZ_MALFORMED",
+    });
+    expect(refused(() => placeCovers("/org=a", "org=a"))).toMatchObject({
+      code: "ERR_AUTHZ_MALFORMED",
+    });
+  });
+});
+
+describe("assertPlace", () => {
+  const structured = defineCatalog({
+    permissions: ["report:read"],
+    places: { "/": ["org"], "org": ["unit"] },
+  });
+
+  it("takes a canonical key that fits the catalog, and types it", () => {
+    const value: unknown = JSON.parse('"/org=acme/unit=u7"');
+    assertPlace(structured, value);
+    expectTypeOf(value).toEqualTypeOf<string>();
+    expect(() => assertPlace(structured, "/")).not.toThrow();
+  });
+
+  it("refuses what is not a canonical key, an absent place included", () => {
+    for (const value of ["/org=acme/", "org=acme", 7, null, undefined]) {
+      expect(refused(() => assertPlace(structured, value))).toMatchObject({
+        code: "ERR_AUTHZ_MALFORMED",
+      });
+    }
+  });
+
+  it("refuses a key that does not fit the catalog", () => {
+    expect(refused(() => assertPlace(structured, "/unit=u7"))).toMatchObject({
+      code: "ERR_AUTHZ_PLACE_OUTSIDE",
+      cause: { place: "/unit=u7" },
+    });
   });
 });
 

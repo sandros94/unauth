@@ -25,8 +25,8 @@ const engine: Engine = {
   issueGrants,
   placeChain,
   placeRange,
-  validateStatement,
-  validateRole,
+  validateStatement: (catalog, value, options) => validateStatement(catalog, value, options).issues,
+  validateRole: (catalog, value, options) => validateRole(catalog, value, options).issues,
 };
 
 describe("the engine against every case of the model", () => {

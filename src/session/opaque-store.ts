@@ -17,7 +17,7 @@ export interface OpaqueSessionRecord<TData> {
   data: TData;
 }
 
-/** The times a store writes when a session is extended or moved under a new token. */
+/** The times a store writes when a session is extended. */
 export interface OpaqueSessionTimes {
   updatedAt: number;
   expiresAt: number | undefined;
@@ -42,8 +42,11 @@ export interface OpaqueSessionStore<TData> {
   update(token: string, record: OpaqueSessionRecord<TData>): Awaitable<boolean>;
   /** Moves the end of the session under `token`; `false` when there is none to move. */
   touch(token: string, times: OpaqueSessionTimes): Awaitable<boolean>;
-  /** Moves the session from `from` to `to`, `from` naming nothing after; `false` when there is none. */
-  rekey(from: string, to: string, times: OpaqueSessionTimes): Awaitable<boolean>;
+  /**
+   * Moves the session from `from` to `to` and writes `record` over it, its data included: `from`
+   * names nothing after. `false` when there is none, and nothing is stored then.
+   */
+  rekey(from: string, to: string, record: OpaqueSessionRecord<TData>): Awaitable<boolean>;
   /** Removes the session under `token`; nothing there is no error. */
   delete(token: string): Awaitable<void>;
 }
@@ -94,11 +97,10 @@ export function kvSessionStore<TData>(
       await put(key, { ...record, ...times });
       return true;
     },
-    rekey: async (from, to, times) => {
+    rekey: async (from, to, record) => {
       const key = await keyOf(from);
-      const record = readRecord<TData>(await driver.get(key));
-      if (!record) return false;
-      await put(await keyOf(to), { ...record, ...times });
+      if (!readRecord<TData>(await driver.get(key))) return false;
+      await put(await keyOf(to), record);
       await driver.set(key, null);
       return true;
     },

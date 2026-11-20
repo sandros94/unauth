@@ -34,11 +34,14 @@ export interface PresetHandler<TConfig, TProfile> {
   <TResult = never, TEvent extends WebRequestEvent = WebRequestEvent, TMemo = never>(
     options: PresetHandlerConfig<TConfig, TProfile, TResult, TEvent, TMemo>,
   ): (event: TEvent) => Promise<Response | SignInAnswer<TResult>>;
+  /** The names of the provider's own options. */
+  readonly keys: readonly (keyof TConfig)[];
 }
 
 /**
  * The {@link PresetHandler} of `define`: the members `keys` names, every member of its config and
  * nothing else, go to `define`, the others to {@link defineSignInHandler}; `shared` ones go to both.
+ * The handler carries `keys` as given.
  */
 export function presetHandler<
   TConfig extends object,
@@ -53,7 +56,7 @@ export function presetHandler<
 ): PresetHandler<TConfig, TProfile> {
   const keys = new Set<PropertyKey>(options.keys);
   const shared = new Set<PropertyKey>(options.shared);
-  return <TResult, TEvent extends WebRequestEvent, TMemo>(
+  const handler = <TResult, TEvent extends WebRequestEvent, TMemo>(
     all: PresetHandlerConfig<TConfig, TProfile, TResult, TEvent, TMemo>,
   ): ((event: TEvent) => Promise<Response | SignInAnswer<TResult>>) => {
     const config: Record<string, unknown> = {};
@@ -67,6 +70,7 @@ export function presetHandler<
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the sign-in's half of the same split
     return (defineSignInHandler as SplitSignIn<TProfile, TResult, TEvent>)(provider, signIn);
   };
+  return Object.assign(handler, { keys: options.keys });
 }
 
 /** The userinfo payload when `guard` accepts it, else `ERR_AUTHN_PROFILE_INVALID`. */

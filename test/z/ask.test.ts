@@ -3,7 +3,7 @@ import { compiledOf } from "../../src/z/_internal/compiled.ts";
 import { blocks, decidePermission } from "../../src/z/_internal/decide.ts";
 import { roleReader } from "../../src/z/_internal/roles.ts";
 import { readWrittenStatements } from "../../src/z/_internal/statements.ts";
-import { ask } from "../../src/z/ask.ts";
+import { ask, assertQuestion } from "../../src/z/ask.ts";
 import { defineCatalog } from "../../src/z/catalog.ts";
 import type { Question, Statement, StoredRole, SubjectStatements } from "../../src/z/types.ts";
 import { refused } from "./_expect.ts";
@@ -677,6 +677,20 @@ describe("the question", () => {
       status: 400,
       ...error,
     });
+  });
+
+  it.each(reasons)("is refused the same way without being asked, for %s", (_, question, error) => {
+    expect(refused(() => assertQuestion(catalog, question))).toMatchObject({
+      status: 400,
+      ...error,
+    });
+  });
+
+  it("is checked without being asked, and typed", () => {
+    const value: unknown = JSON.parse('{"permission":"report:read","place":"/org=acme"}');
+    assertQuestion(catalog, value);
+    expectTypeOf(value).toEqualTypeOf<Question<P>>();
+    expect(() => assertQuestion(catalog, { permission: "report:read" })).not.toThrow();
   });
 
   it("reads `/` and an absent place as the root", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { defineCatalog } from "../../src/z/catalog.ts";
-import type { Statement, StoredRole, ValidationIssue } from "../../src/z/types.ts";
+import type { Statement, StoredRole, Validation, ValidationIssue } from "../../src/z/types.ts";
 import {
   assertRole,
   assertStatement,
@@ -27,7 +27,7 @@ describe("validateStatement", () => {
     () =>
       at * 1000;
   const issues = (statement: unknown, roles?: StoredRole[], at: number = NOW) =>
-    validateStatement(catalog, statement, { roles, now: now(at) });
+    validateStatement(catalog, statement, { roles, now: now(at) }).issues;
 
   it("looks nothing up for a value whose kind is not one of the four, since the kind says what it names", () => {
     expect(brief(issues({ kind: "alow", subject: "sue", value: "report:raed" }))).toStrictEqual([
@@ -87,14 +87,14 @@ describe("validateStatement", () => {
       return NOW * 1000 + 999;
     };
     const statement = { kind: "allow", subject: "sue", value: "chat:read", expiresAt: NOW };
-    expect(brief(validateStatement(catalog, statement, { now: counted }))).toStrictEqual([
+    expect(brief(validateStatement(catalog, statement, { now: counted }).issues)).toStrictEqual([
       ["ERR_AUTHZ_STATEMENT_ENDED", ["expiresAt"]],
     ]);
     expect(reads).toBe(1);
     expect(
-      validateStatement(catalog, { ...statement, expiresAt: NOW + 1 }, { now: counted }),
+      validateStatement(catalog, { ...statement, expiresAt: NOW + 1 }, { now: counted }).issues,
     ).toEqual([]);
-    expect(brief(validateStatement(catalog, statement))).toStrictEqual([
+    expect(brief(validateStatement(catalog, statement).issues)).toStrictEqual([
       ["ERR_AUTHZ_STATEMENT_ENDED", ["expiresAt"]],
     ]);
   });
@@ -275,8 +275,40 @@ describe("validateStatement", () => {
       cause: { what: "roles" },
     });
     expect(
-      refused(() => validateStatement(catalog, statement, { now: () => Number.NaN })),
+      refused(() => validateStatement(catalog, statement, { now: () => Number.NaN }).issues),
     ).toMatchObject({ code: "ERR_AUTHZ_MALFORMED", cause: { what: "time" } });
+  });
+});
+
+describe("what a validation gives", () => {
+  it("gives the statement, typed, when it has no issue", () => {
+    const body: unknown = JSON.parse('{"kind":"allow","subject":"sue","value":"report:read"}');
+    const checked = validateStatement(catalog, body);
+    expectTypeOf(checked).toEqualTypeOf<Validation<Statement>>();
+    expect(checked.issues).toStrictEqual([]);
+    expect(checked.value).toBe(body);
+    const { issues, value } = checked;
+    if (value === undefined) throw new Error(`Unexpected issues: ${issues.length}`);
+    expectTypeOf(value).toEqualTypeOf<Statement>();
+    expect(value.kind).toBe("allow");
+  });
+
+  it("gives no statement when it has an issue", () => {
+    const checked = validateStatement(catalog, { kind: "allow", subject: "sue", value: "x:y" });
+    expect(checked.issues.length).toBe(1);
+    expect(checked.value).toBeUndefined();
+    expect("value" in checked).toBe(false);
+  });
+
+  it("gives the stored role, typed, when it has no issue, and none otherwise", () => {
+    const body: unknown = JSON.parse('{"name":"desk","entries":["viewer","chat:send"]}');
+    const checked = validateRole(catalog, body);
+    expectTypeOf(checked).toEqualTypeOf<Validation<StoredRole>>();
+    expect(checked.issues).toStrictEqual([]);
+    expect(checked.value).toBe(body);
+    const refusedRole = validateRole(catalog, { name: "desk", entries: ["ghost"] });
+    expect(refusedRole.issues.length).toBe(1);
+    expect(refusedRole.value).toBeUndefined();
   });
 });
 
@@ -298,7 +330,7 @@ describe("assertStatement", () => {
       { kind: "assign", subject: "sue", value: "desk", expiresAt: 1 },
       { kind: "allow", subject: "sue", value: "chat:read", expiresAt: 1 },
     ]) {
-      const [first] = validateStatement(catalog, value, { now });
+      const [first] = validateStatement(catalog, value, { now }).issues;
       const error = refused(() => assertStatement(catalog, value, { now }));
       expect(first).toBeDefined();
       expect(error).toMatchObject({
@@ -314,7 +346,7 @@ describe("assertStatement", () => {
 
 describe("validateRole", () => {
   const issues = (definition: unknown, roles?: StoredRole[]) =>
-    validateRole(catalog, definition, { roles });
+    validateRole(catalog, definition, { roles }).issues;
 
   it("returns no issue for a role of permissions, patterns, presets, stored roles and exclusions", () => {
     expect(
@@ -464,7 +496,7 @@ describe("assertRole", () => {
       role("desk", ["chat:kick", "ghost"]),
       role("desk", ["ghost"]),
     ]) {
-      const [first] = validateRole(catalog, value);
+      const [first] = validateRole(catalog, value).issues;
       const error = refused(() => assertRole(catalog, value));
       expect(error).toMatchObject({
         status: 400,

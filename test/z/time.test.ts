@@ -69,18 +69,18 @@ describe("a time is a NumericDate (Section 2)", () => {
   it("takes a time before 1970 and one past the year 9999 as times", () => {
     const old = { subject: "ann", statements: [reads, deny(-1)] };
     expect(ask(catalog, old, question, at(MONDAY)).allowed).toBe(true);
-    expect(validateStatement(catalog, deny(-1), at(MONDAY))).toMatchObject([
+    expect(validateStatement(catalog, deny(-1), at(MONDAY)).issues).toMatchObject([
       { code: "ERR_AUTHZ_STATEMENT_ENDED", path: ["expiresAt"] },
     ]);
     const far = { subject: "ann", statements: [reads, deny(253402300800)] };
     expect(ask(catalog, far, question, at(MONDAY)).allowed).toBe(false);
-    expect(validateStatement(catalog, deny(253402300800), at(MONDAY))).toEqual([]);
+    expect(validateStatement(catalog, deny(253402300800), at(MONDAY)).issues).toEqual([]);
   });
 
   it("cannot tell an end counted in milliseconds: it is a time of a far future", () => {
     const read = { subject: "ann", statements: [reads, deny(FRIDAY * 1000)] };
     expect(ask(catalog, read, question, at(FRIDAY + 1)).allowed).toBe(false);
-    expect(validateStatement(catalog, deny(FRIDAY * 1000), at(MONDAY))).toEqual([]);
+    expect(validateStatement(catalog, deny(FRIDAY * 1000), at(MONDAY)).issues).toEqual([]);
   });
 
   it("refuses an end that is not a finite number, asked, issued and validated", () => {
@@ -93,7 +93,7 @@ describe("a time is a NumericDate (Section 2)", () => {
       expect(refused(() => issueGrants(catalog, read, at(MONDAY)))).toMatchObject({
         code: "ERR_AUTHZ_MALFORMED",
       });
-      expect(validateStatement(catalog, deny(end), at(MONDAY))).toMatchObject([
+      expect(validateStatement(catalog, deny(end), at(MONDAY)).issues).toMatchObject([
         { code: "ERR_AUTHZ_MALFORMED", path: ["expiresAt"], cause: { what: "time" } },
       ]);
     }
@@ -153,17 +153,17 @@ describe("a time is a NumericDate (Section 2)", () => {
     const read = (end: number) => ({ subject: "ann", statements: [reads, deny(end)] });
     expect(ask(catalog, read(MONDAY + 0.5), question).allowed).toBe(false);
     expect(ask(catalog, read(MONDAY + 0.25), question).allowed).toBe(true);
-    expect(validateStatement(catalog, deny(MONDAY + 0.5))).toEqual([]);
-    expect(validateStatement(catalog, deny(MONDAY + 0.25)).map(({ code }) => code)).toEqual([
+    expect(validateStatement(catalog, deny(MONDAY + 0.5)).issues).toEqual([]);
+    expect(validateStatement(catalog, deny(MONDAY + 0.25)).issues.map(({ code }) => code)).toEqual([
       "ERR_AUTHZ_STATEMENT_ENDED",
     ]);
   });
 
   it("validates a statement at the time the clock reads, between two seconds too", () => {
     const ending = deny(MONDAY + 0.5);
-    expect(validateStatement(catalog, ending, at(MONDAY + 0.25))).toEqual([]);
+    expect(validateStatement(catalog, ending, at(MONDAY + 0.25)).issues).toEqual([]);
     for (const time of [MONDAY + 0.5, MONDAY + 0.75]) {
-      expect(validateStatement(catalog, ending, at(time)).map(({ code }) => code)).toEqual([
+      expect(validateStatement(catalog, ending, at(time)).issues.map(({ code }) => code)).toEqual([
         "ERR_AUTHZ_STATEMENT_ENDED",
       ]);
     }

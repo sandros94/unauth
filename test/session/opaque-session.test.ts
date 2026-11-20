@@ -332,6 +332,55 @@ describe("defineOpaqueSession", () => {
     expect(old.error?.cause).toEqual({ reason: "unknown" });
   });
 
+  it("rotate with an update merges it into the data in the same rekey, with no other write", async () => {
+    const { store, rows, calls } = counted();
+    const sessions = defineOpaqueSession<Data>({ store, maxAge: "30D", idle: "7D" });
+    const token = await sessions.issue({ userId: "u1", name: "old" });
+    const id = rows.get(token)?.id;
+    vi.setSystemTime(NOW + DAY);
+    const event = request({ cookie: `__Host-unauth=${token}` });
+    const session = sessions.use(event);
+    const written = {
+      id,
+      createdAt: NOW,
+      updatedAt: NOW + DAY,
+      expiresAt: NOW + 8 * DAY,
+      data: { userId: "u1", name: "new" },
+    };
+    expect(await session.rotate({ name: "new" })).toEqual(written);
+    const next = session.token!;
+    expect(calls()).toEqual({ save: 1, find: 1, rekey: 1 });
+    expect([...rows.keys()]).toEqual([next]);
+    expect(rows.get(next)).toEqual(written);
+    expect((await session.record).data).toEqual({ userId: "u1", name: "new" });
+    expect((await sessions.use(request({ cookie: `__Host-unauth=${next}` })).record).data).toEqual({
+      userId: "u1",
+      name: "new",
+    });
+
+    const again = await session.rotate((data) => ({ name: `${data?.name}er` }));
+    expect(again.data).toEqual({ userId: "u1", name: "newer" });
+    expect(rows.get(session.token!)?.data).toEqual({ userId: "u1", name: "newer" });
+    expect((await session.rotate(() => undefined)).data).toEqual({ userId: "u1", name: "newer" });
+    expect(calls()).toEqual({ save: 1, find: 2, rekey: 3 });
+  });
+
+  it("rotate with an update that is no plain object throws a TypeError and moves nothing", async () => {
+    const { store, rows, calls } = counted();
+    const sessions = defineOpaqueSession<Data>({ store, maxAge: "1h" });
+    const token = await sessions.issue({ userId: "u1" });
+    const event = request({ cookie: `__Host-unauth=${token}` });
+    const session = sessions.use(event);
+    for (const junk of [null, [], "x", () => "x"]) {
+      // @ts-expect-error -- not an update
+      await expect(session.rotate(junk)).rejects.toThrow(TypeError);
+    }
+    expect(calls()).toEqual({ save: 1, find: 1 });
+    expect([...rows.keys()]).toEqual([token]);
+    expect(session.token).toBe(token);
+    expect(event.res.headers.getSetCookie()).toEqual([]);
+  });
+
   it("rotate without a session, or on one gone meanwhile, throws ERR_SESSION_NONE", async () => {
     const { store, rows } = counted();
     const sessions = defineOpaqueSession<Data>({ store, maxAge: "1h" });
@@ -585,6 +634,10 @@ describe("defineOpaqueSession", () => {
       OpaqueSessionRecord<Data> | undefined
     >();
     expectTypeOf(await session.rotate()).toEqualTypeOf<OpaqueSessionRecord<Data>>();
+    expectTypeOf(await session.rotate({ name: "n" })).toEqualTypeOf<OpaqueSessionRecord<Data>>();
+    expectTypeOf<Parameters<OpaqueSession<Data>["rotate"]>[0]>().toEqualTypeOf<
+      Parameters<OpaqueSession<Data>["update"]>[0] | undefined
+    >();
     expectTypeOf(await session.clear()).toEqualTypeOf<OpaqueSessionNone>();
     expectTypeOf<Parameters<typeof sessions.use>[0]>().toEqualTypeOf<WebSessionEvent>();
     type AppEvent = { req: Request; context: { tx?: { name: string } } };
@@ -627,12 +680,10 @@ function counted() {
       rows.set(token, { ...row, ...times });
       return true;
     },
-    rekey: (from, to, times) => {
+    rekey: (from, to, record) => {
       tick("rekey");
-      const row = rows.get(from);
-      if (!row) return false;
-      rows.delete(from);
-      rows.set(to, { ...row, ...times });
+      if (!rows.delete(from)) return false;
+      rows.set(to, structuredClone(record));
       return true;
     },
     delete: (token) => {

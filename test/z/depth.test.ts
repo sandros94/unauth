@@ -54,7 +54,7 @@ describe(`a chain of ${DEPTH} stored roles ending in a permission`, () => {
     timed(() => {
       expect(ask(catalog, holding(roles), write, { now }).allowed).toBe(true);
       expect(resolveRole(catalog, "r0", { roles })).toStrictEqual(["doc:read", "doc:write"]);
-      expect(validateRole(catalog, roles[0], { roles })).toStrictEqual([]);
+      expect(validateRole(catalog, roles[0], { roles }).issues).toStrictEqual([]);
     });
   });
 
@@ -79,7 +79,7 @@ describe(`a ring of ${DEPTH} stored roles`, () => {
     timed(() => {
       expect(ask(catalog, holding(roles), { permission: "doc:read" }, { now }).allowed).toBe(false);
       expect(resolveRole(catalog, "r0", { roles })).toStrictEqual([]);
-      expect(validateRole(catalog, roles[0], { roles })).toMatchObject([
+      expect(validateRole(catalog, roles[0], { roles }).issues).toMatchObject([
         {
           code: "ERR_AUTHZ_ROLE_INVALID",
           path: ["entries", 0],
@@ -98,7 +98,7 @@ describe(`a chain of ${DEPTH} stored roles whose last reference exists nowhere`,
     timed(() => {
       expect(resolveRole(catalog, "r0", { roles })).toStrictEqual([]);
       expect(ask(catalog, holding(roles), { permission: "doc:read" }, { now }).allowed).toBe(false);
-      expect(validateRole(catalog, roles[0], { roles })).toMatchObject([
+      expect(validateRole(catalog, roles[0], { roles }).issues).toMatchObject([
         {
           code: "ERR_AUTHZ_ROLE_INVALID",
           path: ["entries", 0],
@@ -122,7 +122,7 @@ describe(`a chain of ${DEPTH} stored roles each giving everything but the next`,
       expect(ask(catalog, holding(roles), { permission: "chat:send" }, { now }).allowed).toBe(
         false,
       );
-      expect(validateRole(catalog, roles[0], { roles })).toStrictEqual([]);
+      expect(validateRole(catalog, roles[0], { roles }).issues).toStrictEqual([]);
     });
   });
 
@@ -130,7 +130,7 @@ describe(`a chain of ${DEPTH} stored roles each giving everything but the next`,
     const roles = chain(["*", "-r0"], exceptNext);
     timed(() => {
       expect(resolveRole(catalog, "r1", { roles })).toStrictEqual([]);
-      expect(validateRole(catalog, roles[0], { roles })).toMatchObject([
+      expect(validateRole(catalog, roles[0], { roles }).issues).toMatchObject([
         { path: ["entries", 1], cause: { role: "r0", reason: "cycle", reference: "r0" } },
       ]);
     });

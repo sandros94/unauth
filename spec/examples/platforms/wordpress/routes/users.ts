@@ -38,7 +38,7 @@ export function userRoutes(app: H3): void {
       if (!userExists(db, user)) throw new HTTPError({ status: 404, message: "No such user." });
       const roles = readRoles(db);
       const statement: Statement = { kind: "assign", subject: user, value: role };
-      const issues = authz.validateStatement(statement, { roles });
+      const { issues } = authz.validateStatement(statement, { roles });
       if (issues.length > 0) {
         throw invalid(issues, "Sorry, you are not allowed to give users that role.");
       }

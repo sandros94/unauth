@@ -12,6 +12,7 @@ export type {
   StatementKind,
   StoredRole,
   SubjectStatements,
+  Validation,
   ValidationIssue,
 } from "./types.ts";
 export {
@@ -24,15 +25,17 @@ export {
 export {
   type PlaceKeyOptions,
   type PlaceSegment,
+  assertPlace,
   parsePlace,
   placeChain,
+  placeCovers,
   placeFits,
   placeKey,
   placeRange,
 } from "./place.ts";
 export { packCatalog } from "./pack.ts";
 export { type PackedCatalog, unpackCatalog } from "./unpack.ts";
-export { type AskOptions, ask } from "./ask.ts";
+export { type AskOptions, ask, assertQuestion } from "./ask.ts";
 export {
   type AssertGrantsOptions,
   type CouldOptions,
@@ -42,6 +45,7 @@ export {
   assertGrants,
   could,
   diverged,
+  grantsCover,
   issueGrants,
   rolesOf,
 } from "./grants.ts";

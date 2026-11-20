@@ -86,7 +86,7 @@ describe("a clock tolerance is for reads of grants only (Section 8.3)", () => {
     );
     expect(issueGrants(catalog, read, issue).nt).toStrictEqual({});
     const options: ValidateStatementOptions = at(END, 10);
-    expect(validateStatement(catalog, allow, options)).toMatchObject([
+    expect(validateStatement(catalog, allow, options).issues).toMatchObject([
       { code: "ERR_AUTHZ_STATEMENT_ENDED", path: ["expiresAt"] },
     ]);
   });

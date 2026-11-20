@@ -1,8 +1,15 @@
 import { compiledOf } from "./_internal/compiled.ts";
 import { malformed } from "./_internal/errors.ts";
 import { isToken } from "./_internal/grammar.ts";
-import { assertKey, chainOf, isCanonicalKey, readKey, segmentKey } from "./_internal/keys.ts";
-import { fits } from "./_internal/structure.ts";
+import {
+  assertKey,
+  chainOf,
+  covers,
+  isCanonicalKey,
+  readKey,
+  segmentKey,
+} from "./_internal/keys.ts";
+import { assertFits, fits } from "./_internal/structure.ts";
 import type { Catalog } from "./catalog.ts";
 
 /** One step of a place: the kind of place and which one. */
@@ -93,4 +100,33 @@ export function placeRange(key: string): { after: string; before: string } {
  */
 export function placeFits(catalog: Catalog, key: string): boolean {
   return isCanonicalKey(key) && fits(compiledOf(catalog), key);
+}
+
+/**
+ * Whether the place `outer` covers the place `inner`: they are the same place, or `inner` lies
+ * under `outer`. What is stated at a place applies at every place it covers.
+ *
+ * @throws `ERR_AUTHZ_MALFORMED` for a key that is not canonical.
+ *
+ * @example
+ * placeCovers("/org=acme", "/org=acme/unit=u7"); // true
+ * placeCovers("/org=acme", "/org=acme-x"); // false
+ */
+export function placeCovers(outer: string, inner: string): boolean {
+  return covers(assertKey(outer), assertKey(inner));
+}
+
+/**
+ * Checks that `value` is the key of a place the catalog holds, and types it: a canonical key that
+ * fits the structure the catalog declares.
+ *
+ * @throws `ERR_AUTHZ_MALFORMED` for what is not a canonical key, and `ERR_AUTHZ_PLACE_OUTSIDE` for
+ * a key that does not fit the catalog.
+ *
+ * @example
+ * const place: unknown = getRouterParam(event, "place");
+ * assertPlace(catalog, place);
+ */
+export function assertPlace(catalog: Catalog, value: unknown): asserts value is string {
+  assertFits(compiledOf(catalog), assertKey(value));
 }

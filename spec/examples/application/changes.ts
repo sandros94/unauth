@@ -12,5 +12,5 @@ export function statementIssues(
     .filter(({ kind, value }) => kind === "assign" && !presets.includes(value))
     .map(({ value }) => value);
   const roles = named.length === 0 ? [] : readRoles(db, named);
-  return statements.flatMap((statement) => authz.validateStatement(statement, { roles }));
+  return statements.flatMap((statement) => authz.validateStatement(statement, { roles }).issues);
 }

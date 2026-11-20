@@ -149,29 +149,31 @@ describe("the engine bound to its catalog", () => {
   it("validates a statement as the function does", () => {
     const statement = { kind: "assign", subject: "bo", value: "desk", place: ACME } as const;
     const roles = [{ name: "desk", entries: ["viewer"] }];
-    expect(authz.validateStatement(statement, { roles })).toStrictEqual([]);
-    const bound = authz.validateStatement(statement);
-    expect(bound).toEqual(validateStatement(authz.catalog, statement));
+    expect(authz.validateStatement(statement, { roles }).issues).toStrictEqual([]);
+    const bound = authz.validateStatement(statement).issues;
+    expect(bound).toEqual(validateStatement(authz.catalog, statement).issues);
     expect(bound.map(({ code }) => code)).toStrictEqual(["ERR_AUTHZ_ROLE_INVALID"]);
-    expect(authz.validateStatement(root)).toStrictEqual([]);
+    expect(authz.validateStatement(root).issues).toStrictEqual([]);
   });
 
   it("validates a statement against its clock as the function does", () => {
     const ended = { kind: "allow", subject: "bo", value: "report:read", expiresAt: NOW } as const;
-    const bound = authz.validateStatement(ended, { now });
-    expect(bound).toEqual(validateStatement(authz.catalog, ended, { now }));
+    const bound = authz.validateStatement(ended, { now }).issues;
+    expect(bound).toEqual(validateStatement(authz.catalog, ended, { now }).issues);
     expect(bound).toMatchObject([
       { code: "ERR_AUTHZ_STATEMENT_ENDED", path: ["expiresAt"], cause: { expiresAt: NOW } },
     ]);
-    expect(authz.validateStatement({ ...ended, expiresAt: NOW + 1 }, { now })).toStrictEqual([]);
+    expect(authz.validateStatement({ ...ended, expiresAt: NOW + 1 }, { now }).issues).toStrictEqual(
+      [],
+    );
   });
 
   it("validates a stored role as the function does", () => {
     const role = { name: "desk", entries: ["viewer", "-report:raed"] };
-    const bound = authz.validateRole(role);
-    expect(bound).toEqual(validateRole(authz.catalog, role));
+    const bound = authz.validateRole(role).issues;
+    expect(bound).toEqual(validateRole(authz.catalog, role).issues);
     expect(bound).toMatchObject([{ code: "ERR_AUTHZ_PERMISSION_UNKNOWN", path: ["entries", 1] }]);
-    expect(authz.validateRole({ name: "desk", entries: ["viewer"] })).toStrictEqual([]);
+    expect(authz.validateRole({ name: "desk", entries: ["viewer"] }).issues).toStrictEqual([]);
   });
 
   it("resolves roles, names related values and checks places against its catalog", () => {

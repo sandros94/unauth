@@ -1,3 +1,4 @@
+import type { Duration } from "unjwt/session";
 import { compiledOf } from "./_internal/compiled.ts";
 import type { CompiledCatalog } from "./_internal/compiled.ts";
 import { malformed, optionInvalid } from "./_internal/errors.ts";
@@ -101,12 +102,13 @@ export interface CouldOptions {
    */
   clockTolerance?: number;
   /**
-   * How old the grants may be, in whole seconds: they are refused as too old once their time of
-   * issue plus it, plus `clockTolerance`, is not later than the time of the read. It bounds how
-   * long a write made since their issue, which grants cannot tell of, goes unseen. Absent, grants
-   * are never refused for their age and answer for as long as their carrier lives.
+   * How old the grants may be: whole seconds, or a duration such as `"5m"`. They are refused as
+   * too old once their time of issue plus it, plus `clockTolerance`, is not later than the time of
+   * the read. It bounds how long a write made since their issue, which grants cannot tell of, goes
+   * unseen. Absent, grants are never refused for their age and answer for as long as their carrier
+   * lives.
    */
-  maxAge?: number;
+  maxAge?: Duration;
 }
 
 /**
@@ -151,8 +153,8 @@ export interface CouldOptions {
  * @throws `ERR_AUTHZ_GRANTS_TIME` when the clock reads earlier than their issue by more than
  * `clockTolerance` (`future`), and when their issue plus `maxAge` and `clockTolerance` is not
  * later than the clock (`old`).
- * @throws `ERR_UNAUTH_CONFIG_INVALID` for a `clockTolerance` or a `maxAge` that is not a
- * non-negative whole number of seconds.
+ * @throws `ERR_UNAUTH_CONFIG_INVALID` for a `clockTolerance` that is not a non-negative whole
+ * number of seconds, or a `maxAge` that is not a non-negative duration in whole seconds.
  * @throws what `ask` throws for the question.
  *
  * @example
@@ -185,8 +187,8 @@ export interface DivergedOptions {
   now?: () => number;
   /** The clock tolerance in whole seconds, as {@link CouldOptions} defines it. @default 0 */
   clockTolerance?: number;
-  /** The maximum age in whole seconds, as {@link CouldOptions} defines it. Absent, none applies. */
-  maxAge?: number;
+  /** The maximum age, as {@link CouldOptions} defines it. Absent, none applies. */
+  maxAge?: Duration;
 }
 
 /**
@@ -220,8 +222,8 @@ export interface AssertGrantsOptions {
   now?: () => number;
   /** The clock tolerance in whole seconds, as {@link CouldOptions} defines it. @default 0 */
   clockTolerance?: number;
-  /** The maximum age in whole seconds, as {@link CouldOptions} defines it. Absent, none applies. */
-  maxAge?: number;
+  /** The maximum age, as {@link CouldOptions} defines it. Absent, none applies. */
+  maxAge?: Duration;
 }
 
 /**
@@ -263,8 +265,8 @@ export interface RolesOfOptions {
   now?: () => number;
   /** The clock tolerance in whole seconds, as {@link CouldOptions} defines it. @default 0 */
   clockTolerance?: number;
-  /** The maximum age in whole seconds, as {@link CouldOptions} defines it. Absent, none applies. */
-  maxAge?: number;
+  /** The maximum age, as {@link CouldOptions} defines it. Absent, none applies. */
+  maxAge?: Duration;
 }
 
 /**
@@ -318,6 +320,26 @@ export function rolesOf(
   const place = readAskedPlace(compiled, question);
   const sets = readHeads(grants, times);
   return heldRoles(compiled, coveringOf(sets, place), { place, time: times.earliest });
+}
+
+/**
+ * Whether `grants`, one set or several, cover `place`: a base of one of them is that place or
+ * lies above it. Reads their bases and nothing else, at no time: grants a read refuses as too old
+ * or as issued in the future cover what they covered.
+ *
+ * @throws `ERR_AUTHZ_MALFORMED` for a place that is not a canonical key, and for a set that is not
+ * an object or whose `v`, `ct`, `at` or `bs` is not in its form.
+ * @throws `ERR_AUTHZ_GRANTS_FORMAT` for grants of another format revision.
+ *
+ * @example
+ * const decision = grantsCover(session.data.grants, place)
+ *   ? could(catalog, session.data.grants, { permission: "report:read", place })
+ *   : ask(catalog, await readStatements(userId, place), { permission: "report:read", place });
+ */
+export function grantsCover(grants: unknown, place: string): boolean {
+  const key = assertKey(place);
+  const sets: readonly unknown[] = Array.isArray(grants) ? grants : [grants];
+  return sets.some((set) => basesOf(readHead(set).grants).some((base) => covers(base, key)));
 }
 
 function readHeads(grants: unknown, times: ReadTimes): GrantsHead[] {
