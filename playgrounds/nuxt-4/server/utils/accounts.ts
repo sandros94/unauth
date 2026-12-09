@@ -12,11 +12,11 @@ export interface LinkedIdentity extends AccountIdentity {
   linkedAt: number;
 }
 
-export async function findOrCreateUser(identity: AccountIdentity): Promise<{ id: string }> {
-  // A real application runs this read-then-insert in a transaction.
-  const owner = await ownerOf(identity);
-  if (owner !== undefined) return { id: owner };
-  return createUser(identity);
+export function findOrCreateUser(identity: AccountIdentity): Promise<{ id: string }> {
+  return inTransaction((run) => {
+    const owner = ownerOf(run, identity);
+    return owner === undefined ? createUser(run, identity) : { id: owner };
+  });
 }
 
 export async function registerPassword(
@@ -24,26 +24,33 @@ export async function registerPassword(
   password: string,
 ): Promise<{ id: string }> {
   const identity = { provider: "password", subject: username };
-  if ((await ownerOf(identity)) !== undefined) {
-    throw createError({ statusCode: 409, message: "This user is already registered" });
-  }
   const passwordHash = await argon2Hash(password);
-  const user = await createUser(identity);
-  await storePasswordHash(user.id, passwordHash);
-  return user;
+  return inTransaction((run) => {
+    if (ownerOf(run, identity) !== undefined) {
+      throw createError({ status: 409, message: "This username is taken." });
+    }
+    const user = createUser(run, identity);
+    run.write(
+      "INSERT INTO credentials (user_id, password_hash, updated_at) VALUES (?, ?, ?)",
+      user.id,
+      passwordHash,
+      Date.now(),
+    );
+    return user;
+  });
 }
 
 export async function verifyPassword(
   username: string,
   password: string,
 ): Promise<{ id: string } | undefined> {
-  const db = await useAccounts();
+  const db = await useDB();
   const { rows } = await db.sql<{
     rows: { user_id: string; password_hash: string }[];
   }>`SELECT credentials.user_id, credentials.password_hash FROM identities JOIN credentials ON credentials.user_id = identities.user_id WHERE identities.provider = 'password' AND identities.subject = ${username}`;
   const credential = rows[0];
   if (credential === undefined) {
-    await argon2Verify(dummyHash, password);
+    await argon2Verify(await dummyHash, password);
     return undefined;
   }
   if (!(await argon2Verify(credential.password_hash, password))) return undefined;
@@ -53,47 +60,57 @@ export async function verifyPassword(
   return { id: credential.user_id };
 }
 
-export async function linkIdentity(userId: string, identity: AccountIdentity): Promise<void> {
-  const owner = await ownerOf(identity);
-  if (owner === userId) return;
-  if (owner !== undefined) {
-    throw createError({ statusCode: 409, message: "This account is linked to another user" });
-  }
-  await insertIdentity(userId, identity, Date.now());
+export function linkIdentity(userId: string, identity: AccountIdentity): Promise<void> {
+  return inTransaction((run) => {
+    const owner = ownerOf(run, identity);
+    if (owner === userId) return;
+    if (owner !== undefined) {
+      throw createError({ status: 409, message: "This account is linked to another user." });
+    }
+    insertIdentity(run, userId, identity, Date.now());
+  });
 }
 
-export async function unlinkIdentity(
+export function unlinkIdentity(
   userId: string,
   identity: Pick<AccountIdentity, "provider" | "subject">,
 ): Promise<void> {
-  if ((await ownerOf(identity)) !== userId) {
-    throw createError({ statusCode: 404, message: "This account is not linked to you" });
-  }
-  const db = await useAccounts();
-  const { rows } = await db.sql<{
-    rows: { count: number }[];
-  }>`SELECT COUNT(*) AS count FROM identities WHERE user_id = ${userId}`;
-  if (rows[0]!.count <= 1) {
-    throw createError({
-      statusCode: 409,
-      message: "This is the last account you can sign in with",
-    });
-  }
-  await db.sql`DELETE FROM identities WHERE provider = ${identity.provider} AND subject = ${identity.subject} AND user_id = ${userId}`;
-  if (identity.provider === "password") {
-    await db.sql`DELETE FROM credentials WHERE user_id = ${userId}`;
-  }
+  return inTransaction((run) => {
+    if (ownerOf(run, identity) !== userId) {
+      throw createError({ status: 404, message: "This account is not linked to you." });
+    }
+    const linked = run.read("SELECT COUNT(*) AS count FROM identities WHERE user_id = ?", userId)[0]
+      ?.count;
+    if (typeof linked !== "number") throw new Error("SELECT COUNT(*) returned no count.");
+    if (linked <= 1) {
+      throw createError({
+        status: 409,
+        message: "This is the last account you can sign in with.",
+      });
+    }
+    run.write(
+      "DELETE FROM identities WHERE provider = ? AND subject = ? AND user_id = ?",
+      identity.provider,
+      identity.subject,
+      userId,
+    );
+    if (identity.provider === "password") {
+      run.write("DELETE FROM credentials WHERE user_id = ?", userId);
+    }
+  });
 }
 
-export async function deleteUser(userId: string): Promise<void> {
-  const db = await useAccounts();
-  await db.sql`DELETE FROM credentials WHERE user_id = ${userId}`;
-  await db.sql`DELETE FROM identities WHERE user_id = ${userId}`;
-  await db.sql`DELETE FROM users WHERE id = ${userId}`;
+export function deleteUser(userId: string): Promise<void> {
+  return inTransaction(({ write }) => {
+    write("DELETE FROM statements WHERE subject = ?", userId);
+    write("DELETE FROM credentials WHERE user_id = ?", userId);
+    write("DELETE FROM identities WHERE user_id = ?", userId);
+    write("DELETE FROM users WHERE id = ?", userId);
+  });
 }
 
 export async function listIdentities(userId: string): Promise<LinkedIdentity[]> {
-  const db = await useAccounts();
+  const db = await useDB();
   const { rows } = await db.sql<{
     rows: IdentityRow[];
   }>`SELECT provider, subject, name, email, linked_at FROM identities WHERE user_id = ${userId} ORDER BY linked_at`;
@@ -114,63 +131,46 @@ interface IdentityRow {
   linked_at: number;
 }
 
-let dummyHash = "";
+const dummyHash = argon2Hash(crypto.randomUUID());
 
-let accounts: ReturnType<typeof setUp> | undefined;
-
-function useAccounts(): ReturnType<typeof setUp> {
-  return (accounts ??= setUp());
+function ownerOf(
+  run: Run,
+  identity: Pick<AccountIdentity, "provider" | "subject">,
+): string | undefined {
+  const owner = run.read(
+    "SELECT user_id FROM identities WHERE provider = ? AND subject = ?",
+    identity.provider,
+    identity.subject,
+  )[0]?.user_id;
+  if (owner !== undefined && typeof owner !== "string") throw new Error("A user_id is not text.");
+  return owner;
 }
 
-async function setUp() {
-  const db = useDatabase();
-  const [hash] = await Promise.all([
-    argon2Hash(crypto.randomUUID()),
-    db.exec(`
-      CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL);
-      CREATE TABLE IF NOT EXISTS identities (
-        provider TEXT NOT NULL,
-        subject TEXT NOT NULL,
-        user_id TEXT NOT NULL REFERENCES users(id),
-        name TEXT,
-        email TEXT,
-        linked_at INTEGER NOT NULL,
-        PRIMARY KEY (provider, subject)
-      );
-      CREATE TABLE IF NOT EXISTS credentials (
-        user_id TEXT PRIMARY KEY REFERENCES users(id),
-        password_hash TEXT NOT NULL,
-        updated_at INTEGER NOT NULL
-      );
-    `),
-  ]);
-  dummyHash = hash;
-  return db;
-}
-
-async function ownerOf(identity: AccountIdentity): Promise<string | undefined> {
-  const db = await useAccounts();
-  const { rows } = await db.sql<{
-    rows: { user_id: string }[];
-  }>`SELECT user_id FROM identities WHERE provider = ${identity.provider} AND subject = ${identity.subject}`;
-  return rows[0]?.user_id;
-}
-
-async function createUser(identity: AccountIdentity): Promise<{ id: string }> {
-  const db = await useAccounts();
+function createUser(run: Run, identity: AccountIdentity): { id: string } {
   const id = crypto.randomUUID();
   const now = Date.now();
-  await db.sql`INSERT INTO users (id, created_at) VALUES (${id}, ${now})`;
-  await insertIdentity(id, identity, now);
+  run.write("INSERT INTO users (id, created_at) VALUES (?, ?)", id, now);
+  insertIdentity(run, id, identity, now);
+  run.write(
+    "INSERT INTO statements (kind, subject, value, place) VALUES ('assign', ?, 'reader', '/')",
+    id,
+  );
   return { id };
 }
 
-async function storePasswordHash(userId: string, passwordHash: string) {
-  const db = await useAccounts();
-  await db.sql`INSERT INTO credentials (user_id, password_hash, updated_at) VALUES (${userId}, ${passwordHash}, ${Date.now()}) ON CONFLICT (user_id) DO UPDATE SET password_hash = excluded.password_hash, updated_at = excluded.updated_at`;
+function insertIdentity(run: Run, userId: string, identity: AccountIdentity, now: number): void {
+  run.write(
+    "INSERT INTO identities (provider, subject, user_id, name, email, linked_at) VALUES (?, ?, ?, ?, ?, ?)",
+    identity.provider,
+    identity.subject,
+    userId,
+    identity.name ?? null,
+    identity.email ?? null,
+    now,
+  );
 }
 
-async function insertIdentity(userId: string, identity: AccountIdentity, now: number) {
-  const db = await useAccounts();
-  await db.sql`INSERT INTO identities (provider, subject, user_id, name, email, linked_at) VALUES (${identity.provider}, ${identity.subject}, ${userId}, ${identity.name ?? null}, ${identity.email ?? null}, ${now})`;
+async function storePasswordHash(userId: string, passwordHash: string): Promise<void> {
+  const db = await useDB();
+  await db.sql`INSERT INTO credentials (user_id, password_hash, updated_at) VALUES (${userId}, ${passwordHash}, ${Date.now()}) ON CONFLICT (user_id) DO UPDATE SET password_hash = excluded.password_hash, updated_at = excluded.updated_at`;
 }

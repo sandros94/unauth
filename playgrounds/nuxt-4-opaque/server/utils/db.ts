@@ -1,15 +1,34 @@
+import { mkdirSync } from "node:fs";
 import { type RequestEvent, useRuntimeConfig } from "nuxt/server";
-import { type PgliteDatabase, type PgliteTransaction, drizzle } from "drizzle-orm/pglite";
+import type { PgAsyncDatabase, PgAsyncTransaction } from "drizzle-orm/pg-core";
+import { type PgliteDatabase, type PgliteQueryResultHKT, drizzle } from "drizzle-orm/pglite";
 import { type Relations, relations } from "../db/relations";
 
-export type Transaction = PgliteTransaction<Relations>;
-export type Db = PgliteDatabase<Relations> | Transaction;
+export type Transaction = PgAsyncTransaction<PgliteQueryResultHKT, Relations>;
+export type Db = PgAsyncDatabase<PgliteQueryResultHKT, Relations> | Transaction;
 
-export const db: PgliteDatabase<Relations> = drizzle({
-  connection: { dataDir: useRuntimeConfig().db.dataDir },
-  relations,
-});
+const { dataDir } = useRuntimeConfig().db;
+mkdirSync(dataDir, { recursive: true });
 
-export function useDB(event?: RequestEvent): Db {
-  return event?.context.transaction ?? db;
+export const db: PgliteDatabase<Relations> = drizzle({ connection: { dataDir }, relations });
+
+export function useDB(event?: { readonly context?: object }): Db {
+  const transaction = event?.context === undefined ? undefined : transactions.get(event.context);
+  return transaction ?? db;
 }
+
+export function withTransaction<T>(
+  event: RequestEvent,
+  fn: (tx: Transaction) => Promise<T>,
+): Promise<T> {
+  return db.transaction(async (tx) => {
+    transactions.set(event.context, tx);
+    try {
+      return await fn(tx);
+    } finally {
+      transactions.delete(event.context);
+    }
+  });
+}
+
+const transactions = new WeakMap<object, Transaction>();

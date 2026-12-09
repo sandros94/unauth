@@ -1,4 +1,6 @@
 import { bigint, index, jsonb, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
+import type { StatementKind } from "unauth/z";
+import type { UnauthSessionData } from "#unauth/types";
 
 export const users = pgTable("users", {
   id: text().primaryKey(),
@@ -36,10 +38,38 @@ export const sessions = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => users.id),
-    data: jsonb().$type<SessionData>().notNull(),
+    data: jsonb().$type<UnauthSessionData>().notNull(),
     createdAt: bigint("created_at", { mode: "number" }).notNull(),
     updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
     expiresAt: bigint("expires_at", { mode: "number" }),
   },
   (table) => [index("sessions_user_id").on(table.userId)],
 );
+
+export const statements = pgTable(
+  "statements",
+  {
+    kind: text().$type<StatementKind>().notNull(),
+    subject: text().notNull(),
+    value: text().notNull(),
+    place: text().notNull().default("/"),
+    expiresAt: bigint("expires_at", { mode: "number" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.kind, table.subject, table.value, table.place] }),
+    index("statements_subject").on(table.subject, table.place),
+  ],
+);
+
+export const roles = pgTable("roles", {
+  name: text().primaryKey(),
+  entries: text().array().notNull(),
+});
+
+export const posts = pgTable("posts", {
+  id: text().primaryKey(),
+  title: text().notNull(),
+  author: text().notNull(),
+  status: text().$type<"draft" | "published">().notNull(),
+  createdAt: bigint("created_at", { mode: "number" }).notNull(),
+});

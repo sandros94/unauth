@@ -4,13 +4,14 @@
   "type": "module",
   "scripts": {
     "dev": "node --watch main.ts",
-    "start": "node main.ts"
+    "start": "node main.ts",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "h3": "^2.0.5",
+    "h3": "^2.0.8",
     "unauth": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "^26.6.5"
+    "@types/node": "^26.6.11"
   }
 }

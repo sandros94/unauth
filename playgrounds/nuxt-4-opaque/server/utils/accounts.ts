@@ -1,17 +1,13 @@
 import { type RequestEvent, createError } from "nuxt/server";
 import { and, eq } from "drizzle-orm";
 import { argon2Hash, argon2NeedsRehash, argon2Verify } from "unauth/argon2";
-import { credentials, identities, users } from "../db/schema";
+import { credentials, identities, statements, users } from "../db/schema";
 
 export interface AccountIdentity {
   provider: string;
   subject: string;
   name?: string;
   email?: string;
-}
-
-export interface LinkedIdentity extends AccountIdentity {
-  linkedAt: number;
 }
 
 export function findOrCreateUser(
@@ -33,7 +29,7 @@ export async function registerPassword(
   const handle = useDB(event);
   const identity = { provider: "password", subject: username };
   if ((await ownerOf(handle, identity)) !== undefined) {
-    throw createError({ statusCode: 409, message: "This user is already registered" });
+    throw createError({ status: 409, message: "This username is taken." });
   }
   const passwordHash = await argon2Hash(password);
   return handle.transaction(async (tx) => {
@@ -75,7 +71,7 @@ export async function linkIdentity(
   const owner = await ownerOf(handle, identity);
   if (owner === userId) return;
   if (owner !== undefined) {
-    throw createError({ statusCode: 409, message: "This account is linked to another user" });
+    throw createError({ status: 409, message: "This account is linked to another user." });
   }
   await insertIdentity(handle, userId, identity, Date.now());
 }
@@ -84,7 +80,7 @@ export async function unlinkIdentity(
   event: RequestEvent,
   sessionKey: string,
   identity: Pick<AccountIdentity, "provider" | "subject">,
-): Promise<string> {
+): Promise<void> {
   const handle = useDB(event);
   const owned = await handle.query.identities.findFirst({
     where: {
@@ -101,12 +97,12 @@ export async function unlinkIdentity(
     with: { user: { columns: {}, with: { identities: { columns: { provider: true } } } } },
   });
   if (!owned) {
-    throw createError({ statusCode: 404, message: "This account is not linked to you" });
+    throw createError({ status: 404, message: "This account is not linked to you." });
   }
   if (owned.user.identities.length <= 1) {
     throw createError({
-      statusCode: 409,
-      message: "This is the last account you can sign in with",
+      status: 409,
+      message: "This is the last account you can sign in with.",
     });
   }
   await handle
@@ -121,32 +117,23 @@ export async function unlinkIdentity(
   if (identity.provider === "password") {
     await handle.delete(credentials).where(eq(credentials.userId, owned.userId));
   }
-  return owned.userId;
 }
 
 export async function deleteUser(event: RequestEvent, userId: string): Promise<void> {
   const handle = useDB(event);
+  await handle.delete(statements).where(eq(statements.subject, userId));
   await handle.delete(credentials).where(eq(credentials.userId, userId));
   await handle.delete(identities).where(eq(identities.userId, userId));
   await handle.delete(users).where(eq(users.id, userId));
 }
 
-export async function listIdentities(
-  event: RequestEvent,
-  userId: string,
-): Promise<LinkedIdentity[]> {
-  const rows = await useDB(event).query.identities.findMany({
-    where: { userId },
-    columns: { provider: true, subject: true, name: true, email: true, linkedAt: true },
-    orderBy: { linkedAt: "asc" },
+export async function seedAdmin(): Promise<void> {
+  if (await db.query.users.findFirst({ columns: { id: true } })) return;
+  const passwordHash = await argon2Hash("pw");
+  await db.transaction(async (tx) => {
+    const { id } = await createUser(tx, { provider: "password", subject: "admin" }, "admin");
+    await storePasswordHash(tx, id, passwordHash);
   });
-  return rows.map((row) => ({
-    provider: row.provider,
-    subject: row.subject,
-    ...(row.name === null ? {} : { name: row.name }),
-    ...(row.email === null ? {} : { email: row.email }),
-    linkedAt: row.linkedAt,
-  }));
 }
 
 let dummy: Promise<string> | undefined;
@@ -166,11 +153,16 @@ async function ownerOf(
   return row?.userId;
 }
 
-async function createUser(db: Db, identity: AccountIdentity): Promise<{ id: string }> {
+async function createUser(
+  db: Db,
+  identity: AccountIdentity,
+  role = "reader",
+): Promise<{ id: string }> {
   const id = crypto.randomUUID();
   const now = Date.now();
   await db.insert(users).values({ id, createdAt: now });
   await insertIdentity(db, id, identity, now);
+  await db.insert(statements).values({ kind: "assign", subject: id, value: role, place: "/" });
   return { id };
 }
 

@@ -6,21 +6,21 @@
     "dev": "nuxt dev",
     "build": "nuxt build",
     "start": "node .output/server/index.mjs",
-    "prepare": "nuxt prepare",
-    "postinstall": "pnpm prepare",
+    "dev:prepare": "nuxt prepare",
     "typecheck": "nuxt typecheck",
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.14",
-    "drizzle-orm": "1.0.0-rc.5",
-    "nuxt": "^4.6.2",
+    "drizzle-orm": "1.0.0-rc.6",
+    "nitro": "3.0.261103-rc",
+    "nuxt": "4.7.1",
     "unauth": "workspace:*",
-    "vue": "^3.5.0"
+    "vue": "^3.5.46"
   },
   "devDependencies": {
-    "drizzle-kit": "1.0.0-rc.5",
-    "typescript": "^6.0.3",
-    "vue-tsc": "^3.3.13"
+    "drizzle-kit": "1.0.0-rc.6",
+    "typescript": "npm:typescript-native-bridge@6.0.3-bridge.19.tsgo.7.0.2",
+    "vue-tsc": "^3.3.14"
   }
 }

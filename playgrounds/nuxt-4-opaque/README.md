@@ -1,19 +1,24 @@
-# Nuxt 4 playground: opaque sessions
+# Nuxt 4 playground: opaque sessions, no grants
 
-> [!WARNING]
-> Under development. The code is the reference; this README is not maintained yet.
+The traditional server-rendered application, on the unauth module `unauth/nuxt`. It is the same blog as [`nuxt-4`](../nuxt-4): they differ only by where the session and the permissions are kept.
 
-`unauth/n` signs in; the application keeps users, identities and sessions in Postgres through drizzle-orm over `@electric-sql/pglite` (an embedded Postgres under `.data/pglite`). Sessions use `defineOpaqueSession` from `unauth/session`: the cookie carries a random token, the `sessions` table holds the session under the token's hash.
+- **The session lives in the database.** `session.kind: "opaque"`: the cookie carries a random token, the `sessions` table holds the session under the token's hash (`session.store` in [`server/unauth.config.ts`](./server/unauth.config.ts), over drizzle and PGlite under `.data/pglite`). The store follows the request's transaction (`useDB(event)`), so `DELETE /api/me/identities/:provider/:subject`, `DELETE /api/me` and linking GitHub write the account and the session as one unit. Signing out deletes the row.
+- **No grants.** Every gated request asks the `statements` table, so a role changed by an admin applies on the user's very next request, with no new sign-in.
+- **Stored roles.** Beside the presets of the catalog (`reader`, `author`, `editor`, `admin`), an admin creates and edits roles kept in the `roles` table, and assigns them like a preset. Editing a role changes what every holder may do, on their next request. A role is checked with `validateRole` before it is written, an assignment with `validateStatement`.
+- **Answers, not the engine, in the browser.** The page gets the answers to what it declares (`usePermissions` in [`app/app.vue`](./app/app.vue) and [`app/pages`](./app/pages)), never a statement, the catalog or code of `unauth/z`.
 
-[`server/db/schema.ts`](./server/db/schema.ts) declares the tables and [`server/db/relations.ts`](./server/db/relations.ts) their relations (`defineRelations`), passed to `drizzle({ relations })` so `db.query` and every `Transaction` carry them: `Db` is `PgliteDatabase<Relations> | PgliteTransaction<Relations>`. `pnpm db:generate` (drizzle-kit) writes the SQL under [`server/db/migrations/`](./server/db/migrations), and [`server/plugins/migrate.ts`](./server/plugins/migrate.ts) applies it at server start, holding requests until it is done.
+`authz.statements` reads, in one query, the statements of the user at the places asked, narrowed to the values that can bear on the question when the module says which, with the stored roles they assign and every role those reference. This application has no groups: a user's statements are only their own.
 
-[`server/utils/session.ts`](./server/utils/session.ts) defines the session (`maxAge: "30D"` absolute, `idle: "7D"`) and `drizzleSessionStore(event)`, an `OpaqueSessionStore` over the `sessions` table: five verbs, one statement each. `find` selects by `token_hash`; `save` upserts; `touch` and `rekey` are an `UPDATE … WHERE token_hash = $1 AND (expires_at IS NULL OR expires_at > now) RETURNING`, so a row that ended is not revived; `delete` deletes. Hashing the token is the store's choice (`hashOpaqueToken` from `unauth/token`), not the library's. `data` is a `jsonb` column; `user_id` is copied out of it to list and revoke per user; `id` is the library's stable session id, unchanged by `rotate()`, what `GET /sessions` lists. Times are ms since the epoch, `expires_at` nullable for a session without lifetimes.
+Kept from before: password register and login, GitHub sign-in and linking, unlink, delete account, the list of a user's live sessions (`/api/me/sessions`) and "who am I" (`/api/me`) in one query that also checks the session.
 
-The request event is the unit of work. [`server/utils/db.ts`](./server/utils/db.ts) has `useDB(event)`: the transaction the request is in, else the database. Every account and session helper takes the event first and goes through `useDB(event)`; so does the store factory, so a session write inside a transaction joins it. [`server/utils/transaction.ts`](./server/utils/transaction.ts) draws the boundary: `withTransaction(event, fn)` opens `db.transaction` and puts it on `event.context.transaction` for its duration; `defineTransactionalHandler(fn)` wraps a whole route in it. `/unlink` and `/delete` write the account and rotate or clear the session as one unit. The cookie is written when the session write returns, before the commit: write the session last in a transaction, so nothing that can fail follows it. `/auth/github` keeps the boundary narrow, around the link alone, since the provider round trip must not hold a transaction. Inside a transaction, pglite is one connection: a query that bypasses `useDB(event)` waits for the transaction to end.
+## Database round trips
 
-`useAuthSession(event)` is synchronous and touches no store: `session.token` is the token the request carries, unverified. Reading `session.record` is the one store read of the request, shared by every later access: the stored row, or every field `undefined` without a live session, `id` telling the two apart; `requireAuthSession(event)` is that read with a 401. Routes that already query the database skip it: `sessionKey(event)` hashes the carried token the way the store does, and `/me`, `/sessions` and `/unlink` filter on `sessions.token_hash` inside their own query, through the relations (`user: { sessions: { tokenHash: key, … } }`), so the database verifies the session as part of the statement, one round trip, and an empty result is the 401. Such a statement never extends the session or drops a dead cookie; `session.data` does. This holds for any SQL store; a key-value store cannot join, and there the lookup stays.
+- A page load signed out: none.
+- A page load signed in: two, at server render. The session row, then one read of the statements, which answers the page's questions. A read past half of `idle` adds one `UPDATE` that extends the session.
+- The posts, for someone who may read them: three more at server render. They come through `useApiFetch("/posts")`, the application's own `useFetch` made with the module's add-on, which is a request of its own inside the render: the session row again, the statements for `post:read`, then the posts. The browser does not fetch them again.
+- A gated route: two (the session row, then the statements), before its own queries.
 
-Sign-in is `clear()` then `update(data)`, so the signed-in session gets a token nobody held before; `update()` creates nothing for an empty update, so a visitor who never signs in never gets a row. A read extends an idle session once half of `idle` has passed, through `touch` alone. `rotate()` moves the session under a new token in one `rekey`: `id` and `created_at` stay, the absolute end does not move.
+## Run
 
 ```sh
 pnpm install
@@ -21,4 +26,6 @@ pnpm dev:prepare
 pnpm dev:nuxt-opaque
 ```
 
-Run from the repository root. After changing `server/db/schema.ts`, run `pnpm db:generate` in this folder, remove `.data/pglite` and restart the server.
+Run from the repository root. The server migrates the database at start and, when it is empty, creates the account `admin` with password `pw`, holding `admin`. GitHub needs the variables of [`.env.example`](./.env.example) in `.env`.
+
+After changing [`server/db/schema.ts`](./server/db/schema.ts), run `pnpm db:generate` in this folder, remove `.data/pglite` and restart the server.

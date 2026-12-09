@@ -1,50 +1,54 @@
-import { defineWebSocketHandler } from "h3";
-import type { SessionManager } from "unauth/session";
+import { defineWebSocketHandler } from "nitro";
+import type { User } from "#unauth/types";
 
 export default defineWebSocketHandler({
   async upgrade(request) {
-    // Named, not spread: on Nitro 3 the request is a `Request`, and a spread loses its `headers`.
     const headers = new Headers();
-    const session = await useAuthSession({
+    const session = await useUnauthSession({
       headers: request.headers,
       context: request.context,
       res: { headers },
     });
     if (!session.id) throw new Response("Sign in first", { status: 401 });
 
-    // `headers` ride on the 101 upgrade (a roll or a drop made during the read); `request.context`
-    // is what every later hook gets as `peer.context`: a snapshot of the session, read once here.
-    setContext(request, session);
-    return { headers };
+    return { headers, context: { user: session.data.user, expiresAt: session.expiresAt } };
   },
 
   open(peer) {
-    const { data } = getContext(peer);
-    peer.send(`hello ${data.name ?? data.userId}`);
+    const { user } = signedIn(peer);
+    peer.send(`hello ${user.name ?? user.id}`);
   },
 
   message(peer, message) {
-    const { expiresAt } = getContext(peer);
+    const { expiresAt } = signedIn(peer);
     if (expiresAt < Date.now()) {
       peer.close(4401, "Session expired");
       return;
     }
+
     peer.send(`echo: ${message.text()}`);
   },
 
   close(peer, details) {
-    const { data } = getContext(peer);
-    console.log(`[ws] ${data.name ?? data.userId} left (${details.code ?? "no code"})`);
+    const { user } = signedIn(peer);
+    console.log(`[ws] ${user.name ?? user.id} left (${details.code ?? "no code"})`);
   },
 });
 
-function setContext(
-  request: { context: Record<string, unknown> },
-  session: SessionManager<SessionData, "1h">,
-) {
-  Object.assign(request.context, session);
+function signedIn(peer: { context: Record<string, unknown> }): { user: User; expiresAt: number } {
+  const { user, expiresAt } = peer.context;
+  if (!isUser(user) || typeof expiresAt !== "number") {
+    throw new Error("The socket was opened without a signed-in session.");
+  }
+
+  return { user, expiresAt };
 }
-function getContext(peer: { context: Record<string, unknown> }): SessionManager<SessionData, "1h"> {
-  // oxlint-disable-next-line typescript/no-explicit-any
-  return peer.context as any;
+
+function isUser(value: unknown): value is User {
+  if (typeof value !== "object" || value === null || !("id" in value)) return false;
+
+  return (
+    typeof value.id === "string" &&
+    (!("name" in value) || value.name === undefined || typeof value.name === "string")
+  );
 }
