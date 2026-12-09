@@ -22,5 +22,12 @@
     "composite": true
   },
   "include": ["src/**/*.ts", "test/**/*.ts"],
-  "exclude": ["node_modules", "dist", "playgrounds"]
+  "exclude": [
+    "node_modules",
+    "dist",
+    "playgrounds",
+    "src/nuxt/runtime",
+    "test/nuxt/runtime",
+    "test/nuxt/fixtures"
+  ]
 }

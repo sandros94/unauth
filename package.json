@@ -61,6 +61,10 @@
     "./z": {
       "types": "./dist/z/index.d.mts",
       "default": "./dist/z/index.mjs"
+    },
+    "./nuxt": {
+      "types": "./dist/nuxt/index.d.mts",
+      "default": "./dist/nuxt/index.mjs"
     }
   },
   "scripts": {
@@ -70,33 +74,52 @@
     "dev:nuxt": "pnpm --dir playgrounds/nuxt-4 dev",
     "dev:nuxt-opaque": "pnpm --dir playgrounds/nuxt-4-opaque dev",
     "dev:nitro": "pnpm --dir playgrounds/nitro dev",
-    "dev:prepare": "obuild --stub && pnpm --dir playgrounds/nuxt-4 prepare && pnpm --dir playgrounds/nuxt-4-opaque prepare && pnpm simple-git-hooks",
+    "dev:chat": "pnpm --dir playgrounds/chat dev",
+    "dev:cloud": "pnpm --dir playgrounds/cloud dev",
+    "dev:files": "pnpm --dir playgrounds/files dev",
+    "dev:auth-utils": "pnpm --dir playgrounds/nuxt-auth-utils dev",
+    "dev:prepare": "obuild --stub && pnpm simple-git-hooks && nuxt prepare test/nuxt/fixtures/app && nuxt prepare test/nuxt/fixtures/missing-store && pnpm -r --filter \"./playgrounds/*\" dev:prepare",
     "lint": "oxlint --deny-warnings . && oxfmt --check .",
     "fmt": "automd && oxlint --fix . && oxfmt .",
     "prepack": "pnpm build",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/nuxt/runtime && tsc --noEmit -p test/nuxt/runtime && nuxt prepare test/nuxt/fixtures/app && tsc -b test/nuxt/fixtures/app && nuxt prepare test/nuxt/fixtures/missing-store && tsc -b test/nuxt/fixtures/missing-store",
     "bench": "vitest bench --run",
-    "typecheck:playgrounds": "tsc -p playgrounds/h3 && tsc -p playgrounds/nitro && pnpm --dir playgrounds/nuxt-4 typecheck && pnpm --dir playgrounds/nuxt-4-opaque typecheck"
+    "typecheck:playgrounds": "pnpm -r --filter \"./playgrounds/*\" typecheck"
   },
   "dependencies": {
     "unjwt": "catalog:",
     "unsecure": "^0.3.4"
   },
   "devDependencies": {
-    "@types/node": "^26.6.5",
-    "@vitest/coverage-v8": "^5.0.4",
+    "@nuxt/kit": "4.7.1",
+    "@nuxt/nitro-v3-server": "4.7.1",
+    "@nuxt/schema": "4.7.1",
+    "@nuxt/test-utils": "4.4.0",
+    "@types/node": "^26.6.11",
+    "@vitest/coverage-v8": "^5.1.2",
     "automd": "^0.4.3",
-    "h3": "^2.0.5",
+    "h3": "^2.0.8",
+    "nitro": "3.0.261103-rc",
+    "nuxt": "4.7.1",
     "obuild": "^0.4.45",
-    "oxfmt": "^0.73.0",
-    "oxlint": "^1.88.0",
-    "oxlint-tsgolint": "^7.0.2004",
-    "rolldown": "1.2.14",
+    "oxfmt": "^0.81.0",
+    "oxlint": "^1.96.0",
+    "oxlint-tsgolint": "^7.0.2009",
+    "rolldown": "^1.3.4",
     "simple-git-hooks": "^2.14.0",
     "typescript": "^7.0.2",
-    "vitest": "^5.0.4"
+    "vitest": "^5.1.2",
+    "vue": "^3.5.46"
+  },
+  "peerDependencies": {
+    "@nuxt/kit": ">=4.7.0"
+  },
+  "peerDependenciesMeta": {
+    "@nuxt/kit": {
+      "optional": true
+    }
   },
   "resolutions": {
     "unauth": "link:."
@@ -107,7 +130,7 @@
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
-      "version": "12.11.2",
+      "version": "12.23.0",
       "onFail": "download"
     },
     "runtime": {
@@ -116,5 +139,5 @@
       "onFail": "error"
     }
   },
-  "packageManager": "pnpm@12.11.2"
+  "packageManager": "pnpm@12.23.0"
 }

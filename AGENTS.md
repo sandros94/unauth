@@ -1,103 +1,60 @@
-<!-- ⚠️  MAINTENANCE NOTICE
-  This file is the **single source of truth** for any AI agent working on
-  this project. It MUST be kept up-to-date whenever the project structure,
-  conventions, or tooling change. If you change something in the codebase
-  that invalidates information here, update this file in the same PR.
-  Plans and design notes live in the agent's own memory, not in the repo. -->
+# unauth
 
-## Core Principle — Ask First
+unauth is a set of authentication and authorization tools for the web, built on Web APIs so they run in Node, Deno, Bun, workers and edge runtimes. Its entries:
 
-**When in doubt, ask before acting.** It is always more important to understand the vision and the request than to assume. There is no shame or wasted time in asking clarifying questions — this applies to every conversation and every task in this project.
+- `unauth/n`: sign-in flows and the provider presets (`unauth/n/providers/<name>`).
+- `unauth/session`: sealed (JWE) and opaque sessions.
+- `unauth/token`: opaque tokens.
+- `unauth/z`: the authorization engine, an implementation of the model in `spec/UNAUTHZ.md`.
+- `unauth/nuxt`: the Nuxt module built on the entries above.
+- `unauth/jwk`, `unauth/jws`, `unauth/jwe`, `unauth/utils`, `unauth/dpop`, `unauth/error`, `unauth/argon2`: mirrors of `unjwt` and `unsecure` subpaths.
 
-## Core Constraint — Bandwidth and Round Trips
+## Invariants
 
-**Every round trip and every byte is paid again on each request of every downstream application.** This holds for the whole project, authentication and authorization alike: the library, the module and the playgrounds.
+- Every round trip and every byte is paid again on each request of every downstream app. Before adding anything that reads, fetches or sends, state its cost: storage round trips, client to server requests, bytes, and what each grows with. What a client receives is bounded by what the page asks, never by what the user holds.
+- Storage belongs to the application. The library holds no query, no query builder and no storage binding, and never fetches more than a question needs to filter it in memory. When a query needs something only the library can compute, the library returns plain values and the docs show the query.
+- `spec/UNAUTHZ.md` is the authority for `unauth/z`: the engine offers what the model defines. `spec/examples/` holds sample apps built on the engine, unreviewed, so they are weak evidence that a feature is needed.
+- Library code runs in every runtime: Web APIs only. Node APIs are allowed in the Nuxt module's build-time files (`src/nuxt/*.ts`), in tests and in playgrounds.
+- A refusal is an `UnauthError` with a stable `code`, a `cause` shaped as `UnauthErrorCauseMap` declares it (what a UI translates), and a `status` hint. The message is for logs and never the only carrier of meaning.
 
-- Before proposing or building anything that reads, fetches or sends, state its cost: round trips to storage, requests between client and server, bytes, and what each of them grows with. A path that adds one needs a reason stronger than convenience.
-- What a client receives is bounded by what the page asks, never by what the user holds.
-- Storage is the application's. The library holds no query, no query builder and no storage binding, and never asks for more data than a question needs so that it can filter it in memory. When a query needs what only the library can compute, the library returns plain values and the application writes the query. A query is shown in documentation, never shipped as code.
-- Do not add a utility that spends round trips, bandwidth or memory only to provide data, unless it is strictly required. Where the application's storage can answer, document the query instead.
+## Commands
 
-## First-time Setup for Development
+- `pnpm install`, then `pnpm dev:prepare`: stubs the build, installs the pre-commit hook (stub, lint, typecheck) and prepares every Nuxt fixture and playground. Run `dev:prepare` again after adding or renaming a Nuxt server util, before `pnpm lint`, or the type-aware lint can't see the auto-import.
+- `pnpm test`, or one file: `pnpm vitest run test/z/catalog.test.ts`. `test/nuxt/*.e2e.test.ts` build the Nuxt apps of `test/nuxt/fixtures` with `@nuxt/test-utils`, in their own Vitest project: `pnpm vitest run --project nuxt-fixture`.
+- `pnpm typecheck`: the library and its tests, then `src/nuxt/runtime` and `test/nuxt/runtime` with their own `tsconfig.json`, then each Nuxt fixture of `test/nuxt/fixtures` after `nuxt prepare`.
+- `pnpm typecheck:playgrounds`: each playground's own typecheck.
+- `pnpm lint` and `pnpm fmt`. Run `pnpm lint` before `pnpm fmt` on untracked files: `fmt` runs `oxlint --fix`, and an autofix can rewrite code that has no git history to restore it from.
+- `pnpm prepack`: the publishable build, to check what ships and its size.
+- `spec/examples` tests run from that folder: `pnpm vitest run`.
 
-- Run `pnpm install` to install dependencies.
-- Run `pnpm dev:prepare` to stub the library and prepare type support.
+The scripts are independent: `test` runs no lint or typecheck.
 
-## Key Scripts
+## Where code goes
 
-- `pnpm dev:prepare` — stubs the library build and installs the `simple-git-hooks` pre-commit hook (stub + lint + typecheck).
-- `pnpm dev` — starts the playground with a dev server.
-- `pnpm prepack` — builds the library for publishing.
-- `pnpm lint` — lint the codebase.
-- `pnpm fmt` — automatically fix lint issues.
-- `pnpm test` — run all tests.
-- `pnpm test:coverage` — run tests with coverage reporting.
-- `pnpm typecheck` — type-check the library and its tests.
-- `pnpm typecheck:playgrounds` — type-check the playgrounds (h3 and nitro with the root TypeScript, the nuxt ones with their own `nuxt typecheck`).
+- Each entry lives in `src/<entry>`. Its internals go in an `_internal/` folder next to the modules they serve. What no single entry owns (`isRecord`, `configError`, `CacheDriver`, the `unjwt` error mapping) lives in `src/_internal/`.
+- Import internal code and `unjwt`/`unsecure` subpaths from their own module, never through a barrel, so TypeScript loads only what a file uses. The public entry points (`src/*/index.ts` and the top-level `src/*.ts`) are the only files that re-export.
+- `src/nuxt/*.ts` runs at build time and is bundled for Node. `src/nuxt/runtime/` is transformed file by file into `dist/nuxt/runtime/`, and is type-checked against `src/nuxt/runtime/tsconfig.json` and the declarations beside it (`virtual.d.ts`, `augments.d.ts`), which stand in for what a Nuxt app generates.
+- Every id the module adds is `#unauth/<name>`. A real file gets an alias, a module generated for the server gets a server template, and a module generated for the app gets an app template under `#build/unauth/`. Never `#unauth-<name>/`, and never a bare `#unauth` alias, which would collide with the other ids.
+- A sign-in route is mounted with no method filter (`routes/auth/github.ts`, never `.get.ts`): the handler answers `GET` and `POST` and refuses other methods with `405`.
+- Tests mirror `src/` under `test/`.
 
-Each script is independent — `test` does **not** run lint or type-check. **Always run** `pnpm fmt` and `pnpm typecheck` after making changes. After adding or renaming a Nuxt server util, run `pnpm dev:prepare` (it runs `nuxt prepare`) before `pnpm lint`, or the type-aware lint cannot see the auto-import.
+## Playgrounds
 
-## Repository Structure
+`playgrounds/` holds apps that run the library by hand: `h3`, `nitro`, and six Nuxt apps on `unauth/nuxt` (`nuxt-4`, `nuxt-4-opaque`, `chat`, `cloud`, `files`, `nuxt-auth-utils`). The Nuxt apps run on nitro v3, except `files`, which declares `nitropack` to stay on nitro v2 until `nuxt-pglite` supports v3. A change to a pattern one Nuxt playground shares with the others goes to all of them. Their `.data` folders hold local databases: never delete them.
 
-- `.github/` — GitHub configuration (funding, workflows).
-- `src/` — Library source code.
-- `test/` — Tests (unit, nuxt environment, e2e).
-- `playgrounds/` — Apps for manual testing and development of the library (h3, nitro, nuxt-4, nuxt-4-opaque).
-- `docs/` — Documentation site (planned, not started: the API still shifts).
+## Generated files
 
-## Testing Strategy
+Never edit `dist/`, or a playground's `.nuxt/`, `.output/` and `.data/`.
 
-- `pnpm test` — Run all vitest tests.
-- `pnpm test:coverage` — Run tests with coverage reporting.
-- `pnpm typecheck` — Type-check only.
+## Files that change together
 
-## Development Workflow
+- An entry in `package.json` `exports` and its entry in `build.config.ts`.
+- The Nuxt module's public API and `src/nuxt/README.md`.
+- This file, whenever a change makes a line of it wrong: replace the line rather than appending a correction.
 
-### Making Changes
+## Read when
 
-1. Make changes in `src/`.
-2. Run `pnpm fmt`.
-3. Run `pnpm typecheck`.
-4. Run `pnpm test`.
-
-## Contribution Principles
-
-- Prefer **minimal, targeted changes** over large refactors.
-- Be mindful of **bundle size** — this is a library shipped to users. Check build output with `pnpm prepack`.
-- Never modify files outside the scope of the requested change.
-
-## Common Gotchas
-
-- **Don't use runtime-specific APIs** — Library runtime code may run in multiple runtimes (Node, Deno, Bun, workers, edge).
-- **Bundle size matters** — Every dependency added to `dependencies` impacts consuming apps.
-
-## Error & Logging Guidelines
-
-- Prefer explicit errors over silent failures.
-- Use warnings for recoverable situations; throw for invalid states.
-- Include actionable context in error messages.
-- Errors are structured content for downstream application logic: a stable `code`, a `cause` whose shape `UnauthErrorCauseMap` declares (what a UI translates), and a `status` hint. The message is for logs, never the only carrier of meaning.
-
-## Documentation Requirements
-
-- Update types and JSDoc for API changes.
-
-## Code Conventions
-
-- Use **ESM** and modern JavaScript.
-- Import from specific modules, never through a barrel, for anything internal and for `unjwt`/`unsecure` subpaths (TypeScript then loads only what the file uses). Public entry points (`src/n/index.ts`, `src/session/index.ts`, `src/token/index.ts` and the top-level `src/*.ts` files, which mirror `unjwt`'s and `unsecure`'s subpaths) are the one place that re-exports.
-- Place non-exported/internal helpers at the end of the file.
-- For multi-arg functions, use an options object as the second parameter.
-- Split logic across files; avoid long single-file modules (>200 LoC). Internal files live in an `_internal/` folder next to the public modules they serve (`src/n/_internal/`, `src/n/flow/_internal/`, `src/n/providers/_internal/`, `src/session/_internal/`), grouped by concern once a folder grows; no `_` prefix on the files themselves. What no single entry owns (`isRecord`, `configError` with a prefix per entry, `CacheDriver`, the unjwt error mapping) lives in `src/_internal/`; an entry's own helpers never do.
-- Prefer **Web APIs** over Node.js APIs where possible.
-- Do not add comments explaining what the line does unless prompted.
-- Before adding new code, study surrounding patterns, naming conventions, and architectural decisions.
-- Use existing UnJS utilities and dependencies before adding new packages.
-- Keep runtime code minimal and fast.
-- A sign-in route is mounted without a method filter (`routes/auth/github.ts`, `app.all(...)`, never `.get.ts`): the handler answers `GET` and `POST` itself and refuses other methods with a `405`.
-
-## Commit Conventions
-
-- Use **semantic commit messages**, lower-case (e.g., `fix(runtime): resolve svg render issue`).
-- Prefer to include scope (e.g., `feat(runtime):`, `fix(composables):`, `docs:`, `test:`).
-- Add a short description in a new line when helpful.
+| Working on | Read                 |
+| ---------- | -------------------- |
+| `src/z`    | `spec/UNAUTHZ.md`    |
+| `src/nuxt` | `src/nuxt/README.md` |

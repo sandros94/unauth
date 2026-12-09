@@ -1,0 +1,17 @@
+{
+  "extends": "../../../tsconfig.json",
+  "compilerOptions": {
+    "composite": false,
+    "isolatedDeclarations": false,
+    "paths": {
+      "#app": ["../../../node_modules/nuxt/dist/app/index"],
+      "#app/*": ["../../../node_modules/nuxt/dist/app/*"],
+      "#unauth/types": ["./types.ts"],
+      "#unauth/server": ["./server/index.ts"],
+      "#unauth/local": ["./app/_internal/local/grants.ts"],
+      "#unauth/fresh": ["./app/_internal/fresh/kept.ts"]
+    }
+  },
+  "include": ["."],
+  "exclude": []
+}

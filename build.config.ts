@@ -46,5 +46,16 @@ export default defineBuildConfig({
       ],
       rolldown: { platform: "neutral" },
     },
+    {
+      type: "bundle",
+      input: "./src/nuxt/index.ts",
+      rolldown: { platform: "node", external: [/^unauth(\/|$)/, "@nuxt/schema"] },
+    },
+    {
+      type: "transform",
+      input: "./src/nuxt/runtime",
+      outDir: "./dist/nuxt/runtime",
+      filter: (file) => !file.endsWith(".d.ts") && !file.endsWith(".json"),
+    },
   ],
 });

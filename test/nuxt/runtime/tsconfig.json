@@ -1,0 +1,4 @@
+{
+  "extends": "../../../src/nuxt/runtime/tsconfig.json",
+  "include": [".", "../../../src/nuxt/runtime"]
+}
