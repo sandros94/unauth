@@ -90,8 +90,7 @@ function issueFor(world: World, asker: Asker, omit?: GrantsPart[]) {
 function across(later: Catalog, world: World, asker: Asker, omit?: GrantsPart[]) {
   const grants = issueFor(world, asker, omit);
   const byName = omit?.includes("presets") ?? false;
-  const { presets = {}, ...rest } = later.data;
-  void presets;
+  const { presets: _presets, ...rest } = later.data;
   const oracle = byName ? later : defineCatalog(rest);
   const kept = byName
     ? []

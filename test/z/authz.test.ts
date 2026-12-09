@@ -219,13 +219,13 @@ describe("the engine bound to its catalog", () => {
     expectTypeOf<PermissionOf<Catalog>>().toEqualTypeOf<string>();
     expectTypeOf<PermissionOf<Authz>>().toEqualTypeOf<string>();
     // @ts-expect-error catalog data is not a catalog
-    expectTypeOf<PermissionOf<{ permissions: ["report:read"] }>>();
+    type _DataPermission = PermissionOf<{ permissions: ["report:read"] }>;
     // @ts-expect-error a string is neither a catalog nor an engine
-    expectTypeOf<PresetOf<string>>();
+    type _StringPreset = PresetOf<string>;
     // @ts-expect-error the data of a catalog is not the catalog
-    expectTypeOf<PermissionOf<typeof catalog.data>>();
+    type _CatalogDataPermission = PermissionOf<typeof catalog.data>;
     // @ts-expect-error the data of a catalog is not the catalog
-    expectTypeOf<PresetOf<typeof catalog.data>>();
+    type _CatalogDataPreset = PresetOf<typeof catalog.data>;
   });
 
   it("keeps the permissions of its catalog as types", () => {
