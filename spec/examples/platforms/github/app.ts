@@ -4,7 +4,7 @@ import { createApp } from "../../application/app.ts";
 import { type GrantsOf, startSession } from "../../application/session.ts";
 import { grantsFor, standInUser } from "../../application/sign-in.ts";
 import { createTables } from "../../storage/schema.ts";
-import { authz } from "./authz.ts";
+import { catalog } from "./authz.ts";
 import { GROUPS } from "./groups.ts";
 import { accessRoutes } from "./routes/access.ts";
 import { organizationRoutes } from "./routes/organization.ts";
@@ -22,7 +22,7 @@ export function createGitHub(): GitHub {
   createTables(db);
   createGitHubTables(db);
   const grantsOf: GrantsOf = (subject, bases) =>
-    grantsFor(db, authz, { subject, ...GROUPS }, { bases });
+    grantsFor(db, catalog, { subject, ...GROUPS }, { bases });
   const app = createApp(db, grantsOf);
   app.post("/session", async (event) => {
     const subject = await standInUser(event);

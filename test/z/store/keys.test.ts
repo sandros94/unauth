@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { defineCatalog } from "../../../src/z/catalog.ts";
+import { type PermissionOf, defineCatalog } from "../../../src/z/catalog.ts";
 import { ask } from "../../../src/z/ask.ts";
 import { could, issueGrants } from "../../../src/z/grants.ts";
 import { placeKey } from "../../../src/z/place.ts";
@@ -8,7 +8,6 @@ import { CountedDatabase } from "./_sqlite/database.ts";
 import { gather } from "./_sqlite/gather.ts";
 import { placesOnChain, placesUnder } from "./_sqlite/places.ts";
 import { createSchema, insertStatements } from "./_sqlite/schema.ts";
-import type { PermissionOf } from "../../../src/z/authz.ts";
 
 const NOW = 1794214800;
 

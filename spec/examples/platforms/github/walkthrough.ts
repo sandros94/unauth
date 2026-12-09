@@ -1,12 +1,12 @@
-import { defineAuthz } from "unauth/z";
+import { defineCatalog, diverged } from "unauth/z";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { sqlAgreed, sqlReached } from "../check.ts";
 import { type Caller, signedIn, visitor } from "../client.ts";
 import { type GitHub, createGitHub } from "./app.ts";
-import { CATALOG, authz } from "./authz.ts";
+import { CATALOG, catalog } from "./authz.ts";
 import { seed } from "./seed.ts";
 
-const deployed = vi.hoisted((): { authz?: typeof authz } => ({}));
+const deployed = vi.hoisted((): { catalog?: typeof catalog } => ({}));
 
 vi.mock(import("../../storage/ask.ts"), async (original) =>
   (await import("../check.ts")).againstAsk(await original()),
@@ -16,8 +16,8 @@ vi.mock(import("./authz.ts"), async (original) => {
   const module = await original();
   return {
     ...module,
-    get authz() {
-      return deployed.authz ?? module.authz;
+    get catalog() {
+      return deployed.catalog ?? module.catalog;
     },
   };
 });
@@ -259,16 +259,16 @@ describe("GitHub: a deploy that changes a preset", () => {
     const carl = await as("carl");
     const label = { label: "bug" };
     expect((await carl.post("/repos/acme/api/issues/1/labels", label)).status).toBe(403);
-    deployed.authz = defineAuthz({
+    deployed.catalog = defineCatalog({
       ...CATALOG,
       presets: { ...CATALOG.presets, read: ["repo:triage"] },
     });
-    expect(authz.diverged(grantsHeldBy("carl"))).toEqual({
+    expect(diverged(catalog, grantsHeldBy("carl"))).toEqual({
       segments: ["presets"],
       permissions: [],
       presets: ["read"],
     });
     expect((await carl.post("/repos/acme/api/issues/1/labels", label)).status).toBe(201);
-    expect(authz.diverged(grantsHeldBy("carl"))).toBeUndefined();
+    expect(diverged(catalog, grantsHeldBy("carl"))).toBeUndefined();
   });
 });

@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { Authz, Question, Statement, SubjectStatements } from "unauth/z";
-import { placeChain, placeRange } from "unauth/z";
+import type { Catalog, Question, Statement, SubjectStatements } from "unauth/z";
+import { placeChain, placeRange, relatedValues } from "unauth/z";
 import { presetsOf } from "./roles.ts";
 import { type Row, roleOf, statementOf } from "./rows.ts";
 
@@ -15,7 +15,7 @@ export function identifiersOf(asker: Asker): string {
 
 export function readForQuestion(
   db: DatabaseSync,
-  authz: Authz,
+  catalog: Catalog,
   asker: Asker,
   question: Question,
   at: number,
@@ -32,8 +32,8 @@ export function readForQuestion(
     )`,
     params: {
       chain: JSON.stringify(placeChain(question.place ?? "/")),
-      related: JSON.stringify(authz.relatedValues(question.permission)),
-      presets: JSON.stringify(presetsOf(authz)),
+      related: JSON.stringify(relatedValues(catalog, question.permission)),
+      presets: JSON.stringify(presetsOf(catalog)),
     },
   });
 }

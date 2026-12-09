@@ -18,7 +18,9 @@ export type {
 export {
   type Catalog,
   type CatalogData,
+  type PermissionOf,
   type PermissionPattern,
+  type PresetOf,
   type RoleEntry,
   defineCatalog,
   readCatalog,
@@ -42,13 +44,10 @@ export {
   type CouldOptions,
   type DivergedOptions,
   type IssueGrantsOptions,
-  type RolesOfOptions,
   assertGrants,
   could,
   diverged,
-  grantsCover,
   issueGrants,
-  rolesOf,
 } from "./grants.ts";
 export {
   type ValidateRoleOptions,
@@ -60,10 +59,3 @@ export {
 } from "./validate.ts";
 export { type ResolveRoleOptions, resolveRole } from "./roles.ts";
 export { type RelatedValues, relatedValues } from "./relate.ts";
-export {
-  type Authz,
-  type AuthzOptions,
-  type PermissionOf,
-  type PresetOf,
-  defineAuthz,
-} from "./authz.ts";

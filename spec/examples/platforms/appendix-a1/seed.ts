@@ -3,7 +3,7 @@ import { type Statement, assertStatement } from "unauth/z";
 import { transaction } from "../../application/db.ts";
 import { placeStatement } from "../../storage/statements.ts";
 import { addUser } from "../../storage/users.ts";
-import { authz } from "./authz.ts";
+import { catalog } from "./authz.ts";
 
 const STATEMENTS: Statement[] = [
   { kind: "allow", subject: "ed", value: "*" },
@@ -16,7 +16,7 @@ export function seed(db: DatabaseSync): void {
     addUser(db, "ed");
     addUser(db, "assistant");
     for (const statement of STATEMENTS) {
-      assertStatement(authz.catalog, statement);
+      assertStatement(catalog, statement);
       placeStatement(db, statement);
     }
   });

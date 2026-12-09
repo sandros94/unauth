@@ -1,4 +1,4 @@
-import { type PermissionOf, defineAuthz } from "unauth/z";
+import { type PermissionOf, defineCatalog } from "unauth/z";
 
 export const CAPABILITIES = {
   read: "site:read",
@@ -16,9 +16,9 @@ export const CAPABILITIES = {
   promote_users: "user:promote",
 } as const;
 
-export const authz = defineAuthz({
+export const catalog = defineCatalog({
   permissions: Object.values(CAPABILITIES),
   places: false,
 });
 
-export type Permission = PermissionOf<typeof authz>;
+export type Permission = PermissionOf<typeof catalog>;

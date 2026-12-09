@@ -2,7 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { assertRole } from "unauth/z";
 import { transaction } from "../../application/db.ts";
 import { readRoles, writeRole } from "../../storage/roles.ts";
-import { CAPABILITIES as cap, type Permission, authz } from "./authz.ts";
+import { CAPABILITIES as cap, type Permission, catalog } from "./authz.ts";
 
 export type Capabilities = readonly (Permission | "*")[];
 
@@ -27,8 +27,8 @@ export function addRole(db: DatabaseSync, name: string, entries: readonly string
   transaction(db, () => {
     const roles = readRoles(db);
     const role = { name, entries };
-    assertRole(authz.catalog, role, { roles });
-    writeRole(db, authz, role, roles);
+    assertRole(catalog, role, { roles });
+    writeRole(db, catalog, role, roles);
   });
 }
 

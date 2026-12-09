@@ -6,10 +6,9 @@ import { divergedOf } from "./_internal/grants/diverged.ts";
 import { type GrantsHead, assertIssued, basesOf, readHead } from "./_internal/grants/form.ts";
 import { issueSet } from "./_internal/grants/issue.ts";
 import { readSet } from "./_internal/grants/read.ts";
-import { heldRoles } from "./_internal/grants/roles.ts";
 import { assertGrantsSet } from "./_internal/grants/validate.ts";
 import { assertKey, covers } from "./_internal/keys.ts";
-import { readAsked, readAskedPlace } from "./_internal/question.ts";
+import { readAsked } from "./_internal/question.ts";
 import { indexRoles } from "./_internal/roles.ts";
 import { readSubjectStatements, readWrittenStatements } from "./_internal/statements.ts";
 import { assertFits } from "./_internal/structure.ts";
@@ -170,7 +169,9 @@ export function could<TPermission extends string>(
   const times = readTimes(options);
   const asked = readAsked(compiled, question);
   const sets = readHeads(grants, times);
-  const covering = coveringOf(sets, asked.place);
+  const covering = sets.filter(({ grants: set }) =>
+    basesOf(set).some((base) => covers(base, asked.place)),
+  );
   let decisive: Omit<Decision<Omit<Statement, "subject">>, "covered"> | undefined;
   for (const set of covering) {
     const answer = readSet(compiled, set, { ...asked, time: times.earliest });
@@ -259,89 +260,6 @@ export function assertGrants(
   assertGrantsSet(value, times);
 }
 
-/** Options of {@link rolesOf}. */
-export interface RolesOfOptions {
-  /** The clock, in ms. Read once per call. @default Date.now */
-  now?: () => number;
-  /** The clock tolerance in whole seconds, as {@link CouldOptions} defines it. @default 0 */
-  clockTolerance?: number;
-  /** The maximum age, as {@link CouldOptions} defines it. Absent, none applies. */
-  maxAge?: Duration;
-}
-
-/**
- * The names of the roles held at the place asked, for an interface that shows or hides things by
- * role. Never a gate on a server: a role held says nothing of a deny or an exclusion, and whether
- * something is allowed is asked with {@link could}.
- *
- * A role is held when one of its assignment items is live at the time of the call, under
- * `clockTolerance` as `could` reads it, at the place asked or at a place covering it. Grants older
- * than `maxAge` are refused as `could` refuses them. The names are sorted by bytes, each once.
- * `question` is the question as `could` takes it, of which only `place` is read: absent, or with
- * no `place`, it asks at the root. `grants` is one set or a list, as `could` takes it, and a set
- * whose bases do not cover the place gives nothing.
- *
- * It lists assigned names only: someone assigned `editor`, whose definition names `viewer`, holds
- * `editor` and not `viewer`. A role is found as `could` finds it: the names `ps` and `sr` hold and
- * the presets of the catalog in force, each looked up in `nt`. No role is resolved and no
- * definition is read: of each set it reads `v`, `ct`, `at` and `bs`, then, of a set that covers
- * the place, the entries under those names with their items, and the places those items point at.
- * A read costs one pass over the role names, so an interface computes the list once and checks it
- * many times.
- *
- * The question is checked first, so a question that cannot be asked is refused whatever the
- * grants hold.
- *
- * @throws `ERR_AUTHZ_MALFORMED` (`question`) for a question that is not an object.
- * @throws `ERR_AUTHZ_MALFORMED` (`place`) for a place that is not canonical, and
- * `ERR_AUTHZ_PLACE_OUTSIDE` for one that does not fit the catalog.
- * @throws `ERR_AUTHZ_MALFORMED` (`grants`) for what it reads that is not in the form
- * {@link issueGrants} writes, an entry found under a role name, one of its items and a place an
- * item points at that is not a string included.
- * @throws `ERR_AUTHZ_GRANTS_FORMAT` and `ERR_AUTHZ_GRANTS_TIME` as {@link could} throws them.
- * @throws `ERR_UNAUTH_CONFIG_INVALID` for `clockTolerance` and `maxAge` as {@link could} does.
- *
- * @example
- * const roles = rolesOf(catalog, session.data.grants, { place });
- * const showSettings = roles.includes("admin");
- *
- * @example
- * const roles = rolesOf(catalog, session.data.grants, { place });
- * const showReview = roles.some((role) => role === "editor" || role === "reviewer");
- */
-export function rolesOf(
-  catalog: Catalog,
-  grants: unknown,
-  question?: Pick<Question, "place">,
-  options?: RolesOfOptions,
-): string[] {
-  const compiled = compiledOf(catalog);
-  const times = readTimes(options);
-  const place = readAskedPlace(compiled, question);
-  const sets = readHeads(grants, times);
-  return heldRoles(compiled, coveringOf(sets, place), { place, time: times.earliest });
-}
-
-/**
- * Whether `grants`, one set or several, cover `place`: a base of one of them is that place or
- * lies above it. Reads their bases and nothing else, at no time: grants a read refuses as too old
- * or as issued in the future cover what they covered.
- *
- * @throws `ERR_AUTHZ_MALFORMED` for a place that is not a canonical key, and for a set that is not
- * an object or whose `v`, `ct`, `at` or `bs` is not in its form.
- * @throws `ERR_AUTHZ_GRANTS_FORMAT` for grants of another format revision.
- *
- * @example
- * const decision = grantsCover(session.data.grants, place)
- *   ? could(catalog, session.data.grants, { permission: "report:read", place })
- *   : ask(catalog, await readStatements(userId, place), { permission: "report:read", place });
- */
-export function grantsCover(grants: unknown, place: string): boolean {
-  const key = assertKey(place);
-  const sets: readonly unknown[] = Array.isArray(grants) ? grants : [grants];
-  return sets.some((set) => basesOf(readHead(set).grants).some((base) => covers(base, key)));
-}
-
 function readHeads(grants: unknown, times: ReadTimes): GrantsHead[] {
   const list: readonly unknown[] = Array.isArray(grants) ? grants : [grants];
   return list.map((set) => {
@@ -349,10 +267,6 @@ function readHeads(grants: unknown, times: ReadTimes): GrantsHead[] {
     assertIssued(head, times);
     return head;
   });
-}
-
-function coveringOf(sets: readonly GrantsHead[], place: string): GrantsHead[] {
-  return sets.filter(({ grants }) => basesOf(grants).some((base) => covers(base, place)));
 }
 
 function readBases(catalog: CompiledCatalog, bases: unknown): string[] {

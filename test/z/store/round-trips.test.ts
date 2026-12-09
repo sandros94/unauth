@@ -16,7 +16,7 @@ import { gather } from "./_sqlite/gather.ts";
 import { everything } from "./_sqlite/schema.ts";
 import { ACME, API, NOW, PAT_GROUPS, PLACES, TIMES, forge, seed } from "./_sqlite/world.ts";
 import { ACCESS, Forbidden, type Write, applyWrite } from "./_sqlite/write.ts";
-import type { PermissionOf } from "../../../src/z/authz.ts";
+import type { PermissionOf } from "../../../src/z/catalog.ts";
 
 type Permission = PermissionOf<typeof forge>;
 const PERMISSIONS: readonly Permission[] = forge.data.permissions;

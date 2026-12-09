@@ -1,9 +1,8 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { isRoleName, isToken, readEntry } from "../../src/z/_internal/grammar.ts";
 import { ask } from "../../src/z/ask.ts";
-import { type PresetOf, defineAuthz } from "../../src/z/authz.ts";
-import { type CatalogData, defineCatalog } from "../../src/z/catalog.ts";
-import { assertGrants, could, issueGrants, rolesOf } from "../../src/z/grants.ts";
+import { type CatalogData, type PresetOf, defineCatalog } from "../../src/z/catalog.ts";
+import { assertGrants, could, issueGrants } from "../../src/z/grants.ts";
 import { placeKey } from "../../src/z/place.ts";
 import { resolveRole } from "../../src/z/roles.ts";
 import type { Statement, StoredRole } from "../../src/z/types.ts";
@@ -74,7 +73,7 @@ describe("tokens (Section 5, Appendix C)", () => {
 
 describe("presets named as the application chooses (Section 5, 7.1)", () => {
   it("are accepted under any role name, and type-check wherever `editor` does", () => {
-    const authz = defineAuthz({
+    const catalog = defineCatalog({
       permissions: ["report:read", "report:write"],
       presets: {
         "Editor": ["report:write", "viewer"],
@@ -83,12 +82,12 @@ describe("presets named as the application chooses (Section 5, 7.1)", () => {
         [UUID]: ["-Editor", "*"],
       },
     });
-    expectTypeOf<PresetOf<typeof authz>>().toEqualTypeOf<
+    expectTypeOf<PresetOf<typeof catalog>>().toEqualTypeOf<
       "Editor" | "viewer" | "3f2a-x" | typeof UUID
     >();
-    expect(authz.resolveRole("Editor")).toEqual(["report:read", "report:write"]);
-    expect(authz.resolveRole("3f2a-x")).toEqual(["report:read", "report:write"]);
-    expect(authz.resolveRole(UUID)).toEqual([]);
+    expect(resolveRole(catalog, "Editor")).toEqual(["report:read", "report:write"]);
+    expect(resolveRole(catalog, "3f2a-x")).toEqual(["report:read", "report:write"]);
+    expect(resolveRole(catalog, UUID)).toEqual([]);
   });
 
   it.each(NOT_ROLE_NAMES)("are refused under %j, which is not a role name", (name) => {
@@ -135,7 +134,6 @@ describe("names are compared byte by byte (Section 7.1)", () => {
       const grants = issueGrants(catalog, assigned("Editor"), { now, omit: presets });
       expect(could(catalog, grants, { permission: "report:write" }, { now }).allowed).toBe(false);
       expect(could(catalog, grants, { permission: "report:read" }, { now }).allowed).toBe(true);
-      expect(rolesOf(catalog, grants, undefined, { now })).toEqual(["Editor"]);
     }
   });
 
@@ -223,7 +221,6 @@ describe("stored roles named as the application chooses (Section 7.1, 10)", () =
       allowed: true,
       by: { kind: "assign", value: "7a" },
     });
-    expect(rolesOf(catalog, grants, undefined, { now })).toEqual(["7a"]);
   });
 
   it("keep a stored role named `__proto__` as data, issued and read", () => {
@@ -241,7 +238,6 @@ describe("stored roles named as the application chooses (Section 7.1, 10)", () =
     const carried: unknown = JSON.parse(JSON.stringify(grants));
     expect(() => assertGrants(catalog, carried, { now })).not.toThrow();
     expect(could(catalog, carried, { permission: "report:read" }, { now }).allowed).toBe(true);
-    expect(rolesOf(catalog, carried, undefined, { now })).toEqual(["__proto__"]);
     expect(Object.prototype).not.toHaveProperty("a");
   });
 });
@@ -267,7 +263,6 @@ describe("in grants holding a permission table (Section 8.4)", () => {
       allowed: true,
       by: { kind: "assign", value: "7a" },
     });
-    expect(rolesOf(catalog, grants, undefined, { now })).toEqual(["7a"]);
   });
 
   it("a stored role named by digits alone is refused once an entry is found under its name", () => {
@@ -275,7 +270,6 @@ describe("in grants holding a permission table (Section 8.4)", () => {
     for (const run of [
       () => assertGrants(catalog, grants, { now }),
       () => could(catalog, grants, { permission: "report:read" }, { now }),
-      () => rolesOf(catalog, grants, undefined, { now }),
     ]) {
       expect(refused(run)).toMatchObject({ code: "ERR_AUTHZ_MALFORMED" });
     }

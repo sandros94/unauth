@@ -10,7 +10,7 @@ import { type GrantsOf, requireAuthSession, startSession } from "../../applicati
 import { grantsFor, standInUser } from "../../application/sign-in.ts";
 import { createTables } from "../../storage/schema.ts";
 import { placeStatement } from "../../storage/statements.ts";
-import { authz } from "./authz.ts";
+import { catalog } from "./authz.ts";
 
 export interface AppendixA1 {
   app: H3;
@@ -20,7 +20,7 @@ export interface AppendixA1 {
 export function createAppendixA1(): AppendixA1 {
   const db = new DatabaseSync(":memory:");
   createTables(db);
-  const grantsOf: GrantsOf = (subject, bases) => grantsFor(db, authz, { subject }, { bases });
+  const grantsOf: GrantsOf = (subject, bases) => grantsFor(db, catalog, { subject }, { bases });
   const app = createApp(db, grantsOf);
 
   app.post("/session", async (event) => {
@@ -30,23 +30,23 @@ export function createAppendixA1(): AppendixA1 {
   });
 
   app.get("/posts/:id", async (event) => {
-    await authorize(event, authz, { permission: "post:read" });
+    await authorize(event, catalog, { permission: "post:read" });
     return { id: param(event, "id") };
   });
 
   app.post("/posts", async (event) => {
-    await authorize(event, authz, { permission: "post:draft" });
+    await authorize(event, catalog, { permission: "post:draft" });
     event.res.status = 201;
     return { status: "draft" };
   });
 
   app.post("/posts/:id/publish", async (event) => {
-    await authorize(event, authz, { permission: "post:publish" });
+    await authorize(event, catalog, { permission: "post:publish" });
     return { id: param(event, "id"), status: "publish" };
   });
 
   app.post("/allows", async (event) => {
-    const session = await requireAuthSession(event, authz);
+    const session = await requireAuthSession(event, catalog);
     const body = await readBody(event);
     const statement: Statement = {
       kind: "allow",
@@ -54,8 +54,8 @@ export function createAppendixA1(): AppendixA1 {
       value: textOf(body, "permission"),
     };
     withTransaction(event, (tx) => {
-      gate(tx, authz, session, { permission: "access:manage" });
-      const issues = statementIssues(tx, authz, [statement]);
+      gate(tx, catalog, session, { permission: "access:manage" });
+      const issues = statementIssues(tx, catalog, [statement]);
       if (issues.length > 0) throw invalid(issues);
       placeStatement(tx, statement);
     });

@@ -6,7 +6,7 @@ import * as presets from "../../src/z/_internal/presets.ts";
 import * as sha256 from "../../src/z/_internal/sha256.ts";
 import * as structure from "../../src/z/_internal/structure.ts";
 import { defineCatalog } from "../../src/z/catalog.ts";
-import { could, issueGrants, rolesOf } from "../../src/z/grants.ts";
+import { could, issueGrants } from "../../src/z/grants.ts";
 import { packCatalog } from "../../src/z/pack.ts";
 import { unpackCatalog } from "../../src/z/unpack.ts";
 
@@ -85,7 +85,6 @@ describe("unpackCatalog computes nothing", () => {
     );
     const question = { permission: "report:list", place: "/org=acme/unit=u7" };
     expect(could(catalog, grants, question, { now })).toMatchObject({ allowed: true });
-    expect(rolesOf(catalog, grants, question, { now })).toEqual(["writer"]);
     expect(calls()).toEqual(NONE);
   });
 });

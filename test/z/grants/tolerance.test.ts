@@ -1,18 +1,15 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { type AskOptions, ask } from "../../../src/z/ask.ts";
-import { defineAuthz } from "../../../src/z/authz.ts";
 import { defineCatalog } from "../../../src/z/catalog.ts";
 import {
   type AssertGrantsOptions,
   type CouldOptions,
   type DivergedOptions,
   type IssueGrantsOptions,
-  type RolesOfOptions,
   assertGrants,
   could,
   diverged,
   issueGrants,
-  rolesOf,
 } from "../../../src/z/grants.ts";
 import type { Statement } from "../../../src/z/types.ts";
 import {
@@ -47,7 +44,6 @@ const reads: [string, (options: CouldOptions) => unknown][] = [
   ["could", (options) => could(catalog, issued, question, options)],
   ["diverged", (options) => diverged(catalog, issued, options)],
   ["assertGrants", (options) => assertGrants(catalog, issued, options)],
-  ["rolesOf", (options) => rolesOf(catalog, issued, undefined, options)],
 ];
 
 describe("a clock tolerance is for reads of grants only (Section 8.3)", () => {
@@ -60,7 +56,6 @@ describe("a clock tolerance is for reads of grants only (Section 8.3)", () => {
     expectTypeOf<Has<CouldOptions>>().toEqualTypeOf<true>();
     expectTypeOf<Has<DivergedOptions>>().toEqualTypeOf<true>();
     expectTypeOf<Has<AssertGrantsOptions>>().toEqualTypeOf<true>();
-    expectTypeOf<Has<RolesOfOptions>>().toEqualTypeOf<true>();
     expectTypeOf<CouldOptions["clockTolerance"]>().toEqualTypeOf<number | undefined>();
     expectTypeOf<Parameters<typeof ask>[3]>().toEqualTypeOf<AskOptions | undefined>();
     expectTypeOf<Parameters<typeof could>[3]>().toEqualTypeOf<CouldOptions | undefined>();
@@ -68,7 +63,6 @@ describe("a clock tolerance is for reads of grants only (Section 8.3)", () => {
     expectTypeOf<Parameters<typeof assertGrants>[2]>().toEqualTypeOf<
       AssertGrantsOptions | undefined
     >();
-    expectTypeOf<Parameters<typeof rolesOf>[3]>().toEqualTypeOf<RolesOfOptions | undefined>();
   });
 
   it("changes nothing when smuggled into `ask`, `issueGrants` or a validation", () => {
@@ -108,9 +102,6 @@ describe("a clock tolerance in a read of grants (Section 8.3)", () => {
     });
     expect(could(catalog, behind, question, at(END + 10, 10)).allowed).toBe(false);
     expect(could(catalog, behind, question, at(END + 9, 10)).allowed).toBe(true);
-    expect(rolesOf(catalog, behind, undefined, at(END + 5))).toStrictEqual([]);
-    expect(rolesOf(catalog, behind, undefined, at(END + 5, 10))).toStrictEqual(["viewer"]);
-    expect(rolesOf(catalog, behind, undefined, at(END + 10, 10))).toStrictEqual([]);
   });
 
   it("blocks with a deny item that ended 5 seconds ago with 10", () => {
@@ -149,9 +140,6 @@ describe("a clock tolerance in a read of grants (Section 8.3)", () => {
   it("answers behind the issue from what the grants hold", () => {
     expect(could(catalog, issued, question, at(MONDAY - 5, 10))).toStrictEqual(
       could(catalog, issued, question, at(MONDAY)),
-    );
-    expect(rolesOf(catalog, issued, undefined, at(MONDAY - 5, 10))).toStrictEqual(
-      rolesOf(catalog, issued, undefined, at(MONDAY)),
     );
   });
 });
@@ -218,36 +206,5 @@ describe("a clock tolerance that is not a non-negative whole number of seconds",
     for (const clockTolerance of [0, 10, undefined]) {
       expect(could(catalog, issued, question, at(MONDAY, clockTolerance)).allowed).toBe(true);
     }
-  });
-});
-
-describe("the bound engine", () => {
-  const authz = defineAuthz(catalog);
-  const read = { subject: "ann", statements: [allow] };
-
-  it("passes the tolerance to the reads as the functions do", () => {
-    const grants = authz.issueGrants(read, at(END - 60));
-    expect(authz.could(grants, question, at(END + 5, 10)).allowed).toBe(true);
-    expect(authz.could(grants, question, at(END + 5)).allowed).toBe(false);
-    expect(refused(() => authz.could(grants, question, at(END - 61)))).toMatchObject({
-      code: "ERR_AUTHZ_GRANTS_TIME",
-      cause: { reason: "future" },
-    });
-    expect(() => authz.diverged(grants, at(END - 61, 1))).not.toThrow();
-    expect(authz.rolesOf(issued, undefined, at(MONDAY - 1, 1))).toStrictEqual(
-      rolesOf(catalog, issued, undefined, at(MONDAY)),
-    );
-    expect(refused(() => authz.could(issued, question, { clockTolerance: -1 }))).toMatchObject({
-      code: "ERR_UNAUTH_CONFIG_INVALID",
-    });
-    expectTypeOf<Parameters<typeof authz.ask>[2]>().toEqualTypeOf<AskOptions | undefined>();
-    expectTypeOf<Parameters<typeof authz.could>[2]>().toEqualTypeOf<CouldOptions | undefined>();
-    expectTypeOf<Parameters<typeof authz.diverged>[1]>().toEqualTypeOf<
-      DivergedOptions | undefined
-    >();
-    expectTypeOf<Parameters<typeof authz.rolesOf>[2]>().toEqualTypeOf<RolesOfOptions | undefined>();
-    expectTypeOf<Parameters<typeof authz.issueGrants>[1]>().toEqualTypeOf<
-      IssueGrantsOptions | undefined
-    >();
   });
 });

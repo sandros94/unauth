@@ -1,4 +1,5 @@
 import type { Question } from "unauth/z";
+import { ask } from "unauth/z";
 import type * as Store from "../storage/ask.ts";
 import { readForQuestion } from "../storage/statements.ts";
 
@@ -15,10 +16,10 @@ const mismatches: Mismatch[] = [];
 export function againstAsk(store: typeof Store): typeof Store {
   return {
     ...store,
-    askInSql: (db, authz, asker, question, at) => {
-      const sql = store.askInSql(db, authz, asker, question, at);
-      const read = readForQuestion(db, authz, asker, question, at);
-      const { allowed } = authz.ask(read, question, { now: () => at * 1000 });
+    askInSql: (db, catalog, asker, question, at) => {
+      const sql = store.askInSql(db, catalog, asker, question, at);
+      const read = readForQuestion(db, catalog, asker, question, at);
+      const { allowed } = ask(catalog, read, question, { now: () => at * 1000 });
       questions += 1;
       if (sql !== allowed) mismatches.push({ subject: asker.subject, question, sql, ask: allowed });
       return sql;

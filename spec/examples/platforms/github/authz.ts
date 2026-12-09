@@ -1,4 +1,4 @@
-import { type PermissionOf, defineAuthz } from "unauth/z";
+import { type PermissionOf, defineCatalog } from "unauth/z";
 
 export const CATALOG = {
   permissions: [
@@ -40,9 +40,9 @@ export const CATALOG = {
   },
 } as const;
 
-export const authz = defineAuthz(CATALOG);
+export const catalog = defineCatalog(CATALOG);
 
-export type Permission = PermissionOf<typeof authz>;
+export type Permission = PermissionOf<typeof catalog>;
 
 export const REPOSITORY_ROLES = ["read", "triage", "write", "maintain", "admin"] as const;
 

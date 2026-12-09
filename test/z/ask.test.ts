@@ -4,10 +4,9 @@ import { blocks, decidePermission } from "../../src/z/_internal/decide.ts";
 import { roleReader } from "../../src/z/_internal/roles.ts";
 import { readWrittenStatements } from "../../src/z/_internal/statements.ts";
 import { ask, assertQuestion } from "../../src/z/ask.ts";
-import { defineCatalog } from "../../src/z/catalog.ts";
+import { type PermissionOf, defineCatalog } from "../../src/z/catalog.ts";
 import type { Question, Statement, StoredRole, SubjectStatements } from "../../src/z/types.ts";
 import { refused } from "./_expect.ts";
-import type { PermissionOf } from "../../src/z/authz.ts";
 
 const catalog = defineCatalog({
   permissions: [

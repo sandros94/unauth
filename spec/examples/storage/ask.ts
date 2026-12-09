@@ -1,12 +1,12 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { Authz, Question } from "unauth/z";
-import { placeChain } from "unauth/z";
+import type { Catalog, Question } from "unauth/z";
+import { placeChain, relatedValues, resolveRole } from "unauth/z";
 import { presetsOf } from "./roles.ts";
 import { type Asker, identifiersOf } from "./statements.ts";
 
 export function askInSql(
   db: DatabaseSync,
-  authz: Authz,
+  catalog: Catalog,
   asker: Asker,
   question: Question,
   at: number,
@@ -62,17 +62,17 @@ export function askInSql(
       subject: asker.subject,
       at,
       chain: JSON.stringify(placeChain(question.place ?? "/")),
-      catalog: authz.catalog.fingerprint,
-      ...tablesOf(authz, question.permission),
+      catalog: catalog.fingerprint,
+      ...tablesOf(catalog, question.permission),
     });
   if (row === undefined || row.stale === 1) return undefined;
   return row.denied === 0 && row.kept === 1;
 }
 
-function tablesOf(authz: Authz, permission: string): Record<string, string> {
-  const related = authz.relatedValues(permission);
+function tablesOf(catalog: Catalog, permission: string): Record<string, string> {
+  const related = relatedValues(catalog, permission);
   const wanted = related.allow.filter((value) => !value.includes("*"));
-  const names = presetsOf(authz);
+  const names = presetsOf(catalog);
   return {
     deny: JSON.stringify(related.deny),
     wanted: JSON.stringify(wanted),
@@ -80,12 +80,11 @@ function tablesOf(authz: Authz, permission: string): Record<string, string> {
       wanted.flatMap((given) => spellings(given).map((value) => [value, given])),
     ),
     removes: JSON.stringify(
-      wanted.flatMap((given) => authz.relatedValues(given).deny.map((value) => [value, given])),
+      wanted.flatMap((given) => relatedValues(catalog, given).deny.map((value) => [value, given])),
     ),
     presets: JSON.stringify(
       names.flatMap((name) =>
-        authz
-          .resolveRole(name)
+        resolveRole(catalog, name)
           .filter((given) => wanted.includes(given))
           .map((given) => [name, given]),
       ),

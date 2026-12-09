@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { defineCatalog } from "../../../src/z/catalog.ts";
+import { type PermissionOf, defineCatalog } from "../../../src/z/catalog.ts";
 import { assertGrants, could, issueGrants } from "../../../src/z/grants.ts";
 import type { Grants, Question, Statement } from "../../../src/z/types.ts";
 import { refused } from "../_expect.ts";
-import type { PermissionOf } from "../../../src/z/authz.ts";
 
 const DAY = 86400;
 const MONDAY = 1794214800;

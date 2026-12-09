@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { ask } from "../../src/z/ask.ts";
-import { defineCatalog } from "../../src/z/catalog.ts";
+import { type PermissionOf, defineCatalog } from "../../src/z/catalog.ts";
 import { issueGrants } from "../../src/z/grants.ts";
 import type { Question, Statement, StoredRole } from "../../src/z/types.ts";
 import { validateRole, validateStatement } from "../../src/z/validate.ts";
 import { refused } from "./_expect.ts";
-import type { PermissionOf } from "../../src/z/authz.ts";
 
 const NOW = 1794214800;
 const now = () => NOW * 1000;

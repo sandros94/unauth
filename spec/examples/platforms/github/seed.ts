@@ -4,7 +4,7 @@ import { transaction } from "../../application/db.ts";
 import { readRoles, writeRole } from "../../storage/roles.ts";
 import { placeStatement } from "../../storage/statements.ts";
 import { addUser } from "../../storage/users.ts";
-import { authz } from "./authz.ts";
+import { catalog } from "./authz.ts";
 import { addMember, enterpriseGroup, orgGroup, teamGroup } from "./groups.ts";
 import { findOrg, findRepo } from "./places.ts";
 
@@ -44,8 +44,8 @@ export function seed(db: DatabaseSync): void {
     }
 
     const roles = readRoles(db);
-    assertRole(authz.catalog, RELEASE_MANAGER, { roles });
-    writeRole(db, authz, RELEASE_MANAGER, roles);
+    assertRole(catalog, RELEASE_MANAGER, { roles });
+    writeRole(db, catalog, RELEASE_MANAGER, roles);
 
     const enterprise = placeKey({ enterprise: "acme-corp" });
     const acme = place(db, "acme");
@@ -67,7 +67,7 @@ export function seed(db: DatabaseSync): void {
       assign("mark", RELEASE_MANAGER.name, api),
     ];
     for (const statement of statements) {
-      assertStatement(authz.catalog, statement, { roles: [RELEASE_MANAGER] });
+      assertStatement(catalog, statement, { roles: [RELEASE_MANAGER] });
       placeStatement(db, statement);
     }
   });

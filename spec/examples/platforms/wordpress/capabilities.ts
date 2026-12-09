@@ -1,7 +1,7 @@
 import { type H3Event, HTTPError } from "h3";
 import { allowed } from "../../application/guard.ts";
 import type { SignedIn } from "../../application/session.ts";
-import { CAPABILITIES as cap, type Permission, authz } from "./authz.ts";
+import { CAPABILITIES as cap, type Permission, catalog } from "./authz.ts";
 import type { Post } from "./posts.ts";
 
 export type MetaCap = "edit_post" | "delete_post" | "read_post" | "publish_post";
@@ -39,7 +39,7 @@ export function mapMetaCap(meta: MetaCap, user: string | undefined, post: Post):
 }
 
 export function userCan(event: H3Event, session: SignedIn, permission: Permission): boolean {
-  return allowed(event, authz, session, { permission });
+  return allowed(event, catalog, session, { permission });
 }
 
 export function assertCan(

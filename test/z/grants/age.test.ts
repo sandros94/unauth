@@ -2,19 +2,16 @@ import type { Duration } from "unjwt/session";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { UnauthError } from "../../../src/error.ts";
 import { type AskOptions, ask } from "../../../src/z/ask.ts";
-import { defineAuthz } from "../../../src/z/authz.ts";
 import { defineCatalog } from "../../../src/z/catalog.ts";
 import {
   type AssertGrantsOptions,
   type CouldOptions,
   type DivergedOptions,
   type IssueGrantsOptions,
-  type RolesOfOptions,
   assertGrants,
   could,
   diverged,
   issueGrants,
-  rolesOf,
 } from "../../../src/z/grants.ts";
 import type { Statement } from "../../../src/z/types.ts";
 import type { ValidateRoleOptions, ValidateStatementOptions } from "../../../src/z/validate.ts";
@@ -44,16 +41,14 @@ const reads: [string, (options: CouldOptions) => unknown][] = [
   ["could", (options) => could(catalog, issued, question, options)],
   ["diverged", (options) => diverged(catalog, issued, options)],
   ["assertGrants", (options) => assertGrants(catalog, issued, options)],
-  ["rolesOf", (options) => rolesOf(catalog, issued, { place: "/org=acme" }, options)],
 ];
 
 describe("a maximum age goes wherever a clock tolerance does (Section 8.3)", () => {
-  it("is an option of the four reads of grants and of nothing else", () => {
+  it("is an option of the three reads of grants and of nothing else", () => {
     type Has<T> = "maxAge" extends keyof T ? true : false;
     expectTypeOf<Has<CouldOptions>>().toEqualTypeOf<true>();
     expectTypeOf<Has<DivergedOptions>>().toEqualTypeOf<true>();
     expectTypeOf<Has<AssertGrantsOptions>>().toEqualTypeOf<true>();
-    expectTypeOf<Has<RolesOfOptions>>().toEqualTypeOf<true>();
     expectTypeOf<Has<AskOptions>>().toEqualTypeOf<false>();
     expectTypeOf<Has<IssueGrantsOptions>>().toEqualTypeOf<false>();
     expectTypeOf<Has<ValidateStatementOptions>>().toEqualTypeOf<false>();
@@ -143,7 +138,6 @@ describe("grants older than the maximum age are refused as too old (Section 8.3,
       const set = { ...issued, at: issuedAt };
       const options = at(read, { maxAge });
       expect(could(catalog, set, question, options).allowed).toBe(true);
-      expect(rolesOf(catalog, set, question, options)).toEqual(["viewer"]);
       expect(diverged(catalog, set, options)).toBeUndefined();
       expect(() => assertGrants(catalog, set, options)).not.toThrow();
     }
@@ -203,9 +197,6 @@ describe("sets read together under a maximum age (Section 8.3)", () => {
       code: "ERR_AUTHZ_GRANTS_TIME",
       cause: { reason: "old" },
     });
-    expect(
-      refused(() => rolesOf(catalog, both, { place: "/org=globex" }, at(BOUND, options))),
-    ).toMatchObject({ code: "ERR_AUTHZ_GRANTS_TIME", cause: { reason: "old" } });
   });
 
   it("answers once the older set is issued again", () => {
@@ -269,7 +260,6 @@ describe("a maximum age that is not a non-negative duration in whole seconds", (
     }
     expectTypeOf<DivergedOptions["maxAge"]>().toEqualTypeOf<Duration | undefined>();
     expectTypeOf<AssertGrantsOptions["maxAge"]>().toEqualTypeOf<Duration | undefined>();
-    expectTypeOf<RolesOfOptions["maxAge"]>().toEqualTypeOf<Duration | undefined>();
   });
 
   it("takes 0, a whole number and absent", () => {
@@ -280,27 +270,5 @@ describe("a maximum age that is not a non-negative duration in whole seconds", (
           : at(MONDAY - 1, { maxAge, clockTolerance: 1 });
       expect(() => could(catalog, issued, question, options)).not.toThrow();
     }
-  });
-});
-
-describe("the bound engine", () => {
-  it("passes the maximum age to the reads as the functions do", () => {
-    const authz = defineAuthz(catalog);
-    const options = at(BOUND, { maxAge: FIFTEEN_MINUTES });
-    expect(refused(() => authz.could(issued, question, options))).toMatchObject({
-      code: "ERR_AUTHZ_GRANTS_TIME",
-      cause: { reason: "old" },
-    });
-    expect(refused(() => authz.diverged(issued, options))).toMatchObject({
-      code: "ERR_AUTHZ_GRANTS_TIME",
-      cause: { reason: "old" },
-    });
-    expect(refused(() => authz.rolesOf(issued, undefined, options))).toMatchObject({
-      code: "ERR_AUTHZ_GRANTS_TIME",
-      cause: { reason: "old" },
-    });
-    expect(
-      authz.rolesOf(issued, { place: "/org=acme" }, at(BOUND - 1, { maxAge: FIFTEEN_MINUTES })),
-    ).toEqual(["viewer"]);
   });
 });

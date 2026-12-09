@@ -135,7 +135,7 @@ export function readSet(
  * The role names whose entries a read tries: those of `ps`, then of `sr`, then the presets of the
  * catalog, each once. Their form is checked once an entry is found under one.
  */
-export function roleNames(
+function roleNames(
   catalog: CompiledCatalog,
   ps: Record<string, unknown> | undefined,
   sr: Record<string, unknown> | undefined,
@@ -149,7 +149,7 @@ export function roleNames(
  * it. An index `pl` does not hold is malformed, and so are a `pl` that is not a list and a place
  * that is not a string.
  */
-export function placesOf(grants: Record<string, unknown>): PlaceOf {
+function placesOf(grants: Record<string, unknown>): PlaceOf {
   return (index, item) => {
     if (index === undefined) return "/";
     const pl = ownList(grants, "pl");

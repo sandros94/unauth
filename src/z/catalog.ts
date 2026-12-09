@@ -56,6 +56,20 @@ export interface Catalog<TPermission extends string = string, TPreset extends st
 }
 
 /**
+ * The permissions a catalog declares: `type Permission = PermissionOf<typeof catalog>`. Catalog
+ * data does not compile: check it first with {@link defineCatalog}.
+ */
+export type PermissionOf<TCatalog extends Catalog> =
+  TCatalog extends Catalog<infer TPermission, infer _TPreset> ? TPermission : never;
+
+/**
+ * The presets a catalog declares: `type Preset = PresetOf<typeof catalog>`. Catalog data does not
+ * compile: check it first with {@link defineCatalog}.
+ */
+export type PresetOf<TCatalog extends Catalog> =
+  TCatalog extends Catalog<infer _TPermission, infer TPreset> ? TPreset : never;
+
+/**
  * Checks a catalog and computes its fingerprint. The permissions and presets it declares are
  * captured as types: a misspelled permission does not compile, in the catalog's own entries or in
  * a question asked later.

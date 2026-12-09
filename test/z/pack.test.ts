@@ -138,10 +138,6 @@ describe("a packed catalog through JSON", () => {
         expect(z.could(unpacked, grants, question, { now })).toStrictEqual(expected);
       }
     }
-    expect(z.rolesOf(unpacked, grants, { place: "/org=acme" }, { now })).toEqual([
-      UUID,
-      "__proto__",
-    ]);
   });
 
   it("writes each permission once", () => {

@@ -15,7 +15,14 @@ import {
 import { sha256 } from "../../src/z/_internal/sha256.ts";
 import { assertTime, clockSeconds, isLive } from "../../src/z/_internal/time.ts";
 import { isUnauthError } from "../../src/error.ts";
-import { type Catalog, type CatalogData, defineCatalog, readCatalog } from "../../src/z/catalog.ts";
+import {
+  type Catalog,
+  type CatalogData,
+  type PermissionOf,
+  type PresetOf,
+  defineCatalog,
+  readCatalog,
+} from "../../src/z/catalog.ts";
 import { resolveRole } from "../../src/z/roles.ts";
 import { refused } from "./_expect.ts";
 
@@ -187,6 +194,28 @@ describe("readCatalog", () => {
     expect(read).toEqual(defineCatalog(data));
     expect(resolveRole(read, "viewer")).toEqual(["report:read"]);
     expectTypeOf(read).toEqualTypeOf<Catalog>();
+  });
+});
+
+describe("PermissionOf and PresetOf", () => {
+  it("name the permissions and presets of a catalog, and nothing of anything else", () => {
+    const catalog = defineCatalog({
+      permissions: ["report:read", "report:write"],
+      presets: { viewer: ["report:read"] },
+    });
+    const plain = defineCatalog({ permissions: ["report:read"] });
+
+    expectTypeOf<PermissionOf<typeof catalog>>().toEqualTypeOf<"report:read" | "report:write">();
+    expectTypeOf<PresetOf<typeof catalog>>().toEqualTypeOf<"viewer">();
+    expectTypeOf<PermissionOf<typeof plain>>().toEqualTypeOf<"report:read">();
+    expectTypeOf<PresetOf<typeof plain>>().toEqualTypeOf<never>();
+    expectTypeOf<PermissionOf<Catalog>>().toEqualTypeOf<string>();
+    // @ts-expect-error catalog data is not a catalog
+    type _DataPermission = PermissionOf<{ permissions: ["report:read"] }>;
+    // @ts-expect-error a string is not a catalog
+    type _StringPreset = PresetOf<string>;
+    // @ts-expect-error the data of a catalog is not the catalog
+    type _CatalogDataPermission = PermissionOf<typeof catalog.data>;
   });
 });
 

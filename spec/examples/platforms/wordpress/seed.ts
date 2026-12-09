@@ -4,7 +4,7 @@ import { transaction } from "../../application/db.ts";
 import { readRoles } from "../../storage/roles.ts";
 import { placeStatement } from "../../storage/statements.ts";
 import { addUser } from "../../storage/users.ts";
-import { CAPABILITIES as cap, authz } from "./authz.ts";
+import { CAPABILITIES as cap, catalog } from "./authz.ts";
 import { populateRoles } from "./roles.ts";
 
 const ROLES: Record<string, string> = {
@@ -49,7 +49,7 @@ export function seed(db: DatabaseSync): void {
     `);
     const roles = readRoles(db);
     for (const statement of STATEMENTS) {
-      assertStatement(authz.catalog, statement, { roles });
+      assertStatement(catalog, statement, { roles });
       placeStatement(db, statement);
     }
   });

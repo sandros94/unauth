@@ -1,6 +1,6 @@
-import { defineAuthz } from "unauth/z";
+import { defineCatalog } from "unauth/z";
 
-export const authz = defineAuthz({
+export const catalog = defineCatalog({
   permissions: ["post:read", "post:draft", "post:publish", "access:manage"],
   places: false,
 });

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ask } from "../../src/z/ask.ts";
 import { defineCatalog } from "../../src/z/catalog.ts";
-import { assertGrants, could, issueGrants, rolesOf } from "../../src/z/grants.ts";
+import { assertGrants, could, issueGrants } from "../../src/z/grants.ts";
 import type { Statement } from "../../src/z/types.ts";
 import { validateStatement } from "../../src/z/validate.ts";
 import { refused } from "./_expect.ts";
@@ -46,9 +46,6 @@ describe("a time is a NumericDate (Section 2)", () => {
       by: { kind: "deny", expiresAt: FRIDAY + 0.5 },
     });
     expect(could(catalog, grants, question, at(FRIDAY + 1)).allowed).toBe(true);
-    const viewer = { ...grants, nt: { viewer: { a: [[null, FRIDAY + 0.25]] } } };
-    expect(rolesOf(catalog, viewer, undefined, at(FRIDAY))).toEqual(["viewer"]);
-    expect(rolesOf(catalog, viewer, undefined, at(FRIDAY + 1))).toEqual([]);
   });
 
   it("reads grants issued at a time that holds a fraction from the next second on", () => {

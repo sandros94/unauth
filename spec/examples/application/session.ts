@@ -1,7 +1,8 @@
 import { type H3Event, HTTPError } from "h3";
 import { isUnauthError } from "unauth/error";
 import { type OpaqueSession, defineOpaqueSession } from "unauth/session";
-import type { Authz, Grants } from "unauth/z";
+import type { Catalog, Grants } from "unauth/z";
+import { diverged } from "unauth/z";
 import { type SessionData, sqliteSessionStore } from "../storage/sessions.ts";
 import { useDB } from "./db.ts";
 
@@ -34,14 +35,17 @@ export async function startSession(event: H3Event, signedIn: SignedIn): Promise<
   await session.update(signedIn);
 }
 
-export async function findAuthSession(event: H3Event, authz: Authz): Promise<SignedIn | undefined> {
+export async function findAuthSession(
+  event: H3Event,
+  catalog: Catalog,
+): Promise<SignedIn | undefined> {
   const session = useAuthSession(event);
   const { data } = await session.record;
   if (data === undefined) return undefined;
   const { subject, grants } = data;
   if (grants === undefined) return { subject };
   try {
-    if (!authz.diverged(grants)?.presets.length) return { subject, grants };
+    if (!diverged(catalog, grants)?.presets.length) return { subject, grants };
   } catch (error) {
     if (isUnauthError(error) && error.code.startsWith("ERR_AUTHZ_")) return undefined;
     throw error;
@@ -53,8 +57,8 @@ export async function findAuthSession(event: H3Event, authz: Authz): Promise<Sig
   return { subject, grants: issued };
 }
 
-export async function requireAuthSession(event: H3Event, authz: Authz): Promise<SignedIn> {
-  const session = await findAuthSession(event, authz);
+export async function requireAuthSession(event: H3Event, catalog: Catalog): Promise<SignedIn> {
+  const session = await findAuthSession(event, catalog);
   if (session === undefined) throw new HTTPError({ status: 401, message: "Sign in first." });
   return session;
 }
