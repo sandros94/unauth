@@ -1,4 +1,3 @@
-import type { Duration } from "unjwt/session";
 import { compiledOf } from "./_internal/compiled.ts";
 import type { CompiledCatalog } from "./_internal/compiled.ts";
 import { malformed, optionInvalid } from "./_internal/errors.ts";
@@ -101,13 +100,13 @@ export interface CouldOptions {
    */
   clockTolerance?: number;
   /**
-   * How old the grants may be: whole seconds, or a duration such as `"5m"`. They are refused as
+   * How old the grants may be, in whole seconds. They are refused as
    * too old once their time of issue plus it, plus `clockTolerance`, is not later than the time of
    * the read. It bounds how long a write made since their issue, which grants cannot tell of, goes
    * unseen. Absent, grants are never refused for their age and answer for as long as their carrier
    * lives.
    */
-  maxAge?: Duration;
+  maxAge?: number;
 }
 
 /**
@@ -153,7 +152,7 @@ export interface CouldOptions {
  * `clockTolerance` (`future`), and when their issue plus `maxAge` and `clockTolerance` is not
  * later than the clock (`old`).
  * @throws `ERR_UNAUTH_CONFIG_INVALID` for a `clockTolerance` that is not a non-negative whole
- * number of seconds, or a `maxAge` that is not a non-negative duration in whole seconds.
+ * number of seconds, or a `maxAge` that is not one either.
  * @throws what `ask` throws for the question.
  *
  * @example
@@ -189,7 +188,7 @@ export interface DivergedOptions {
   /** The clock tolerance in whole seconds, as {@link CouldOptions} defines it. @default 0 */
   clockTolerance?: number;
   /** The maximum age, as {@link CouldOptions} defines it. Absent, none applies. */
-  maxAge?: Duration;
+  maxAge?: number;
 }
 
 /**
@@ -224,7 +223,7 @@ export interface AssertGrantsOptions {
   /** The clock tolerance in whole seconds, as {@link CouldOptions} defines it. @default 0 */
   clockTolerance?: number;
   /** The maximum age, as {@link CouldOptions} defines it. Absent, none applies. */
-  maxAge?: Duration;
+  maxAge?: number;
 }
 
 /**

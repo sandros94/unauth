@@ -1,5 +1,3 @@
-import type { Duration } from "unjwt/session";
-import { computeDurationInSeconds } from "unjwt/utils";
 import { nowOf } from "../../_internal/shared.ts";
 import type { UnauthError } from "../../error.ts";
 import { malformed, optionInvalid } from "./errors.ts";
@@ -42,22 +40,22 @@ export interface ReadTimes {
 }
 
 /**
- * The times of one read of grants, from the clock read once, its clock tolerance `T`, in whole
- * seconds, and its maximum age, a duration of whole seconds: `latest`, the time plus `T`, and
+ * The times of one read of grants, from the clock read once, its clock tolerance `T` and its
+ * maximum age, each in whole seconds: `latest`, the time plus `T`, and
  * `earliest`, the time less `T`, at which items are live and at which grants are too old once
  * their time of issue plus the maximum age has passed.
  *
- * @throws `ERR_UNAUTH_CONFIG_INVALID` for a tolerance that is not a non-negative whole number of
- * seconds or a maximum age that is not a non-negative duration in whole seconds, and
+ * @throws `ERR_UNAUTH_CONFIG_INVALID` for a tolerance or a maximum age that is not a non-negative
+ * whole number of seconds, and
  * `ERR_AUTHZ_MALFORMED` for a clock that does not read a time.
  */
 export function readTimes(options?: {
   now?: () => number;
   clockTolerance?: number;
-  maxAge?: Duration;
+  maxAge?: number;
 }): ReadTimes {
   const tolerance = wholeSeconds("clockTolerance", options?.clockTolerance) ?? 0;
-  const maxAge = durationSeconds("maxAge", options?.maxAge);
+  const maxAge = wholeSeconds("maxAge", options?.maxAge);
   const time = clockSeconds(options);
   return { latest: time + tolerance, earliest: time - tolerance, maxAge };
 }
@@ -75,28 +73,6 @@ function wholeSeconds(name: string, value: unknown): number | undefined {
   return value;
 }
 
-function durationSeconds(name: string, value: unknown): number | undefined {
-  if (value === undefined) return undefined;
-  const seconds = typeof value === "string" ? writtenSeconds(value) : value;
-  if (!isWholeSeconds(seconds)) {
-    throw optionInvalid(
-      name,
-      'a non-negative duration in whole seconds, such as 300 or "5m"',
-      value,
-    );
-  }
-  return seconds;
-}
-
 function isWholeSeconds(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0;
-}
-
-function writtenSeconds(value: string): number | undefined {
-  try {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the parser refuses a string that is no duration
-    return computeDurationInSeconds(value as Duration);
-  } catch {
-    return undefined;
-  }
 }
