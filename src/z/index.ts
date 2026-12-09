@@ -21,6 +21,7 @@ export {
   type PermissionPattern,
   type RoleEntry,
   defineCatalog,
+  readCatalog,
 } from "./catalog.ts";
 export {
   type PlaceKeyOptions,

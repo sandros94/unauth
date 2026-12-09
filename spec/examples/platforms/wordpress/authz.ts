@@ -1,4 +1,4 @@
-import { defineAuthz } from "unauth/z";
+import { type PermissionOf, defineAuthz } from "unauth/z";
 
 export const CAPABILITIES = {
   read: "site:read",
@@ -21,4 +21,4 @@ export const authz = defineAuthz({
   places: false,
 });
 
-export type Permission = (typeof authz.catalog.data.permissions)[number];
+export type Permission = PermissionOf<typeof authz>;

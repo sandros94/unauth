@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import { compiledOf } from "../../src/z/_internal/compiled.ts";
 import {
   assertPattern,
@@ -14,7 +14,8 @@ import {
 } from "../../src/z/_internal/permissions.ts";
 import { sha256 } from "../../src/z/_internal/sha256.ts";
 import { assertTime, clockSeconds, isLive } from "../../src/z/_internal/time.ts";
-import { type CatalogData, defineCatalog } from "../../src/z/catalog.ts";
+import { isUnauthError } from "../../src/error.ts";
+import { type Catalog, type CatalogData, defineCatalog, readCatalog } from "../../src/z/catalog.ts";
 import { resolveRole } from "../../src/z/roles.ts";
 import { refused } from "./_expect.ts";
 
@@ -173,11 +174,28 @@ describe("defineCatalog result", () => {
   });
 });
 
-describe("defineCatalog refusals", () => {
-  const refuse = (data: unknown): unknown => {
-    const error = refused(() => defineCatalog(data as CatalogData));
+describe("readCatalog", () => {
+  it("reads JSON data into the catalog defineCatalog makes from the same data", () => {
+    const data: CatalogData = {
+      permissions: ["report:read", "report:write"],
+      implies: { "report:write": ["report:read"] },
+      presets: { viewer: ["report:read"] },
+    };
+
+    const read = readCatalog(JSON.parse(JSON.stringify(data)));
+
+    expect(read).toEqual(defineCatalog(data));
+    expect(resolveRole(read, "viewer")).toEqual(["report:read"]);
+    expectTypeOf(read).toEqualTypeOf<Catalog>();
+  });
+});
+
+describe("catalog refusals", () => {
+  const refuse = (input: unknown) => {
+    const error = refused(() => readCatalog(input));
     expect(error).toMatchObject({ code: "ERR_AUTHZ_CATALOG_INVALID", status: 500 });
-    return (error.cause as { reason?: unknown } | undefined)?.reason;
+
+    return isUnauthError(error, "ERR_AUTHZ_CATALOG_INVALID") ? error.cause.reason : undefined;
   };
 
   it("refuses input that is not catalog data", () => {
@@ -244,8 +262,7 @@ describe("defineCatalog refusals", () => {
       ["assigner", { r: "u:invite" }],
       ["extra", true],
     ] as const) {
-      const data: unknown = { ...base, [member]: value };
-      expect(refused(() => defineCatalog(data as CatalogData))).toMatchObject({
+      expect(refused(() => readCatalog({ ...base, [member]: value }))).toMatchObject({
         code: "ERR_AUTHZ_CATALOG_INVALID",
         cause: { reason: "shape", at: member },
       });

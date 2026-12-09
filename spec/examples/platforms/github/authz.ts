@@ -1,6 +1,6 @@
-import { defineAuthz } from "unauth/z";
+import { type PermissionOf, defineAuthz } from "unauth/z";
 
-export const authz = defineAuthz({
+export const CATALOG = {
   permissions: [
     "repo:read",
     "repo:triage",
@@ -38,9 +38,11 @@ export const authz = defineAuthz({
     "org": ["repo"],
     "repo": ["ruleset"],
   },
-});
+} as const;
 
-export type Permission = (typeof authz.catalog.data.permissions)[number];
+export const authz = defineAuthz(CATALOG);
+
+export type Permission = PermissionOf<typeof authz>;
 
 export const REPOSITORY_ROLES = ["read", "triage", "write", "maintain", "admin"] as const;
 

@@ -7,7 +7,7 @@ import {
 } from "./_internal/compiled.ts";
 import { catalogInvalid } from "./_internal/errors.ts";
 import { structureOf } from "./_internal/structure.ts";
-import type { Catalog, CatalogData } from "./catalog.ts";
+import type { Catalog } from "./catalog.ts";
 
 /**
  * A catalog with its compiled form, as plain data that survives JSON unchanged. A permission is
@@ -55,6 +55,9 @@ export interface PackedCatalog<
  * A packing is trusted as given. It is for a build to hand to its own runtime, in a module the
  * build generated, never for a value that arrived from outside: whoever writes it decides what
  * every role gives and so what every subject holds.
+ *
+ * The catalog's permissions and presets are typed from the packing's `pm` and `ps`, so a packing
+ * written as a literal gives back the names it declares.
  *
  * Unpacking the same packing twice gives two catalogs.
  *
@@ -113,11 +116,7 @@ export function unpackCatalog<TPermission extends string, TPreset extends string
     presets,
     structure: structureOf(data.places),
   });
-  const catalog: Catalog<TPermission, TPreset> = Object.freeze({
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the data a packing holds is that of a catalog of these permissions and presets
-    data: data as CatalogData<TPermission, TPreset>,
-    fingerprint: packed.ct,
-  });
+  const catalog: Catalog<TPermission, TPreset> = Object.freeze({ data, fingerprint: packed.ct });
   rememberCompiled(catalog, compiled);
   return catalog;
 }
@@ -125,8 +124,16 @@ export function unpackCatalog<TPermission extends string, TPreset extends string
 const REVISION: PackedCatalog["v"] = 1;
 
 function at<T>(list: readonly T[], position: number): T {
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a packing is trusted: every position it writes is one its lists hold
-  return list[position] as T;
+  const value = list[position];
+  if (value === undefined) {
+    throw catalogInvalid("The packed catalog names a position its lists don't hold.", {
+      reason: "shape",
+      at: "catalog",
+      value: position,
+    });
+  }
+
+  return value;
 }
 
 function frozenLists(

@@ -7,6 +7,7 @@ import { ask, assertQuestion } from "../../src/z/ask.ts";
 import { defineCatalog } from "../../src/z/catalog.ts";
 import type { Question, Statement, StoredRole, SubjectStatements } from "../../src/z/types.ts";
 import { refused } from "./_expect.ts";
+import type { PermissionOf } from "../../src/z/authz.ts";
 
 const catalog = defineCatalog({
   permissions: [
@@ -44,7 +45,7 @@ const catalog = defineCatalog({
 });
 
 const NOW = 1794214800;
-type P = (typeof catalog.data.permissions)[number];
+type P = PermissionOf<typeof catalog>;
 type Asked = Question<P> & { subject?: string; groups?: readonly string[] };
 
 /** What the application reads for a subject: the statements about it and about each of its groups. */

@@ -1,9 +1,9 @@
 import { defineAuthz } from "unauth/z";
-import { afterAll, afterEach, assert, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { sqlAgreed, sqlReached } from "../check.ts";
 import { type Caller, signedIn, visitor } from "../client.ts";
 import { type GitHub, createGitHub } from "./app.ts";
-import { authz } from "./authz.ts";
+import { CATALOG, authz } from "./authz.ts";
 import { seed } from "./seed.ts";
 
 const deployed = vi.hoisted((): { authz?: typeof authz } => ({}));
@@ -259,9 +259,10 @@ describe("GitHub: a deploy that changes a preset", () => {
     const carl = await as("carl");
     const label = { label: "bug" };
     expect((await carl.post("/repos/acme/api/issues/1/labels", label)).status).toBe(403);
-    const { data } = authz.catalog;
-    assert(data.presets);
-    deployed.authz = defineAuthz({ ...data, presets: { ...data.presets, read: ["repo:triage"] } });
+    deployed.authz = defineAuthz({
+      ...CATALOG,
+      presets: { ...CATALOG.presets, read: ["repo:triage"] },
+    });
     expect(authz.diverged(grantsHeldBy("carl"))).toEqual({
       segments: ["presets"],
       permissions: [],

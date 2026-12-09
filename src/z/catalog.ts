@@ -41,11 +41,18 @@ export interface CatalogData<TPermission extends string = string, TPreset extend
   places?: false | Record<string, readonly string[]>;
 }
 
-/** A catalog the engine checked. Hand it as the first argument to every function of `unauth/z`. */
+/**
+ * A catalog the engine checked. Hand it as the first argument to every function of `unauth/z`.
+ * `TPermission` and `TPreset` are the names it declares, for the compiler to check every question
+ * against: a catalog from {@link defineCatalog} carries them, one from {@link readCatalog} has plain
+ * strings.
+ */
 export interface Catalog<TPermission extends string = string, TPreset extends string = string> {
-  readonly data: CatalogData<TPermission, TPreset>;
+  readonly data: CatalogData;
   /** Equal for two catalogs that declare the same things. Grants carry it. */
   readonly fingerprint: string;
+  /** The declared names, for the compiler only: never set on the object. */
+  readonly [vocabulary]?: { readonly permission: TPermission; readonly preset: TPreset };
 }
 
 /**
@@ -70,13 +77,35 @@ export function defineCatalog<
   const TPermission extends string,
   const TPreset extends string = never,
 >(data: CatalogData<TPermission, TPreset>): Catalog<TPermission, TPreset> {
-  const copy = readCatalogData(data);
-  const compiled = compileCatalog(copy);
-  const catalog: Catalog<TPermission, TPreset> = Object.freeze({
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a frozen copy of `data`, member for member, checked against the same catalog
-    data: copy as CatalogData<TPermission, TPreset>,
-    fingerprint: compiled.fingerprint,
-  });
+  return checkedCatalog(data);
+}
+
+/**
+ * Checks catalog data whose shape you don't know yet, such as JSON from a file or a database, and
+ * returns the catalog `defineCatalog` would. Its permissions and presets are typed as plain
+ * strings, since nothing declares them at compile time.
+ *
+ * @throws `ERR_AUTHZ_CATALOG_INVALID` for anything `defineCatalog` refuses, and for `input` that
+ * isn't an object of catalog members.
+ *
+ * @example
+ * const catalog = readCatalog(JSON.parse(await readFile("catalog.json", "utf8")));
+ */
+export function readCatalog(input: unknown): Catalog {
+  return checkedCatalog(input);
+}
+
+declare const vocabulary: unique symbol;
+
+/** The catalog of `input`: a frozen copy, checked against every rule and compiled. */
+function checkedCatalog(input: unknown): {
+  readonly data: CatalogData;
+  readonly fingerprint: string;
+} {
+  const data = readCatalogData(input);
+  const compiled = compileCatalog(data);
+  const catalog = Object.freeze({ data, fingerprint: compiled.fingerprint });
   rememberCompiled(catalog, compiled);
+
   return catalog;
 }

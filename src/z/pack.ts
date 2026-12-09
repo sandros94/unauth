@@ -1,5 +1,6 @@
 import { readCatalogData } from "./_internal/compile.ts";
 import { compiledOf } from "./_internal/compiled.ts";
+import { catalogInvalid } from "./_internal/errors.ts";
 import type { Catalog } from "./catalog.ts";
 import type { PackedCatalog } from "./unpack.ts";
 
@@ -9,7 +10,8 @@ import type { PackedCatalog } from "./unpack.ts";
  * survives `JSON.stringify` and `JSON.parse` unchanged.
  *
  * What it returns is trusted as given when it is unpacked: write it where only the build writes,
- * never where a value from outside can take its place.
+ * never where a value from outside can take its place. Its names are plain strings. Written as a
+ * literal, they become the types `unpackCatalog` gives back.
  *
  * @throws `ERR_AUTHZ_CATALOG_INVALID` for a catalog that breaks a rule, or whose fingerprint is
  * not the one its data gives.
@@ -18,9 +20,7 @@ import type { PackedCatalog } from "./unpack.ts";
  * const packed = packCatalog(catalog);
  * await writeFile(target, `export const packed = ${JSON.stringify(packed)} as const;\n`);
  */
-export function packCatalog<TPermission extends string, TPreset extends string>(
-  catalog: Catalog<TPermission, TPreset>,
-): PackedCatalog<TPermission, TPreset> {
+export function packCatalog(catalog: Catalog): PackedCatalog {
   const compiled = compiledOf(catalog);
   const data = readCatalogData(catalog.data);
   const positions = new Map(data.permissions.map((permission, position) => [permission, position]));
@@ -51,11 +51,18 @@ export function packCatalog<TPermission extends string, TPreset extends string>(
       return withholds.size > 0 ? [preset, given, [...withholds].map(at)] : [preset, given];
     });
   }
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- written from a catalog of these permissions and presets
-  return packed as PackedCatalog<TPermission, TPreset>;
+  return packed;
 }
 
 function positionOf(positions: ReadonlyMap<string, number>, name: string): number {
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the compiled form names only what the data declares
-  return positions.get(name) as number;
+  const position = positions.get(name);
+  if (position === undefined) {
+    throw catalogInvalid("The catalog names something it doesn't declare.", {
+      reason: "shape",
+      at: "catalog",
+      value: name,
+    });
+  }
+
+  return position;
 }

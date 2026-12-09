@@ -3,6 +3,7 @@ import { defineCatalog } from "../../../src/z/catalog.ts";
 import { assertGrants, could, issueGrants } from "../../../src/z/grants.ts";
 import type { Grants, Question, Statement } from "../../../src/z/types.ts";
 import { refused } from "../_expect.ts";
+import type { PermissionOf } from "../../../src/z/authz.ts";
 
 const DAY = 86400;
 const MONDAY = 1794214800;
@@ -13,16 +14,18 @@ const NEXT_MONDAY = 1794819600;
 const ACME = "/org=acme";
 const ARCHIVES = "/org=acme/area=archives";
 
+const PERMISSIONS = [
+  "report:list",
+  "report:read",
+  "report:write",
+  "chat:read",
+  "chat:send",
+  "match:join",
+  "access:manage",
+] as const;
+
 const catalog = defineCatalog({
-  permissions: [
-    "report:list",
-    "report:read",
-    "report:write",
-    "chat:read",
-    "chat:send",
-    "match:join",
-    "access:manage",
-  ],
+  permissions: PERMISSIONS,
   implies: { "report:write": ["report:read"], "report:read": ["report:list"] },
   presets: {
     writer: ["report:write", "chat:send"],
@@ -37,7 +40,7 @@ const catalog = defineCatalog({
   },
 });
 const ct = catalog.fingerprint;
-type P = (typeof catalog.data.permissions)[number];
+type P = PermissionOf<typeof catalog>;
 
 function read(grants: unknown, question: Question<P>, at: number) {
   return could(catalog, grants, question, { now: () => at * 1000 });
@@ -459,7 +462,7 @@ describe("grants written by hand", () => {
         ]),
       ),
     };
-    for (const permission of catalog.data.permissions) {
+    for (const permission of PERMISSIONS) {
       for (const place of ["/", ACME, ARCHIVES, `${ARCHIVES}/archive=x`, "/server=s1"]) {
         for (const at of [MONDAY, THURSDAY, FRIDAY, SATURDAY]) {
           expect(read(rewritten, { permission, place }, at)).toStrictEqual(

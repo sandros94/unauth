@@ -5,6 +5,7 @@ import { issueGrants } from "../../src/z/grants.ts";
 import type { Question, Statement, StoredRole } from "../../src/z/types.ts";
 import { validateRole, validateStatement } from "../../src/z/validate.ts";
 import { refused } from "./_expect.ts";
+import type { PermissionOf } from "../../src/z/authz.ts";
 
 const NOW = 1794214800;
 const now = () => NOW * 1000;
@@ -17,7 +18,7 @@ const catalog = defineCatalog({
   presets: { viewer: ["report:read"] },
   places: { "/": ["org"], "org": ["area"] },
 });
-type P = (typeof catalog.data.permissions)[number];
+type P = PermissionOf<typeof catalog>;
 
 const roles: StoredRole[] = [{ name: "desk", entries: ["viewer", "-report:list"] }];
 const needed: Statement[] = [

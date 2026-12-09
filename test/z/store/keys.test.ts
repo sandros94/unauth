@@ -8,16 +8,19 @@ import { CountedDatabase } from "./_sqlite/database.ts";
 import { gather } from "./_sqlite/gather.ts";
 import { placesOnChain, placesUnder } from "./_sqlite/places.ts";
 import { createSchema, insertStatements } from "./_sqlite/schema.ts";
+import type { PermissionOf } from "../../../src/z/authz.ts";
 
 const NOW = 1794214800;
 
+const PERMISSIONS = ["doc:read", "doc:write", "doc:delete", "access:manage"] as const;
+
 const catalog = defineCatalog({
-  permissions: ["doc:read", "doc:write", "doc:delete", "access:manage"],
+  permissions: PERMISSIONS,
   implies: { "doc:write": ["doc:read"] },
   presets: { editor: ["doc:write"], owner: ["*"] },
 });
 
-type Permission = (typeof catalog.data.permissions)[number];
+type Permission = PermissionOf<typeof catalog>;
 
 const ORGS = [
   "acme",
@@ -176,7 +179,7 @@ describe("selecting places by byte range and by chain", () => {
 });
 
 describe("grants issued from the rows a store returns for one base", () => {
-  const permissions = catalog.data.permissions;
+  const permissions = PERMISSIONS;
 
   it.each(ORGS.map((org) => placeKey({ org })))(
     "for %s read only that organisation's rows, hold only its places and answer as every statement does",
@@ -216,7 +219,7 @@ describe("grants issued from the rows a store returns for one base", () => {
     const mismatches: string[] = [];
     for (const place of KEYS) {
       const read = gather(db, "question", { subject: "sam", at: NOW, chain: [place], under: [] });
-      for (const permission of catalog.data.permissions) {
+      for (const permission of PERMISSIONS) {
         const now = () => NOW * 1000;
         const narrow = summary(ask(catalog, read, { permission, place }, { now }));
         if (JSON.stringify(narrow) !== JSON.stringify(whole(permission, place, NOW))) {

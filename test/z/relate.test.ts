@@ -5,15 +5,17 @@ import { relatedValues } from "../../src/z/relate.ts";
 import type { Statement } from "../../src/z/types.ts";
 import { refused } from "./_expect.ts";
 
+const PERMISSIONS = [
+  "report:list",
+  "report:read",
+  "report:write",
+  "billing:read",
+  "chat:send",
+  "access:manage",
+] as const;
+
 const catalog = defineCatalog({
-  permissions: [
-    "report:list",
-    "report:read",
-    "report:write",
-    "billing:read",
-    "chat:send",
-    "access:manage",
-  ],
+  permissions: PERMISSIONS,
   implies: { "report:write": ["report:read"], "report:read": ["report:list"] },
   presets: {
     viewer: ["report:read"],
@@ -99,7 +101,7 @@ describe("the values that relate to a permission", () => {
       { subject: "cy", groups: [] },
       { subject: "dee", groups: [] },
     ];
-    for (const permission of catalog.data.permissions) {
+    for (const permission of PERMISSIONS) {
       const related = relatedValues(catalog, permission);
       const narrowed = stored.filter((statement) => {
         if (statement.kind === "assign") {

@@ -61,8 +61,6 @@ const PROTOTYPE_NAMES = {
   },
 } satisfies CatalogData;
 
-type Vocabulary<T> = T extends PackedCatalog<infer P, infer R> ? [P, R] : never;
-
 function throughJson<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
@@ -154,17 +152,25 @@ describe("a packed catalog through JSON", () => {
     }
   });
 
-  it("carries the permissions and the presets as types", () => {
+  it("types the catalog it unpacks from the packed literal a generated module holds", () => {
     const catalog = defineCatalog({
       permissions: ["report:read", "report:write"],
       presets: { viewer: ["report:read"], writer: ["viewer", "report:write"] },
     });
-    const packed = packCatalog(catalog);
-    expectTypeOf<Vocabulary<typeof packed>>().toEqualTypeOf<
-      ["report:read" | "report:write", "viewer" | "writer"]
-    >();
-    expectTypeOf(unpackCatalog(packed)).toEqualTypeOf<typeof catalog>();
-    expectTypeOf(unpackCatalog(throughJson(packed))).toEqualTypeOf<typeof catalog>();
+    const written = packCatalog(catalog);
+
+    const literal = {
+      ...written,
+      pm: ["report:read", "report:write"],
+      ps: [
+        ["viewer", 0],
+        ["writer", "viewer", 1],
+      ],
+    } as const;
+
+    expect(literal).toStrictEqual(written);
+    expectTypeOf(written).toEqualTypeOf<PackedCatalog>();
+    expectTypeOf(unpackCatalog(literal)).toEqualTypeOf<typeof catalog>();
   });
 });
 
