@@ -4,7 +4,7 @@ import { ask } from "../../../src/z/ask.ts";
 import { assertGrants, could, diverged, issueGrants } from "../../../src/z/grants.ts";
 import { placeChain, placeRange } from "../../../src/z/place.ts";
 import { validateRole, validateStatement } from "../../../src/z/validate.ts";
-import { cases } from "../../../src/z/conformance/cases.ts";
+import { cases } from "./suite/cases.ts";
 import {
   runCatalogCase,
   runConformance,
@@ -13,8 +13,8 @@ import {
   runRoleCase,
   runScenario,
   runStatementCase,
-} from "../../../src/z/conformance/run.ts";
-import type { Engine } from "../../../src/z/conformance/engine.ts";
+} from "./suite/run.ts";
+import type { Engine } from "./suite/engine.ts";
 
 const engine: Engine = {
   defineCatalog,

@@ -3,14 +3,10 @@ import { describe, expect, it } from "vitest";
 import { type KnownUnauthErrorCode, UnauthError } from "../../../src/error.ts";
 import type { Catalog, CatalogData } from "../../../src/z/catalog.ts";
 import type { Statement, StoredRole } from "../../../src/z/types.ts";
-import { cases } from "../../../src/z/conformance/cases.ts";
-import type {
-  Diverged,
-  Engine,
-  GrantsReadOptions,
-  Issue,
-  Question,
-} from "../../../src/z/conformance/engine.ts";
+import { cases } from "./suite/cases.ts";
+import type { CouldOptions } from "../../../src/z/grants.ts";
+import type { Engine, Issue } from "./suite/engine.ts";
+import type { Diverged, Question } from "../../../src/z/types.ts";
 import {
   runCatalogCase,
   runConformance,
@@ -19,7 +15,7 @@ import {
   runRoleCase,
   runScenario,
   runStatementCase,
-} from "../../../src/z/conformance/run.ts";
+} from "./suite/run.ts";
 import type {
   Cases,
   ConformanceFailure,
@@ -29,7 +25,7 @@ import type {
   RoleCase,
   Scenario,
   StatementCase,
-} from "../../../src/z/conformance/types.ts";
+} from "./suite/types.ts";
 
 const MONDAY = 1794214800;
 
@@ -1212,7 +1208,7 @@ describe("runConformance", () => {
   });
 
   it("fails an engine that applies a clock tolerance of its own when a case gives none", () => {
-    const own = (options?: GrantsReadOptions): GrantsReadOptions => ({
+    const own = (options?: CouldOptions): CouldOptions => ({
       ...options,
       clockTolerance: options?.clockTolerance ?? 30,
     });

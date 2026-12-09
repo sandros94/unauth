@@ -6,9 +6,9 @@ import { packCatalog } from "../../../src/z/pack.ts";
 import { placeChain, placeRange } from "../../../src/z/place.ts";
 import { unpackCatalog } from "../../../src/z/unpack.ts";
 import { validateRole, validateStatement } from "../../../src/z/validate.ts";
-import { cases } from "../../../src/z/conformance/cases.ts";
-import { runConformance } from "../../../src/z/conformance/run.ts";
-import type { Engine } from "../../../src/z/conformance/engine.ts";
+import { cases } from "./suite/cases.ts";
+import { runConformance } from "./suite/run.ts";
+import type { Engine } from "./suite/engine.ts";
 
 function packedThroughJson(data: CatalogData) {
   const packed = JSON.parse(JSON.stringify(packCatalog(defineCatalog(data)))) as ReturnType<

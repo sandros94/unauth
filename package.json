@@ -61,10 +61,6 @@
     "./z": {
       "types": "./dist/z/index.d.mts",
       "default": "./dist/z/index.mjs"
-    },
-    "./z/conformance": {
-      "types": "./dist/z/conformance/index.d.mts",
-      "default": "./dist/z/conformance/index.mjs"
     }
   },
   "scripts": {
