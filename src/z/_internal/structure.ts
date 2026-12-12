@@ -3,11 +3,6 @@ import { catalogInvalid, placeOutside } from "./errors.ts";
 import { isToken } from "./grammar.ts";
 import { assertKey, levelsOf } from "./keys.ts";
 
-/**
- * Compiles the `places` member of catalog data, already checked for shape. A structure is refused
- * with `ERR_AUTHZ_CATALOG_INVALID` when it declares no level, names a parent or a level that is not
- * a token, or puts levels under a level no key from the root can reach.
- */
 export function compileStructure(
   places: false | Readonly<Record<string, readonly string[]>> | undefined,
 ): Structure {
@@ -38,11 +33,6 @@ export function compileStructure(
   return structure;
 }
 
-/**
- * The structure `places` declares, built as given, with nothing checked. With an object,
- * every level named under a parent is a level, the levels under `*` may sit anywhere, and a parent
- * holds the levels named under it.
- */
 export function structureOf(
   places: false | Readonly<Record<string, readonly string[]>> | undefined,
 ): Structure {
@@ -59,10 +49,6 @@ export function structureOf(
   return { kind: "declared", levels, under, anywhere };
 }
 
-/**
- * Whether a canonical key fits the catalog: with a structure, each level is declared and may sit
- * under the one before it, the root for the first; with no places, only the root; else always.
- */
 export function fits(catalog: CompiledCatalog, key: string): boolean {
   const structure = catalog.structure;
   if (structure.kind === "open") return true;
@@ -75,16 +61,11 @@ export function fits(catalog: CompiledCatalog, key: string): boolean {
   return true;
 }
 
-/** `key` when it fits the catalog, else `ERR_AUTHZ_PLACE_OUTSIDE`. `key` must be canonical. */
 export function assertFits(catalog: CompiledCatalog, key: string): string {
   if (!fits(catalog, key)) throw placeOutside(key);
   return key;
 }
 
-/**
- * The key of a place handed in, `"/"` when absent: `ERR_AUTHZ_MALFORMED` when not canonical,
- * `ERR_AUTHZ_PLACE_OUTSIDE` when it does not fit the catalog.
- */
 export function checkPlace(catalog: CompiledCatalog, place: unknown): string {
   return assertFits(catalog, place === undefined ? "/" : assertKey(place));
 }

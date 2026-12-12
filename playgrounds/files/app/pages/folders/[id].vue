@@ -1,22 +1,18 @@
 <script setup lang="ts">
-import type { RequestEventContext } from "nuxt/schema";
 import type { Permission } from "#unauth/types";
 import type { Item } from "#shared/types/files";
 
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 
-const requestContext: RequestEventContext | undefined = useRequestEvent()?.context;
+const requestFetch = useRequestFetch();
 const {
   data: folder,
   error,
   refresh,
 } = await useAccountData(
   () => `folder:${id.value}`,
-  () =>
-    requestContext?.files
-      ? requestContext.files.folder(id.value)
-      : $fetch(`/api/folders/${id.value}`),
+  () => requestFetch(`/api/folders/${id.value}`),
 );
 
 const { can } = await usePermissions(() =>

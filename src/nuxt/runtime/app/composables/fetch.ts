@@ -46,7 +46,8 @@ export const useAuthFetch: UseFetch = createUseFetch({ addons: [unauthFetch] });
  * `useAsyncData` with {@link unauthAsyncData}.
  *
  * @example
- * const { data: tree } = await useAuthAsyncData("tree", () => $fetch("/api/tree"));
+ * const requestFetch = useRequestFetch();
+ * const { data: tree } = await useAuthAsyncData("tree", () => requestFetch("/api/tree"));
  */
 export const useAuthAsyncData: UseAsyncData = createUseAsyncData({ addons: [unauthAsyncData] });
 

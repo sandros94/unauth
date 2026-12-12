@@ -15,23 +15,12 @@ export default defineWebSocketHandler({
   },
 
   open(peer) {
-    const { user } = signedIn(peer);
-    peer.send(`hello ${user.name ?? user.id}`);
+    const { user, expiresAt } = signedIn(peer);
+    addSubscriber(peer, { userId: user.id, expiresAt });
   },
 
-  message(peer, message) {
-    const { expiresAt } = signedIn(peer);
-    if (expiresAt < Date.now()) {
-      peer.close(4401, "Session expired");
-      return;
-    }
-
-    peer.send(`echo: ${message.text()}`);
-  },
-
-  close(peer, details) {
-    const { user } = signedIn(peer);
-    console.log(`[ws] ${user.name ?? user.id} left (${details.code ?? "no code"})`);
+  close(peer) {
+    removeSubscriber(peer);
   },
 });
 

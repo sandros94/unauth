@@ -86,8 +86,8 @@ Measured with temporary traces on the dev server, signed in as Alice. A database
 | Sign-in, member                               | 2        | 1, for grants           | 1 write  |
 | Sign-in, guest                                | 1        | 0                       | 1 write  |
 | Platform question (`GET /api/billing`)        | 1        | 0                       | 1 read   |
-| Signed-in page render of a folder             | 2        | 1                       | 1 read   |
-| Guest page render                             | 2        | 1                       | 1 read   |
+| Signed-in page render of a folder             | 3        | 2                       | 2 reads  |
+| Guest page render                             | 3        | 2                       | 2 reads  |
 | Folder in the browser: `GET /api/folders/:id` | 2        | 1                       | 1 read   |
 | then `POST /api/_unauth/answers`              | 1        | 1                       | 1 read   |
 | `GET /api/_unauth/session`                    | 0        | 0                       | 1 read   |
@@ -97,7 +97,7 @@ Measured with temporary traces on the dev server, signed in as Alice. A database
 | Membership or platform role change            | 4        | 1                       | 1 read   |
 | A request that reads too old grants           | +1       | +1, for grants          | +1 write |
 
-- The page render: the folder with its parent and children in one query, then one read of the statements for every item on screen. The page's `usePermissions(need)` reads nothing more: the module answers it from that read, and the platform bar from the grants. No request reaches an API during the render. The payload holds the user, grants of 190 bytes naming `/org=acme` and its area, and the answers for the items shown, 7.9 kB of HTML for Plans.
+- The page render: it fetches `GET /api/folders/:id` through `useRequestFetch()`, with the browser's cookie: the folder with its parent and children in one query, then one read of the statements for every item on screen. The page's `usePermissions(need)` reads the statements once more, in the render's own request, and the platform bar is answered from the grants. Each of the two requests reads the session once. The payload holds the user, grants of 190 bytes naming `/org=acme` and its area, and the answers for the items shown, 7.9 kB of HTML for Plans.
 - A folder opened in the browser costs two requests of one read each: the route reads the statements to know which children to list, and the page asks their actions. The route's answers cannot reach the page's state.
 - Checking the age of the grants reads nothing. Grants found too old cost the read of the statements that issues them again, and one session write. A page render, `GET /api/_unauth/session` and a platform question read the grants. A request about content alone does not.
 - Platform questions in the browser cost nothing: they are answered from the grants in the state. Once the grants in the state are too old, the page fetches `GET /api/_unauth/session` (one read of the statements and one session write, when the server has not issued them again yet), then `POST /api/_unauth/answers` for the items on screen (one read), since the new state holds no answers.

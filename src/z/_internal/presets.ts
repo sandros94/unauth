@@ -4,12 +4,6 @@ import { type EntryParts, isRoleName, readEntry } from "./grammar.ts";
 import { expand } from "./permissions.ts";
 import { type RoleWalk, isBreak, walkRoles } from "./roles.ts";
 
-/**
- * Resolves the presets of catalog data, against `catalog`, whose permissions, implications and
- * structure are compiled already. `ERR_AUTHZ_CATALOG_INVALID` for a name that is not a role name,
- * an entry that does not match its grammar, a permission or wildcard that matches no
- * declared permission, a role that is not a preset, and a cycle of references, `-role` included.
- */
 export function resolvePresets(
   catalog: CompiledCatalog,
   presets: Readonly<Record<string, readonly string[]>> | undefined,

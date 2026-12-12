@@ -11,14 +11,6 @@ import { isFilled, isKind, statementMalformed } from "../statements.ts";
 import { fits } from "../structure.ts";
 import { isTime, timeMalformed } from "../time.ts";
 
-/**
- * Every problem of a statement being validated at `time`, as the model's validation refuses it:
- * its form first, member by member, then a permission or a role neither the catalog nor `roles`
- * holds, then a place that does not fit, then an end already past. A check that needs a member
- * another check found malformed is skipped. With no valid kind nothing is looked up for the value,
- * since the kind says whether it names a permission or a role: it is only refused when it is in
- * the form of neither.
- */
 export function statementIssues(
   catalog: CompiledCatalog,
   roles: RoleReader,
@@ -52,7 +44,6 @@ export function statementIssues(
   return [...form, ...found];
 }
 
-/** What the value names for the kind, `undefined` when it is not in its form for the kind. */
 function namedBy(kind: string, value: unknown): { role: boolean; value: string } | undefined {
   if (kind !== "assign" && isPattern(value)) return { role: false, value };
   if (kind === "assign" && isRoleName(value)) return { role: true, value };

@@ -1,11 +1,7 @@
-import type { RequestEventContext } from "nuxt/schema";
-
 export function useResources() {
-  const requestContext: RequestEventContext | undefined = useRequestEvent()?.context;
+  const requestFetch = useRequestFetch();
 
-  return useAuthAsyncData(
-    "resources",
-    () => (requestContext?.cloud ? requestContext.cloud.resources() : $fetch("/api/resources")),
-    { default: () => [] },
-  );
+  return useAuthAsyncData("resources", () => requestFetch("/api/resources"), {
+    default: () => [],
+  });
 }

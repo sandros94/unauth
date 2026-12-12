@@ -85,7 +85,7 @@ Every password is `pw`.
 Measured with a query trace. Reading the cookie needs no query. Every read of the statements is one query.
 
 - **A page render, signed out**: none.
-- **A page render, signed in**: two, with no request to any API during the render. The resources, then one read of the statements that answers whether each node is visible (`resource:read` on every node of the organisation). The page's own `usePermissions(need)` reads nothing more: the module answers it from the read the tree made in the same request.
+- **A page render, signed in**: three. The render fetches `GET /api/resources` through `useRequestFetch()`, with the browser's cookie: the resources, then one read of the statements that answers whether each node is visible (`resource:read` on every node of the organisation). The page's own `usePermissions(need)` then reads the statements once more, in the render's own request. A resource's page adds the request of its panel, one read and one query, as in the browser.
 - **A gated action** (a build, a deployment, an upload, a secret or an object read): three. The resource, one read of the statements, then the read or the write.
 - **The tree in the browser** (`GET /api/resources`): two, as the render.
 - **Placing or removing a statement**: four, five for an assignment. The resource, the statements, the subject check, the stored role it names, the write.

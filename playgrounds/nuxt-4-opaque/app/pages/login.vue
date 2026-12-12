@@ -1,6 +1,4 @@
 <script setup lang="ts">
-const { refresh } = useUserSession();
-
 const username = ref("");
 const password = ref("");
 const pending = ref(false);
@@ -15,13 +13,13 @@ async function submit(event: Event) {
       method: "POST",
       body: { user: username.value, password: password.value },
     });
-    await refresh();
-    await navigateTo("/");
   } catch (failure) {
     error.value = toErrorMessage(failure);
-  } finally {
     pending.value = false;
+    return;
   }
+
+  await navigateTo("/", { external: true });
 }
 </script>
 

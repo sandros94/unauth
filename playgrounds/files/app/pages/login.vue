@@ -1,6 +1,4 @@
 <script setup lang="ts">
-const { refresh } = useUserSession();
-
 const name = ref(people[0]?.name ?? "");
 const password = ref("pw");
 const error = ref<string>();
@@ -17,8 +15,7 @@ async function signIn() {
     return;
   }
 
-  await refresh();
-  await navigateTo("/");
+  await navigateTo("/", { external: true });
 }
 </script>
 

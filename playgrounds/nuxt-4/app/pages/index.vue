@@ -13,6 +13,28 @@ const { data: posts, refresh } = await useAuthFetch("/api/posts", {
   default: () => [],
 });
 
+const notice = ref<string>();
+if (import.meta.client) {
+  let socket: WebSocket | undefined;
+  watch(
+    () => can({ permission: "post:read" }),
+    (canRead) => {
+      socket?.close();
+      socket = undefined;
+      if (!canRead) return;
+
+      socket = new WebSocket(`${location.origin.replace(/^http/, "ws")}/ws`);
+      socket.addEventListener("message", (event: MessageEvent<string>) => {
+        const { published }: PostNotice = JSON.parse(event.data);
+        notice.value = `“${published.title}” was just published.`;
+        void refresh();
+      });
+    },
+    { immediate: true },
+  );
+  onScopeDispose(() => socket?.close());
+}
+
 const title = ref("");
 const saving = ref(false);
 const draftError = ref<string>();
@@ -41,6 +63,7 @@ async function saveDraft() {
     <h1>Posts</h1>
     <p v-if="!loggedIn"><NuxtLink to="/login">Sign in</NuxtLink> to read the posts.</p>
     <template v-else-if="can({ permission: 'post:read' })">
+      <p role="status">{{ notice }}</p>
       <ul v-if="posts.length">
         <PostItem
           v-for="post in posts"

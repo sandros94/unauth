@@ -5,21 +5,6 @@ import { isPattern, isPermission, isRoleName, sortedUnique } from "../grammar.ts
 import { type GrantsHead, own, ownList, shapeError } from "./form.ts";
 import { readDefinitions, readTable } from "./validate.ts";
 
-/**
- * What of `sets` differs from `catalog`: the segments of the fingerprint that differ, the concrete
- * permissions the sets name that it does not declare, and the roles whose name no longer means the
- * same: a copy of a preset it no longer declares or declares with other entries, and a stored role
- * whose name it declares as a preset with other entries. A definition and a preset are compared as
- * sets of entries. `undefined` when every set was issued under the same segments as `catalog`, and
- * then nothing but the heads is read. Otherwise `pm`, `ps` and `sr` of every set are read whole,
- * and of a set without `pm` the names of `nt`, its concrete permissions being named there alone.
- * Neither the bases nor any entry is read, and a name in both `ps` and `sr` is not refused: no
- * read refuses it.
- *
- * @throws `ERR_AUTHZ_MALFORMED` (`grants`) for a `pm`, `ps` or `sr` read that is not in its form,
- * and, in a set without `pm`, an `nt` that is not an object or a name of it that is not a pattern,
- * a role name or a permission.
- */
 export function divergedOf(
   catalog: CompiledCatalog,
   sets: readonly GrantsHead[],

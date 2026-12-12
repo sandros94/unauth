@@ -1,12 +1,5 @@
 import { catalogInvalid } from "./errors.ts";
 
-/**
- * Closes the direct implications, declared and checked already, depth first on an explicit
- * stack, so no length of a chain exhausts the call stack: for each permission that implies any,
- * every permission it implies, transitively, itself left out. A cycle, a permission implying
- * itself included, is `ERR_AUTHZ_CATALOG_INVALID`: two permissions that imply each other are one
- * permission. The closure itself grows with the square of a chain's length.
- */
 export function closeImplications(
   direct: ReadonlyMap<string, ReadonlySet<string>>,
 ): Map<string, Set<string>> {

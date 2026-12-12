@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { loggedIn, refresh } = useUserSession();
+const { loggedIn } = useUserSession();
 
 const name = ref("");
 const password = ref("");
@@ -13,12 +13,13 @@ async function signIn() {
       method: "POST",
       body: { name: name.value, password: password.value },
     });
-    await refresh();
   } catch (error) {
     failure.value = toFailureMessage(error);
-  } finally {
     signingIn.value = false;
+    return;
   }
+
+  await navigateTo("/", { external: true });
 }
 </script>
 

@@ -12,13 +12,22 @@ export async function statementsOf(subject: string, options: { at: number }): Pr
   const { rows } = await db.sql<{
     rows: StatementRow[];
   }>`SELECT kind, subject, value, place, expires_at FROM statements WHERE subject = ${subject} AND (expires_at IS NULL OR expires_at > ${options.at})`;
-  return rows.map((row) => ({
-    kind: row.kind,
-    subject: row.subject,
-    value: row.value,
-    place: row.place,
-    ...(row.expires_at === null ? {} : { expiresAt: row.expires_at }),
-  }));
+  return rows.map(toStatement);
+}
+
+export async function statementsOfEach(
+  subjects: readonly string[],
+  options: { at: number },
+): Promise<Map<string, Statement[]>> {
+  const db = await useDB();
+  const { rows } = await db.sql<{
+    rows: StatementRow[];
+  }>`SELECT kind, subject, value, place, expires_at FROM statements WHERE subject IN (SELECT value FROM json_each(${JSON.stringify(subjects)})) AND (expires_at IS NULL OR expires_at > ${options.at})`;
+
+  const bySubject = new Map<string, Statement[]>(subjects.map((subject) => [subject, []]));
+  for (const row of rows) bySubject.get(row.subject)?.push(toStatement(row));
+
+  return bySubject;
 }
 
 export async function listRoles(subject: string, options: { at: number }): Promise<string[]> {
@@ -68,4 +77,14 @@ interface StatementRow {
   value: string;
   place: string;
   expires_at: number | null;
+}
+
+function toStatement(row: StatementRow): Statement {
+  return {
+    kind: row.kind,
+    subject: row.subject,
+    value: row.value,
+    place: row.place,
+    ...(row.expires_at === null ? {} : { expiresAt: row.expires_at }),
+  };
 }

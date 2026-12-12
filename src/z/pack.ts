@@ -4,22 +4,6 @@ import { catalogInvalid } from "./_internal/errors.ts";
 import type { Catalog } from "./catalog.ts";
 import type { PackedCatalog } from "./unpack.ts";
 
-/**
- * A catalog and its compiled form as plain data, for a build to write into a module it generates,
- * so that no cold start checks and compiles the catalog again: the runtime unpacks it. It
- * survives `JSON.stringify` and `JSON.parse` unchanged.
- *
- * What it returns is trusted as given when it is unpacked: write it where only the build writes,
- * never where a value from outside can take its place. Its names are plain strings. Written as a
- * literal, they become the types `unpackCatalog` gives back.
- *
- * @throws `ERR_AUTHZ_CATALOG_INVALID` for a catalog that breaks a rule, or whose fingerprint is
- * not the one its data gives.
- *
- * @example
- * const packed = packCatalog(catalog);
- * await writeFile(target, `export const packed = ${JSON.stringify(packed)} as const;\n`);
- */
 export function packCatalog(catalog: Catalog): PackedCatalog {
   const compiled = compiledOf(catalog);
   const data = readCatalogData(catalog.data);

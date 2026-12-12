@@ -6,11 +6,6 @@ import { type RoleBreak, entryMalformed, referenceBreak } from "../roles.ts";
 import type { ReadStatement } from "../statements.ts";
 import { isLive } from "../time.ts";
 
-/**
- * Who grants are issued for, where, when and how. `subject` tells the statements about it from
- * those about its groups, `bases` are canonical keys that fit the catalog, `copies` whether presets
- * travel as copies or by name.
- */
 export interface IssueInput {
   readonly subject: string;
   readonly bases: readonly string[];
@@ -18,24 +13,6 @@ export interface IssueInput {
   readonly copies: boolean;
 }
 
-/**
- * Writes the grants of a subject from the statements that apply to it, as the model issues them:
- * those live at `time`, on the chain of a base or under one, each at its own place and as written,
- * inert ones included. Only an assignment of a role that cannot be resolved is left out: a role
- * that is neither a preset nor in `stored`, one that references such a role, with or without `-`,
- * directly or through others, and one on a cycle of references. Roles are frozen at issue, so no
- * later read would resolve it either. A role that resolves but gives nothing is kept. Roles are
- * resolved only to tell that: the definitions of every role assigned, and of every role those
- * reference, are written as they are, a stored role in `sr` and a preset in `ps` when
- * presets travel as copies. With a definition and a concrete permission named, `pm` holds every
- * concrete permission once, and entries and definitions name each by its position. Each group, any
- * subject but `subject`, with an exclusion kept gets a bundle, numbered by the byte order of the
- * groups. Tables, definitions, entries and items are sorted, so the same input writes the same
- * object.
- *
- * @throws `ERR_AUTHZ_MALFORMED` (`entry`) for a stored role assigned, or reached from one, whose
- * entry is not in its form.
- */
 export function issueSet(
   catalog: CompiledCatalog,
   stored: ReadonlyMap<string, StoredRole>,
@@ -123,12 +100,6 @@ type Member = "a" | "d" | "x";
 
 const MEMBERS = { allow: "a", assign: "a", deny: "d", exclude: "x" } as const;
 
-/**
- * The definitions to write, entries as written in the role, sorted by bytes, each once: of every
- * role in `assigned` and every role they reference, directly or through others. A name that is a
- * preset is the preset, written in `ps` with `copies` and not at all without. A name that is
- * neither a preset nor in `stored` has no definition to write.
- */
 function definitionsOf(
   catalog: CompiledCatalog,
   stored: ReadonlyMap<string, StoredRole>,
@@ -167,7 +138,6 @@ function unprefixed(entry: string): string {
   return entry.startsWith("-") ? entry.slice(1) : entry;
 }
 
-/** The bases once each, sorted, a base under another one left out: it adds nothing. */
 function widest(bases: readonly string[]): string[] {
   const unique = sortedUnique(bases);
   return unique.filter((base) => !unique.some((other) => other !== base && covers(other, base)));

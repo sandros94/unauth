@@ -1,8 +1,15 @@
-/**
- * The SHA-256 digest of `data` (FIPS 180-4), computed synchronously: Web Crypto only offers the
- * digest as a promise.
- */
-export function sha256(data: Uint8Array): Uint8Array {
+type NativeHash = (algorithm: "sha256", text: string, outputEncoding: "buffer") => Uint8Array;
+
+const nativeHash = (
+  globalThis as {
+    process?: { getBuiltinModule?: (id: "crypto") => { hash?: NativeHash } | undefined };
+  }
+).process?.getBuiltinModule?.("crypto")?.hash;
+
+export function sha256(text: string): Uint8Array {
+  if (nativeHash) return nativeHash("sha256", text, "buffer");
+
+  const data = new TextEncoder().encode(text);
   const length = data.length;
   const blocks = Math.ceil((length + 9) / 64);
   const padded = new Uint8Array(blocks * 64);

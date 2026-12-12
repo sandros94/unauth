@@ -18,38 +18,14 @@ import {
   shapeError,
 } from "./form.ts";
 
-/** An item of grants in the shape of a statement without its subject. */
 type GrantsBy = Omit<Statement, "subject">;
 
-/** Who asks of one set of grants: one declared, concrete permission, at a place that fits, at one time. */
 export interface AskedOfGrants {
   readonly permission: string;
   readonly place: string;
   readonly time: number;
 }
 
-/**
- * Answers one permission from one set of grants at a place one of its bases covers, as the model's
- * `read`, reading only what the question looks up: under the spellings of what blocks the
- * permission, the denies; of what takes out what satisfies it, the exclusions; of what satisfies
- * it, what is given; then the roles named in `ps`, then in `sr`, then the presets of the catalog,
- * in that order, each resolved only once one of its items applies. A permission is looked up by its
- * position where the set holds `pm`. Every item of an entry looked up is checked, ended or not,
- * whatever the answer. Of `pl`, only the places those items point at are read, each checked to be
- * a string and only compared with the keys of the chain of the target: a place in another spelling
- * covers nothing. A live deny at a covering place denies; else a live given value at a covering
- * place allows when one of the permissions it gives satisfies the question and no live exclusion
- * between its place and the target, of no bundle or of its own, takes that permission out. A role name is found in `ps`, then in `sr`, then among the
- * presets of the catalog in force, and gives nothing when it is in none. Where the second segment
- * of `ct` is the catalog's, a copy of a preset the catalog declares is read as that preset,
- * resolved already, and its definition is not read.
- *
- * @throws `ERR_AUTHZ_MALFORMED` (`grants`) for what it reads that is not in its form: `nt`, `pm`,
- * `ps` or `sr` of another type, `pl` of another type where an item names a place, a place such an
- * item points at that is not a string, a name an entry is found under that is not a role name,
- * an entry or an item looked up, the permission looked up twice in `pm`, a definition resolved. A
- * name in both `ps` and `sr` is read as the copy.
- */
 export function readSet(
   catalog: CompiledCatalog,
   head: GrantsHead,
@@ -131,10 +107,6 @@ export function readSet(
   return { allowed: false };
 }
 
-/**
- * The role names whose entries a read tries: those of `ps`, then of `sr`, then the presets of the
- * catalog, each once. Their form is checked once an entry is found under one.
- */
 function roleNames(
   catalog: CompiledCatalog,
   ps: Record<string, unknown> | undefined,
@@ -143,12 +115,6 @@ function roleNames(
   return new Set([...Object.keys(ps ?? {}), ...Object.keys(sr ?? {}), ...catalog.presets.keys()]);
 }
 
-/**
- * The places of `pl` an item points at, read one at a time: `"/"` for no index. A place is checked
- * to be a string and nothing more, so one in another spelling of a key is returned as `pl` holds
- * it. An index `pl` does not hold is malformed, and so are a `pl` that is not a list and a place
- * that is not a string.
- */
 function placesOf(grants: Record<string, unknown>): PlaceOf {
   return (index, item) => {
     if (index === undefined) return "/";
@@ -160,7 +126,6 @@ function placesOf(grants: Record<string, unknown>): PlaceOf {
   };
 }
 
-/** Every item of a checked entry, by member, each place found by `placeOf`. */
 function readEntry(entry: Record<string, unknown>, placeOf: PlaceOf): EntryRead {
   return {
     a: readItems(entry, "a", placeOf),
@@ -171,12 +136,6 @@ function readEntry(entry: Record<string, unknown>, placeOf: PlaceOf): EntryRead 
 
 type EntryRead = Record<"a" | "d" | "x", GrantsItemRead[]>;
 
-/**
- * Where a read finds a role by name: a copy in `ps`, then a stored role in `sr`, each definition
- * read once it is asked for, then a preset of the catalog in force. With `samePresets`, the
- * presets of issue are the catalog's, so a copy of a preset the catalog declares is that preset,
- * already resolved, and the copy is not read.
- */
 function definitionsOf(
   catalog: CompiledCatalog,
   tables: {
@@ -209,10 +168,6 @@ function definitionsOf(
   };
 }
 
-/**
- * The position in `pm` of each concrete permission of `values`, read in one pass. A permission
- * found twice is malformed: an entry under either position would be missed.
- */
 function positionsOf(
   pm: readonly unknown[],
   blocks: ReadonlySet<string>,
@@ -229,7 +184,6 @@ function positionsOf(
   return out;
 }
 
-/** The spellings of `permissions`, each once, in their order: the permission itself first. */
 function spelled(permissions: Iterable<string>): Set<string> {
   const out = new Set<string>();
   for (const permission of permissions) for (const value of spellings(permission)) out.add(value);

@@ -1,17 +1,9 @@
-/** A role entry split into its parts: whether it excludes, and what it names. */
 export interface EntryParts {
-  /** Written with the `-` prefix. */
   exclude: boolean;
-  /** `pattern` for `*` or anything holding `:`, `role` for anything else. */
   kind: "pattern" | "role";
-  /** The entry without its prefix: a pattern, or a role name. */
   name: string;
 }
 
-/**
- * Whether `value` is a token, a resource, an action or a level: a lowercase ASCII letter, then any
- * number of lowercase letters, digits, `-` or `_`.
- */
 export function isToken(value: unknown): value is string {
   if (typeof value !== "string" || value.length === 0) return false;
   if (!TOKEN_START[value.charCodeAt(0)]) return false;
@@ -21,11 +13,6 @@ export function isToken(value: unknown): value is string {
   return true;
 }
 
-/**
- * Whether `value` is a role name: ASCII letters of either case, digits, `-` and `_`, of any length.
- * It never starts with `-`, which marks an exclusion, and is never made of digits alone, which is
- * how grants write a position. Two names are one role only when they are the same bytes.
- */
 export function isRoleName(value: unknown): value is string {
   if (typeof value !== "string" || value.length === 0) return false;
   if (value.charCodeAt(0) === DASH) return false;
@@ -38,14 +25,12 @@ export function isRoleName(value: unknown): value is string {
   return !digitsAlone;
 }
 
-/** Whether `value` is a concrete permission: two tokens joined by `:`. */
 export function isPermission(value: unknown): value is string {
   if (typeof value !== "string") return false;
   const colon = value.indexOf(":");
   return colon > 0 && isToken(value.slice(0, colon)) && isToken(value.slice(colon + 1));
 }
 
-/** Whether `value` is a pattern: a permission, `resource:*`, `*:action` or `*`. Never `*:*`. */
 export function isPattern(value: unknown): value is string {
   if (value === "*") return true;
   if (typeof value !== "string") return false;
@@ -57,10 +42,6 @@ export function isPattern(value: unknown): value is string {
   return isToken(resource) && (action === "*" || isToken(action));
 }
 
-/**
- * Reads a role entry: the `-` prefix first, then `*` or a value holding `:` is a pattern, anything
- * else a role name. `undefined` when the entry, or what follows `-`, does not match its grammar.
- */
 export function readEntry(entry: unknown): EntryParts | undefined {
   if (typeof entry !== "string") return undefined;
   const exclude = entry.startsWith("-");
@@ -71,10 +52,6 @@ export function readEntry(entry: unknown): EntryParts | undefined {
   return isRoleName(name) ? { exclude, kind: "role", name } : undefined;
 }
 
-/**
- * Orders two strings by the bytes of their UTF-8 encoding, which is the order of their code
- * points: never by a language's collation.
- */
 export function compareBytes(a: string, b: string): number {
   const length = Math.min(a.length, b.length);
   for (let index = 0; index < length; index++) {
@@ -86,7 +63,6 @@ export function compareBytes(a: string, b: string): number {
   return a.length === b.length ? 0 : a.length < b.length ? -1 : 1;
 }
 
-/** The values once each, ordered by {@link compareBytes}. */
 export function sortedUnique(values: Iterable<string>): string[] {
   return [...new Set(values)].toSorted(compareBytes);
 }

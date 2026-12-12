@@ -64,13 +64,11 @@ The payload of a signed-in render holds the user twice, once in each module's st
 
 ## Signing in and out in the browser
 
-The module's browser state is filled at server render, from `user`. With `session.kind: "external"` a sign-in or a sign-out happens in `nuxt-auth-utils`, so the page tells the module with `usePermissions().refresh()`. It fetches the module's whole state again, then asks what the mounted needs still lack:
+The module's browser state is filled at server render, from `user`. With `session.kind: "external"` a sign-out happens in `nuxt-auth-utils`, so the page tells the module with `usePermissions().refresh()`. It fetches the module's whole state again, then asks what the mounted needs still lack:
 
-- **Sign-in**: `POST /auth/login`, `refresh()` of the permissions (`GET /api/_unauth/session`, then `POST /api/_unauth/answers`), `fetch()` of `nuxt-auth-utils` (`GET /api/_auth/session`), then on the posts page `POST /api/_unauth/answers` for its questions and the posts. Six requests, with no page load. The permissions come first, so the signed-in view appears with its answers.
+- **Sign-in**: `POST /auth/login`, then a full page load of `/` (`navigateTo("/", { external: true })`). Two requests: the render answers every question, and it and its `/api/posts` request each read the statements once.
 - **Sign-out**: `clear()` of `nuxt-auth-utils` (`DELETE /api/_auth/session`), then `refresh()` (`GET /api/_unauth/session`). Two requests, no query. The page empties what it loaded for the person who left.
 - **A role change of the signed-in user**: the same `refresh()`. Two requests where a session of the module needs one, since the module cannot tell that the user stayed the same.
-
-A full page load after `POST /auth/login` (`navigateTo("/", { external: true })`) is the cheaper sign-in: two requests and three queries, the render answering everything from one read of the statements. Which one to use is the application's choice.
 
 ## Where the two modules got in each other's way
 

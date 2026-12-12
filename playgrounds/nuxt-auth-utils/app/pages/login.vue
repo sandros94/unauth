@@ -1,7 +1,4 @@
 <script setup lang="ts">
-const { fetch: fetchSession } = useUserSession();
-const { refresh: refreshPermissions } = usePermissions();
-
 const name = ref("");
 const password = ref("");
 const pending = ref(false);
@@ -15,14 +12,13 @@ async function signIn() {
       method: "POST",
       body: { name: name.value, password: password.value },
     });
-    await refreshPermissions();
-    await fetchSession();
-    await navigateTo("/");
   } catch (failure) {
     error.value = toErrorMessage(failure);
-  } finally {
     pending.value = false;
+    return;
   }
+
+  await navigateTo("/", { external: true });
 }
 </script>
 

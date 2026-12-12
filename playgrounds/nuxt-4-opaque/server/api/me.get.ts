@@ -38,7 +38,8 @@ export default defineEventHandler(async (event) => {
 
   return {
     session: current.id,
-    ...current.data.user,
+    id: current.data.user.id,
+    name: current.data.user.name,
     signedInAt: current.data.signedInAt,
     memberSince: current.user.createdAt,
     identities: current.user.identities,

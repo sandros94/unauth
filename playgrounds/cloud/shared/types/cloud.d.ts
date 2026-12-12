@@ -1,9 +1,3 @@
-declare module "nuxt/schema" {
-  interface RequestEventContext {
-    cloud?: CloudContext;
-  }
-}
-
 export type ResourceKind = "org" | "folder" | "project" | "bucket" | "service" | "secret";
 
 export interface Resource {
@@ -11,8 +5,4 @@ export interface Resource {
   kind: ResourceKind;
   name: string;
   place: string;
-}
-
-export interface CloudContext {
-  resources(): Promise<Resource[]>;
 }

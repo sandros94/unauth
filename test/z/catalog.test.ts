@@ -1,4 +1,4 @@
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { compiledOf } from "../../src/z/_internal/compiled.ts";
 import {
   assertPattern,
@@ -12,7 +12,6 @@ import {
   spellings,
   wanted,
 } from "../../src/z/_internal/permissions.ts";
-import { sha256 } from "../../src/z/_internal/sha256.ts";
 import { assertTime, clockSeconds, isLive } from "../../src/z/_internal/time.ts";
 import { isUnauthError } from "../../src/error.ts";
 import {
@@ -129,11 +128,26 @@ describe("defineCatalog fingerprint", () => {
     expect(new Set([a.fingerprint, b.fingerprint, c.fingerprint]).size).toBe(3);
   });
 
-  it("computes SHA-256 synchronously as Web Crypto does", async () => {
-    for (const length of [0, 1, 55, 56, 63, 64, 65, 119, 120, 1000]) {
-      const data = Uint8Array.from({ length }, (_, index) => (index * 31 + 7) & 255);
-      const expected = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
-      expect(sha256(data)).toEqual(expected);
+  it.each([
+    ["the runtime's native hash", true],
+    ["the portable implementation", false],
+  ])("computes SHA-256 synchronously as Web Crypto does, with %s", async (path, native) => {
+    vi.resetModules();
+    const builtin = vi.spyOn(process, "getBuiltinModule");
+    if (!native) builtin.mockReturnValue(undefined);
+    const { sha256 } = await import("../../src/z/_internal/sha256.ts");
+    expect(builtin).toHaveBeenCalledWith("crypto");
+    builtin.mockRestore();
+
+    const texts = [0, 1, 55, 56, 63, 64, 65, 119, 120, 1000].map((length) =>
+      Array.from({ length }, (_, index) => String.fromCharCode(32 + ((index * 31 + 7) % 95))).join(
+        "",
+      ),
+    );
+    for (const text of [...texts, "/org=caf\u00e9", "/team=\u{1F680}"]) {
+      const bytes = new TextEncoder().encode(text);
+      const expected = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+      expect(new Uint8Array(sha256(text))).toEqual(expected);
     }
   });
 });

@@ -5,39 +5,24 @@ import type { RoleReader } from "./roles.ts";
 import type { ReadStatement } from "./statements.ts";
 import { isLive } from "./time.ts";
 
-/** What every decision reads: the catalog, the stored roles and the statements, read once. */
 export interface DecisionSource {
   readonly catalog: CompiledCatalog;
   readonly roles: RoleReader;
   readonly statements: readonly ReadStatement[];
 }
 
-/**
- * Who asks, where and when. `subject` tells the statements about the asker itself from those about
- * its groups, `place` is a canonical key that fits the catalog, `time` a time in seconds.
- */
 export interface Asked {
   readonly subject: string;
   readonly place: string;
   readonly time: number;
 }
 
-/** The answer for one permission: the statement that decided, absent when nothing gave it. */
 export interface Ruling {
   readonly permission: string;
   readonly allowed: boolean;
   readonly by?: ReadStatement;
 }
 
-/**
- * Decides one declared, concrete permission from the statements, as the model's `decide`: a live
- * deny on the chain that blocks it denies, whatever else its subject holds; else what allows and
- * assignments give, walked from the root down with exclusions taken out at each place, allows when
- * the permission or one implying it is left. Every statement applies: one about `subject` is the
- * asker's own, any other a group's. Statements off the chain or ended at `time` are skipped. An
- * inert statement needs no filter: one on the chain of a place that fits fits too, and one that
- * names nothing declared gives, removes and blocks nothing.
- */
 export function decidePermission(
   source: DecisionSource,
   asked: Asked & { readonly permission: string },
@@ -50,10 +35,6 @@ export function decidePermission(
   return by ? { permission, allowed: true, by } : { permission, allowed: false };
 }
 
-/**
- * Whether `statement` is a deny that blocks `permission`: what its pattern expands to holds the
- * permission or one the permission implies. Says nothing of its subject, place or time.
- */
 export function blocks(
   catalog: CompiledCatalog,
   statement: ReadStatement,
@@ -65,7 +46,6 @@ export function blocks(
   return false;
 }
 
-/** The statements live at `time` on the chain of `place`. */
 function relevantTo(statements: readonly ReadStatement[], asked: Asked): ReadStatement[] {
   const chain = new Set(chainOf(asked.place));
   return statements.filter(
@@ -123,7 +103,6 @@ function givenBy(
   return undefined;
 }
 
-/** The permissions of `given` that are in `satisfying`, in the order of `given`. */
 function satisfiedBy(given: ReadonlySet<string>, satisfying: ReadonlySet<string>): string[] {
   const found = [...satisfying].filter((permission) => given.has(permission));
   if (found.length < 2) return found;

@@ -6,10 +6,6 @@ import { closeImplications } from "./implications.ts";
 import { resolvePresets } from "./presets.ts";
 import { compileStructure } from "./structure.ts";
 
-/**
- * Checks catalog data, checked for shape already, against every rule on catalogs and compiles it.
- * Throws `ERR_AUTHZ_CATALOG_INVALID` naming the first rule broken.
- */
 export function compileCatalog(data: PlainCatalogData): CompiledCatalog {
   const permissions = new Set<string>();
   for (const permission of data.permissions) {
@@ -42,13 +38,6 @@ const MESSAGES = {
   implication: "An implication names a permission the catalog does not declare.",
 } as const;
 
-/**
- * A frozen copy of `input` when it is catalog data in shape: a plain object holding only the four
- * members the model defines, each list a list of strings and each map a plain object. Absent
- * `permissions` reads as none. Anything else is `ERR_AUTHZ_CATALOG_INVALID` (`shape`), with `at`
- * naming a member the model does not define. The values themselves are checked when the copy is
- * compiled.
- */
 export function readCatalogData(input: unknown): PlainCatalogData {
   const data = plainObject(input, "catalog");
   for (const member of Object.keys(data)) {

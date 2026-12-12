@@ -3,13 +3,6 @@ import type { PlainCatalogData } from "./compiled.ts";
 import { compareBytes, sortedUnique } from "./grammar.ts";
 import { sha256 } from "./sha256.ts";
 
-/**
- * The two texts the fingerprint hashes, one per segment: the catalog data restricted to
- * `permissions`, `implies` and `places`, then to `presets`. Every member that declares nothing is
- * left out at every depth, every list sorted by bytes with each value once, every object's members
- * sorted by name, written as JSON with no whitespace, `{}` when nothing is left. `places: false`
- * declares that there are no places and a preset with no entries declares a role, so both are kept.
- */
 export function canonicalSegments(data: PlainCatalogData): [declares: string, presets: string] {
   const declares: [string, string][] = [];
   const permissions = writeList(data.permissions);
@@ -25,17 +18,12 @@ export function canonicalSegments(data: PlainCatalogData): [declares: string, pr
   return [writeObject(declares) ?? "{}", presets ? `{"presets":${presets}}` : "{}"];
 }
 
-/**
- * The fingerprint of catalog data, `<declares>.<presets>`, 23 characters: per text of
- * {@link canonicalSegments}, the first 8 octets of SHA-256 over its UTF-8 octets, base64url
- * without padding.
- */
 export function catalogFingerprint(data: PlainCatalogData): string {
   return canonicalSegments(data).map(segmentOf).join(".");
 }
 
 function segmentOf(text: string): string {
-  return base64UrlStringify(sha256(new TextEncoder().encode(text)).subarray(0, 8));
+  return base64UrlStringify(sha256(text).subarray(0, 8));
 }
 
 function writeList(values: readonly string[]): string | undefined {

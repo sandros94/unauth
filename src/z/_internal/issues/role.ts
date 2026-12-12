@@ -8,15 +8,6 @@ import { issueOf } from "./issue.ts";
 import { expand } from "../permissions.ts";
 import { entryMalformed, isBreak, readerOver } from "../roles.ts";
 
-/**
- * Every problem of a stored role being validated against the catalog and `roles`, the stored roles
- * it may reference, as the model's validation refuses it: its form first, the name then each
- * entry, then, entry by entry, an unknown permission, a reference to a role that is neither a
- * preset nor among `roles`, directly or through the roles referenced, and a cycle. A role of the
- * same name among `roles` is the one being edited, read as replaced. A name that is not a role
- * name can be referenced by no role, so its references are followed as those of a role nobody
- * names.
- */
 export function roleIssues(
   catalog: CompiledCatalog,
   role: unknown,
@@ -46,11 +37,6 @@ export function roleIssues(
   return [...form, ...found];
 }
 
-/**
- * Why a reference of the role `name` to `reference` makes it give nothing, `undefined` when it
- * does not. The roles it may reach are `roles` without the one it replaces, and in its place a role
- * that references itself, so that reaching `name` again reads as the cycle it is.
- */
 function referenceCheck(
   catalog: CompiledCatalog,
   name: unknown,

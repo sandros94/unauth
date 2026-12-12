@@ -6,49 +6,25 @@ import { malformed, roleInvalid } from "./errors.ts";
 import { type EntryParts, readEntry } from "./grammar.ts";
 import { expand, implying, removed } from "./permissions.ts";
 
-/**
- * Why a role gives nothing: it, or a role it references, names a role that is neither a preset
- * nor handed in (`reference`), or references loop back to a role being resolved (`cycle`). `role`
- * is the role holding the entry, `reference` the name it holds.
- */
 export interface RoleBreak {
   readonly reason: "reference" | "cycle";
   readonly role: string;
   readonly reference: string;
 }
 
-/** A role that gives nothing and withholds nothing. */
 export const NO_ROLE: ResolvedRole = Object.freeze({
   gives: new Set<string>(),
   withholds: new Set<string>(),
 });
 
-/**
- * What a walk answers for a name an entry references: the role it resolves to, the break that makes
- * the holder give nothing, or a definition to resolve first.
- */
 export type Referred<TNode> = ResolvedRole | RoleBreak | { readonly descend: TNode };
 
-/**
- * How {@link walkRoles} reads definitions. `open` reads a definition's entries when its
- * resolution starts, `refer` answers for a name one of them references, `close` receives what a
- * definition resolved to, a break included, once it is done.
- */
 export interface RoleWalk<TNode> {
   open(node: TNode): readonly EntryParts[];
   refer(name: string, holder: TNode): Referred<TNode>;
   close(node: TNode, result: ResolvedRole | RoleBreak): void;
 }
 
-/**
- * Resolves `root` to `gives` and `withholds`, wildcards expanded against the catalog: what the
- * referenced roles give, less what they withhold that the entries do not name themselves, plus
- * what the entries include, less what they exclude. An exclusion of a permission reaches every
- * permission that implies it, and an unknown permission is inert. Entries are read in order, and a
- * definition `refer` descends into is resolved before the next entry, on an explicit stack, so no
- * depth of references exhausts the call stack. The first break met ends the holder, and every role
- * waiting on it, with that same break.
- */
 export function walkRoles<TNode>(
   catalog: CompiledCatalog,
   root: TNode,
@@ -97,49 +73,23 @@ export function walkRoles<TNode>(
   }
 }
 
-/** Whether a resolution broke instead of resolving. */
 export function isBreak(value: ResolvedRole | RoleBreak): value is RoleBreak {
   return "reason" in value;
 }
 
-/** Reads role names against a source of definitions, failing closed. */
 export interface RoleReader {
-  /** Whether `name` names a role of the source. */
   exists(name: string): boolean;
-  /**
-   * What `name` gives. {@link NO_ROLE} when the source has no role of that name, or its role
-   * breaks: fails closed, never throws for stale data.
-   */
   resolve(name: string): ResolvedRole;
-  /** What a stored role resolves to, or why it gives nothing. */
   resolveStored(role: StoredRole): ResolvedRole | RoleBreak;
 }
 
-/**
- * Where a reader finds a role by name: one resolved already, a preset of the catalog, or a
- * definition it resolves itself. `undefined` for a role that does not exist.
- */
 export type RoleSource = (name: string) => ResolvedRole | StoredRole | undefined;
 
-/**
- * A {@link RoleReader} over the presets and the stored roles handed in. A name that is both a
- * preset and a stored role reads as the preset. Throws `ERR_AUTHZ_MALFORMED` for `roles` that is
- * not a list of stored roles, and, once a name is read, for a role of that name whose entries do
- * not match their grammar. `ERR_AUTHZ_ROLE_INVALID` (`duplicate`) for two stored roles of one
- * name.
- */
 export function roleReader(catalog: CompiledCatalog, roles: unknown): RoleReader {
   const byName = indexRoles(roles);
   return readerOver(catalog, (name) => catalog.presets.get(name) ?? byName.get(name));
 }
 
-/**
- * A {@link RoleReader} over `find`, the procedure of the model's role resolution on the catalog
- * in force. A reference that `find` does not know breaks the role, and so does one met again while
- * it is being resolved, so every role on a cycle and every role referencing one gives nothing.
- * Throws `ERR_AUTHZ_MALFORMED` once a definition whose entries do not match their grammar is read.
- * Results are memoized for the reader's life.
- */
 export function readerOver(catalog: CompiledCatalog, find: RoleSource): RoleReader {
   const memo = new Map<StoredRole, ResolvedRole | RoleBreak>();
   const visiting = new Set<StoredRole>();
@@ -182,7 +132,6 @@ export function readerOver(catalog: CompiledCatalog, find: RoleSource): RoleRead
   };
 }
 
-/** `ERR_AUTHZ_MALFORMED` (`entry`) for a role entry that does not match its grammar. */
 export function entryMalformed(entry: unknown): UnauthError<"ERR_AUTHZ_MALFORMED"> {
   return malformed("The role entry is not written in its one form.", {
     what: "entry",
@@ -190,14 +139,6 @@ export function entryMalformed(entry: unknown): UnauthError<"ERR_AUTHZ_MALFORMED
   });
 }
 
-/**
- * A {@link RoleReader} for a question, over the presets and the stored roles handed in, reading of
- * `roles` only what the question reads: each role's name, once a name is looked up, and a role's
- * shape and entries once it is read. A name that is both a preset and a stored role reads as the
- * preset, so no stored role of that name is read. Throws `ERR_AUTHZ_MALFORMED` (`roles`) for
- * `roles` that is not a list, and for a role read that is not in its shape,
- * `ERR_AUTHZ_ROLE_INVALID` (`duplicate`) for a name read that two stored roles hold.
- */
 export function askedRoleReader(catalog: CompiledCatalog, roles: unknown): RoleReader {
   if (roles !== undefined && !Array.isArray(roles)) throw rolesError(roles);
   const list: readonly unknown[] = roles ?? [];
@@ -219,16 +160,6 @@ export function askedRoleReader(catalog: CompiledCatalog, roles: unknown): RoleR
   return readerOver(catalog, (name) => catalog.presets.get(name) ?? stored(name));
 }
 
-/**
- * Whether `role` would break when resolved through `find`, and why, without resolving it: the
- * references alone are followed, depth first and in the order of the entries, each role's entries
- * read for their form before any of its references is followed, as a resolution reads them. The
- * first break met is the answer, the one a resolution gives. `checked` holds what is known of the
- * roles seen so far, for a caller that checks several roles over one source.
- *
- * @throws `ERR_AUTHZ_MALFORMED` (`entry`) for an entry of a role reached that does not match its
- * grammar.
- */
 export function referenceBreak(
   find: RoleSource,
   role: StoredRole,
@@ -272,11 +203,6 @@ export function referenceBreak(
   return undefined;
 }
 
-/**
- * The stored roles handed in, by name. `ERR_AUTHZ_MALFORMED` (`roles`) for a value that is not a
- * list of stored roles, `ERR_AUTHZ_ROLE_INVALID` (`duplicate`) for two of one name. Entries are
- * read where a role is.
- */
 export function indexRoles(roles: unknown): Map<string, StoredRole> {
   const byName = new Map<string, StoredRole>();
   if (roles === undefined) return byName;

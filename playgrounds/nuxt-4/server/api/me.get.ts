@@ -7,5 +7,5 @@ export default defineEventHandler(async (event) => {
     listRoles(user.id, { at: Date.now() / 1000 }),
   ]);
 
-  return { ...user, identities, roles };
+  return { id: user.id, name: user.name, identities, roles };
 });

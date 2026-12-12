@@ -1,10 +1,6 @@
 <script setup lang="ts">
-import type { RequestEventContext } from "nuxt/schema";
-
-const requestContext: RequestEventContext | undefined = useRequestEvent()?.context;
-const { data: home, refresh } = await useAccountData("home", () =>
-  requestContext?.files ? requestContext.files.home() : $fetch("/api/home"),
-);
+const requestFetch = useRequestFetch();
+const { data: home, refresh } = await useAccountData("home", () => requestFetch("/api/home"));
 
 const { org, admin } = useOrgPlaces();
 const { can } = await usePermissions(() => [
