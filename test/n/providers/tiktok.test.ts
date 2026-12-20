@@ -9,11 +9,12 @@ import {
 } from "../../../src/n/index.ts";
 import {
   type TikTokProfile,
+  type TikTokProviderConfig,
   defineTikTokHandler,
   defineTikTokProvider,
 } from "../../../src/n/providers/tiktok.ts";
 
-const secret = { clientId: "key-1", clientSecret: "secret-1" };
+const secret = { clientKey: "key-1", clientSecret: "secret-1" };
 
 const tiktokUser = {
   open_id: "723f24d7-e717-40f8-a2b6-cb8464cd23b4",
@@ -142,7 +143,50 @@ describe("TikTok", () => {
     expect(isUnauthError(error, "ERR_AUTHN_PROFILE_INVALID")).toBe(true);
   });
 
-  it("exposes a handler preset", () => {
+  it("expects `clientKey`, and takes `clientId` as a deprecated option", () => {
+    expectTypeOf<TikTokProviderConfig["clientKey"]>().toEqualTypeOf<string>();
+    expectTypeOf<TikTokProviderConfig["clientId"]>().toEqualTypeOf<string | undefined>();
+    // @ts-expect-error `clientKey` is required
+    const withoutKey: TikTokProviderConfig = { clientId: "id-1", clientSecret: "s" };
+    expect(authorizationQuery(defineTikTokProvider(withoutKey))).toMatchObject({
+      client_key: "id-1",
+    });
+  });
+
+  it("reads the deprecated `clientId` only when `clientKey` is empty", () => {
+    const fallback = authorizationQuery(
+      defineTikTokProvider({ clientKey: "", clientId: "id-1", clientSecret: "s" }),
+    );
+    expect(fallback).toMatchObject({ client_key: "id-1" });
+    expect(fallback).not.toHaveProperty("client_id");
+    const both = authorizationQuery(
+      defineTikTokProvider({ clientKey: "key-1", clientId: "id-1", clientSecret: "s" }),
+    );
+    expect(both).toMatchObject({ client_key: "key-1" });
+  });
+
+  it("refuses an empty client key", () => {
+    for (const named of [{ clientKey: "" }, { clientKey: "", clientId: "" }]) {
+      let error: unknown;
+      try {
+        defineTikTokProvider({ ...named, clientSecret: "s" });
+      } catch (thrown) {
+        error = thrown;
+      }
+      expect(isUnauthError(error, "ERR_UNAUTH_CONFIG_INVALID")).toBe(true);
+    }
+  });
+
+  it("exposes a handler preset that takes both names", () => {
     expect(defineTikTokHandler).toBeTypeOf("function");
+    expect(defineTikTokHandler.keys).toEqual([
+      "clientKey",
+      "clientId",
+      "clientSecret",
+      "scopes",
+      "authorizationParams",
+      "id",
+      "label",
+    ]);
   });
 });
