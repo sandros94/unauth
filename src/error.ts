@@ -28,7 +28,11 @@ export type KnownUnauthErrorCode =
   | "ERR_AUTHN_TOKEN_PURPOSE" // a one-time token was issued for another purpose
   | "ERR_AUTHN_TOKEN_USED" // a one-time token was already used
   // authz (`unauth/z`)
-  | "ERR_AUTHZ_CATALOG_INVALID"; // invalid declarations or an unprepared catalog
+  | "ERR_AUTHZ_CATALOG_INVALID" // invalid declarations or an unprepared catalog
+  | "ERR_AUTHZ_PERMISSION_UNKNOWN" // no declared permission matches the value
+  | "ERR_AUTHZ_QUESTION_INVALID" // a question needs one concrete permission
+  | "ERR_AUTHZ_PLACE_OUTSIDE" // a canonical key outside the declared structure
+  | "ERR_AUTHZ_MALFORMED"; // a defined field has no such spelling or shape
 
 /** An {@link UnauthError} `code`: a {@link KnownUnauthErrorCode}, or any code of the application's own. */
 export type UnauthErrorCode = KnownUnauthErrorCode | (string & {});
@@ -38,6 +42,10 @@ export type UnauthErrorCode = KnownUnauthErrorCode | (string & {});
  * usually the error underneath.
  */
 export interface UnauthErrorCauseMap {
+  ERR_AUTHZ_PERMISSION_UNKNOWN: { value: string };
+  ERR_AUTHZ_QUESTION_INVALID: { reason: "missing" | "wildcard" };
+  ERR_AUTHZ_PLACE_OUTSIDE: { place: string; level: string };
+  ERR_AUTHZ_MALFORMED: { field: "permission" | "place" | "level" | "value" };
   /** Which catalog rule failed and where in the declarations. */
   ERR_AUTHZ_CATALOG_INVALID: {
     reason:

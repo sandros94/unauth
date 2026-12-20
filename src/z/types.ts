@@ -1,6 +1,10 @@
 export type Resource = string;
 export type Action = string;
 export type Level = string;
+/** An unencoded identifier for a place segment. */
+export type Value = string;
+/** A canonical key, validated when the engine reads it. */
+export type PlaceKey = "/" | `/${Level}=${string}`;
 /** Two lowercase words separated by a colon. The catalog checks the full grammar. */
 export type Permission = `${Resource}:${Action}`;
 export type Pattern = Permission | `${Resource}:*` | `*:${Action}` | "*";
