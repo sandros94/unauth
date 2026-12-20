@@ -1,5 +1,6 @@
 import type { CacheDriver } from "../_internal/cache-driver.ts";
 import { isRecord } from "../_internal/shared.ts";
+import { hashOpaqueToken } from "../token/opaque-token.ts";
 
 type Awaitable<T> = T | Promise<T>;
 
@@ -16,27 +17,36 @@ export interface OpaqueSessionRecord<TData> {
   data: TData;
 }
 
-/** The times a store writes when a session is extended or moved under a new token. */
+/** The times a store writes when a session is extended. */
 export interface OpaqueSessionTimes {
   updatedAt: number;
   expiresAt: number | undefined;
 }
 
 /**
- * Where sessions live, keyed by the token the client holds, as the client holds it: whether the
- * store keeps the token, its hash or something else is the store's business, and so is the row
- * shape. Each verb is one statement on a SQL store; {@link kvSessionStore} builds them over a
- * key-value `CacheDriver`. A store that throws fails the call.
+ * Where sessions live. Each verb is handed the token as the client holds it, and the row shape is
+ * the store's business. A store SHOULD keep the token's hash (`hashOpaqueToken` of
+ * `unauth/token`), never the token: whoever reads the store then holds no session. Each verb is
+ * one statement on a SQL store; {@link kvSessionStore} builds them over a key-value
+ * `CacheDriver`. A store that throws fails the call.
  */
 export interface OpaqueSessionStore<TData> {
   /** The record under `token`, `null` for none. The session checks `expiresAt` itself. */
   find(token: string): Awaitable<OpaqueSessionRecord<TData> | null>;
   /** Stores `record` under `token`, replacing what was there. */
   save(token: string, record: OpaqueSessionRecord<TData>): Awaitable<void>;
+  /**
+   * Writes `record` over the session under `token`. `false` when there is none, and nothing is
+   * stored then: a session removed or moved under another token since it was read never comes back.
+   */
+  update(token: string, record: OpaqueSessionRecord<TData>): Awaitable<boolean>;
   /** Moves the end of the session under `token`; `false` when there is none to move. */
   touch(token: string, times: OpaqueSessionTimes): Awaitable<boolean>;
-  /** Moves the session from `from` to `to`, `from` naming nothing after; `false` when there is none. */
-  rekey(from: string, to: string, times: OpaqueSessionTimes): Awaitable<boolean>;
+  /**
+   * Moves the session from `from` to `to` and writes `record` over it, its data included: `from`
+   * names nothing after. `false` when there is none, and nothing is stored then.
+   */
+  rekey(from: string, to: string, record: OpaqueSessionRecord<TData>): Awaitable<boolean>;
   /** Removes the session under `token`; nothing there is no error. */
   delete(token: string): Awaitable<void>;
 }
@@ -49,43 +59,53 @@ export interface KvSessionStoreOptions {
 
 /**
  * An {@link OpaqueSessionStore} over a key-value {@link CacheDriver} (an ocache storage, a KV
- * namespace, Redis, memory): one entry per token, the token as the key after `prefix`, the record
- * as the value, the driver's `ttl` hint set to the record's end. `touch` and `rekey` are a read and
- * a write; the driver's own consistency decides what a concurrent reader sees in between.
+ * namespace, Redis, memory): one entry per token, the SHA-256 of the token (`hashOpaqueToken`) as
+ * the key after `prefix`, the record as the value, the driver's `ttl` hint set to the record's
+ * end. The driver never sees a token. `update`, `touch` and `rekey` are a read and a write, and the
+ * driver's own consistency decides what happens in between: a session deleted between the two is
+ * written back. Where a deleted session must never return, write a store whose verbs are each one
+ * conditional statement.
  */
 export function kvSessionStore<TData>(
   driver: CacheDriver,
   options?: KvSessionStoreOptions,
 ): OpaqueSessionStore<TData> {
   const prefix = options?.prefix ?? "";
-  const key = (token: string) => `${prefix}${token}`;
-  const put = (token: string, record: OpaqueSessionRecord<TData>) => {
+  const keyOf = async (token: string) => `${prefix}${await hashOpaqueToken(token)}`;
+  const put = (key: string, record: OpaqueSessionRecord<TData>) => {
     const ttl =
       record.expiresAt === undefined
         ? undefined
         : Math.max(1, Math.ceil((record.expiresAt - Date.now()) / 1000));
-    return driver.set(key(token), record, ttl === undefined ? undefined : { ttl });
+    return driver.set(key, record, ttl === undefined ? undefined : { ttl });
   };
   return {
-    find: async (token) => readRecord<TData>(await driver.get(key(token))),
+    find: async (token) => readRecord<TData>(await driver.get(await keyOf(token))),
     save: async (token, record) => {
-      await put(token, record);
+      await put(await keyOf(token), record);
     },
-    touch: async (token, times) => {
-      const record = readRecord<TData>(await driver.get(key(token)));
-      if (!record) return false;
-      await put(token, { ...record, ...times });
+    update: async (token, record) => {
+      const key = await keyOf(token);
+      if (!readRecord<TData>(await driver.get(key))) return false;
+      await put(key, record);
       return true;
     },
-    rekey: async (from, to, times) => {
-      const record = readRecord<TData>(await driver.get(key(from)));
+    touch: async (token, times) => {
+      const key = await keyOf(token);
+      const record = readRecord<TData>(await driver.get(key));
       if (!record) return false;
-      await put(to, { ...record, ...times });
-      await driver.set(key(from), null);
+      await put(key, { ...record, ...times });
+      return true;
+    },
+    rekey: async (from, to, record) => {
+      const key = await keyOf(from);
+      if (!readRecord<TData>(await driver.get(key))) return false;
+      await put(await keyOf(to), record);
+      await driver.set(key, null);
       return true;
     },
     delete: async (token) => {
-      await driver.set(key(token), null);
+      await driver.set(await keyOf(token), null);
     },
   };
 }

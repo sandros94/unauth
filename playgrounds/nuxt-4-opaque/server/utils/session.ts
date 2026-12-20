@@ -1,6 +1,11 @@
 import { type RequestEvent, createError } from "nuxt/server";
 import { and, eq, gt, isNull, or } from "drizzle-orm";
-import { type OpaqueSession, type OpaqueSessionStore, defineOpaqueSession } from "unauth/session";
+import {
+  type OpaqueSession,
+  type OpaqueSessionRecord,
+  type OpaqueSessionStore,
+  defineOpaqueSession,
+} from "unauth/session";
 import { hashOpaqueToken } from "unauth/token";
 import { sessions } from "../db/schema";
 
@@ -36,6 +41,20 @@ export function drizzleSessionStore(event?: RequestEvent): OpaqueSessionStore<Se
       eq(sessions.tokenHash, tokenHash),
       or(isNull(sessions.expiresAt), gt(sessions.expiresAt, Date.now())),
     );
+  const write = async (token: string, record: OpaqueSessionRecord<SessionData>, next?: string) => {
+    const rows = await handle
+      .update(sessions)
+      .set({
+        tokenHash: next === undefined ? undefined : await hashOpaqueToken(next),
+        userId: record.data.userId,
+        data: record.data,
+        updatedAt: record.updatedAt,
+        expiresAt: record.expiresAt ?? null,
+      })
+      .where(live(await hashOpaqueToken(token)))
+      .returning({ id: sessions.id });
+    return rows.length > 0;
+  };
   return {
     find: async (token) => {
       const row = await handle.query.sessions.findFirst({
@@ -66,18 +85,8 @@ export function drizzleSessionStore(event?: RequestEvent): OpaqueSessionStore<Se
         .returning({ id: sessions.id });
       return moved.length > 0;
     },
-    rekey: async (from, to, times) => {
-      const moved = await handle
-        .update(sessions)
-        .set({
-          tokenHash: await hashOpaqueToken(to),
-          updatedAt: times.updatedAt,
-          expiresAt: times.expiresAt ?? null,
-        })
-        .where(live(await hashOpaqueToken(from)))
-        .returning({ id: sessions.id });
-      return moved.length > 0;
-    },
+    update: write,
+    rekey: (from, to, record) => write(from, record, to),
     delete: async (token) => {
       await handle.delete(sessions).where(eq(sessions.tokenHash, await hashOpaqueToken(token)));
     },

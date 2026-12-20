@@ -18,6 +18,7 @@ import {
   defineOpaqueSession,
   kvSessionStore,
 } from "../../src/session/index.ts";
+import { hashOpaqueToken } from "../../src/token/opaque-token.ts";
 
 interface Data {
   userId: string;
@@ -140,12 +141,48 @@ describe("defineOpaqueSession", () => {
       expiresAt: NOW + HOUR + 7 * DAY,
       data: { userId: "u1", name: "u1!" },
     });
-    expect(calls()).toEqual({ save: 2, find: 1 });
+    expect(calls()).toEqual({ save: 1, update: 1, find: 1 });
     expect((await session.record).data).toEqual({ userId: "u1", name: "u1!" });
     for (const junk of [null, [], "x", () => "x"]) {
       // @ts-expect-error -- not an update
       await expect(session.update(junk)).rejects.toThrow(TypeError);
     }
+  });
+
+  it("update on a session removed meanwhile throws ERR_SESSION_NONE and brings nothing back", async () => {
+    const { store, rows } = counted();
+    const sessions = defineOpaqueSession<Data>({ store, maxAge: "1h" });
+    const token = await sessions.issue({ userId: "u1" });
+    const cookie = `__Host-unauth=${token}`;
+    const slow = sessions.use(request({ cookie }));
+    await slow.record;
+    await sessions.use(request({ cookie })).clear();
+    expect(rows.size).toBe(0);
+
+    const thrown = await slow.update({ name: "late" }).catch((error: unknown) => error);
+    expect(isUnauthError(thrown, "ERR_SESSION_NONE")).toBe(true);
+    expect(isUnauthError(thrown) && thrown.status).toBe(401);
+    expect(rows.size).toBe(0);
+    expect((await slow.record).data).toBeUndefined();
+    expect((await sessions.use(request({ cookie })).record).data).toBeUndefined();
+  });
+
+  it("update on a session moved under a new token meanwhile throws ERR_SESSION_NONE: the old token stays dead", async () => {
+    const { store, rows } = counted();
+    const sessions = defineOpaqueSession<Data>({ store, maxAge: "1h" });
+    const token = await sessions.issue({ userId: "u1" });
+    const cookie = `__Host-unauth=${token}`;
+    const slow = sessions.use(request({ cookie }));
+    await slow.record;
+    const other = sessions.use(request({ cookie }));
+    await other.rotate();
+    const next = other.token!;
+
+    const thrown = await slow.update({ name: "late" }).catch((error: unknown) => error);
+    expect(isUnauthError(thrown, "ERR_SESSION_NONE")).toBe(true);
+    expect([...rows.keys()]).toEqual([next]);
+    expect(rows.get(next)?.data).toEqual({ userId: "u1" });
+    expect((await sessions.use(request({ cookie })).record).data).toBeUndefined();
   });
 
   it("a read extends an idle session once half the idle time passed, through touch alone", async () => {
@@ -295,6 +332,55 @@ describe("defineOpaqueSession", () => {
     expect(old.error?.cause).toEqual({ reason: "unknown" });
   });
 
+  it("rotate with an update merges it into the data in the same rekey, with no other write", async () => {
+    const { store, rows, calls } = counted();
+    const sessions = defineOpaqueSession<Data>({ store, maxAge: "30D", idle: "7D" });
+    const token = await sessions.issue({ userId: "u1", name: "old" });
+    const id = rows.get(token)?.id;
+    vi.setSystemTime(NOW + DAY);
+    const event = request({ cookie: `__Host-unauth=${token}` });
+    const session = sessions.use(event);
+    const written = {
+      id,
+      createdAt: NOW,
+      updatedAt: NOW + DAY,
+      expiresAt: NOW + 8 * DAY,
+      data: { userId: "u1", name: "new" },
+    };
+    expect(await session.rotate({ name: "new" })).toEqual(written);
+    const next = session.token!;
+    expect(calls()).toEqual({ save: 1, find: 1, rekey: 1 });
+    expect([...rows.keys()]).toEqual([next]);
+    expect(rows.get(next)).toEqual(written);
+    expect((await session.record).data).toEqual({ userId: "u1", name: "new" });
+    expect((await sessions.use(request({ cookie: `__Host-unauth=${next}` })).record).data).toEqual({
+      userId: "u1",
+      name: "new",
+    });
+
+    const again = await session.rotate((data) => ({ name: `${data?.name}er` }));
+    expect(again.data).toEqual({ userId: "u1", name: "newer" });
+    expect(rows.get(session.token!)?.data).toEqual({ userId: "u1", name: "newer" });
+    expect((await session.rotate(() => undefined)).data).toEqual({ userId: "u1", name: "newer" });
+    expect(calls()).toEqual({ save: 1, find: 2, rekey: 3 });
+  });
+
+  it("rotate with an update that is no plain object throws a TypeError and moves nothing", async () => {
+    const { store, rows, calls } = counted();
+    const sessions = defineOpaqueSession<Data>({ store, maxAge: "1h" });
+    const token = await sessions.issue({ userId: "u1" });
+    const event = request({ cookie: `__Host-unauth=${token}` });
+    const session = sessions.use(event);
+    for (const junk of [null, [], "x", () => "x"]) {
+      // @ts-expect-error -- not an update
+      await expect(session.rotate(junk)).rejects.toThrow(TypeError);
+    }
+    expect(calls()).toEqual({ save: 1, find: 1 });
+    expect([...rows.keys()]).toEqual([token]);
+    expect(session.token).toBe(token);
+    expect(event.res.headers.getSetCookie()).toEqual([]);
+  });
+
   it("rotate without a session, or on one gone meanwhile, throws ERR_SESSION_NONE", async () => {
     const { store, rows } = counted();
     const sessions = defineOpaqueSession<Data>({ store, maxAge: "1h" });
@@ -396,6 +482,7 @@ describe("defineOpaqueSession", () => {
     expect((await session.record).data).toEqual({ userId: "u1" });
     expect(seen.at(-1)).toBe(event);
     event.res.headers.set("x-tx", "1");
+    after.rows.set(token, structuredClone(before.rows.get(token)!));
     await session.update({ name: "in tx" });
     expect(before.rows.get(token)?.data).toEqual({ userId: "u1" });
     expect(after.rows.get(token)?.data).toEqual({ userId: "u1", name: "in tx" });
@@ -519,7 +606,7 @@ describe("defineOpaqueSession", () => {
     const event = request();
     await sessions.use(event).update({ userId: "u1" });
     const token = cookieValue(cookieLine(event));
-    expect(entries.get(`s:${token}`)?.ttl).toBe(3600);
+    expect(entries.get(`s:${await hashOpaqueToken(token)}`)?.ttl).toBe(3600);
     expect((await sessions.use(request({ cookie: `__Host-unauth=${token}` })).record).data).toEqual(
       {
         userId: "u1",
@@ -547,6 +634,10 @@ describe("defineOpaqueSession", () => {
       OpaqueSessionRecord<Data> | undefined
     >();
     expectTypeOf(await session.rotate()).toEqualTypeOf<OpaqueSessionRecord<Data>>();
+    expectTypeOf(await session.rotate({ name: "n" })).toEqualTypeOf<OpaqueSessionRecord<Data>>();
+    expectTypeOf<Parameters<OpaqueSession<Data>["rotate"]>[0]>().toEqualTypeOf<
+      Parameters<OpaqueSession<Data>["update"]>[0] | undefined
+    >();
     expectTypeOf(await session.clear()).toEqualTypeOf<OpaqueSessionNone>();
     expectTypeOf<Parameters<typeof sessions.use>[0]>().toEqualTypeOf<WebSessionEvent>();
     type AppEvent = { req: Request; context: { tx?: { name: string } } };
@@ -576,6 +667,12 @@ function counted() {
       tick("save");
       rows.set(token, structuredClone(record));
     },
+    update: (token, record) => {
+      tick("update");
+      if (!rows.has(token)) return false;
+      rows.set(token, structuredClone(record));
+      return true;
+    },
     touch: (token, times) => {
       tick("touch");
       const row = rows.get(token);
@@ -583,12 +680,10 @@ function counted() {
       rows.set(token, { ...row, ...times });
       return true;
     },
-    rekey: (from, to, times) => {
+    rekey: (from, to, record) => {
       tick("rekey");
-      const row = rows.get(from);
-      if (!row) return false;
-      rows.delete(from);
-      rows.set(to, { ...row, ...times });
+      if (!rows.delete(from)) return false;
+      rows.set(to, structuredClone(record));
       return true;
     },
     delete: (token) => {

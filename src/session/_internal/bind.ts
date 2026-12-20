@@ -122,6 +122,13 @@ function sessionOf<TData extends object>(
     binding.loaded = Promise.resolve(record);
     binding.error = undefined;
   };
+  const patchOf = (update: OpaqueSessionUpdate<TData> | undefined, data: TData | undefined) => {
+    const patch = typeof update === "function" ? update(data) : update;
+    if (patch !== undefined && !isRecord(patch)) {
+      throw new TypeError(`${prefix} A session update must be a plain object.`);
+    }
+    return patch;
+  };
   const deliver = (next: string, record: OpaqueSessionRecord<TData>) => {
     unjwtRethrown(() =>
       transport.write?.(next, { expiresAt: absoluteEndOf(settings, record.createdAt) }),
@@ -172,10 +179,7 @@ function sessionOf<TData extends object>(
     update: async (update: OpaqueSessionUpdate<TData>) => {
       writable("update");
       const current = await load();
-      const patch = typeof update === "function" ? update(current?.data) : update;
-      if (patch !== undefined && !isRecord(patch)) {
-        throw new TypeError(`${prefix} A session update must be a plain object.`);
-      }
+      const patch = patchOf(update, current?.data);
       const now = settings.now();
       const carried = token();
       if (current && carried !== undefined) {
@@ -184,7 +188,10 @@ function sessionOf<TData extends object>(
           ...timesAt(current, settings, now),
           data: { ...current.data, ...patch },
         };
-        await binding.store().save(carried, record);
+        if (!(await binding.store().update(carried, record))) {
+          settle(undefined);
+          throw noSessionError(prefix, "update");
+        }
         settle(record);
         return record;
       }
@@ -204,18 +211,22 @@ function sessionOf<TData extends object>(
       deliver(next, record);
       return record;
     },
-    rotate: async () => {
+    rotate: async (update?: OpaqueSessionUpdate<TData>) => {
       writable("update");
       const carried = token();
       const current = await load();
-      if (carried === undefined || !current) throw noSessionError(prefix);
+      if (carried === undefined || !current) throw noSessionError(prefix, "rotate");
+      const patch = patchOf(update, current.data);
       const { token: next } = await createOpaqueToken({ bytes: settings.bytes });
-      const times = timesAt(current, settings, settings.now());
-      if (!(await binding.store().rekey(carried, next, times))) {
+      const record = {
+        ...current,
+        ...timesAt(current, settings, settings.now()),
+        data: { ...current.data, ...patch },
+      };
+      if (!(await binding.store().rekey(carried, next, record))) {
         settle(undefined);
-        throw noSessionError(prefix);
+        throw noSessionError(prefix, "rotate");
       }
-      const record = { ...current, ...times };
       settle(record);
       deliver(next, record);
       return record;

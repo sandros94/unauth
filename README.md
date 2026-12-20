@@ -52,7 +52,7 @@ export async function useAuthSession(event: H3Event) {
 }
 ```
 
-An opaque session with `defineOpaqueSession`: the cookie carries a random token, a store of yours (five verbs over a table, or `kvSessionStore` over any `CacheDriver`) holds the session under it, so sessions can be listed and revoked. Unlike the JWE manager, whose data travels in the cookie, this one reads the store only when asked: `use()` is synchronous, `record` is a promise.
+An opaque session with `defineOpaqueSession`: the cookie carries a random token, a store of yours (six operations over a table, or `kvSessionStore` over any `CacheDriver`) holds the session under it, so sessions can be listed and revoked. Unlike the JWE manager, whose data travels in the cookie, this one reads the store only when asked: `use()` is synchronous, `record` is a promise.
 
 ```ts
 import type { H3Event } from "h3";
@@ -72,7 +72,7 @@ export async function useAuthSession(event: H3Event) {
 }
 ```
 
-`maxAge` is the absolute lifetime, `idle` ends a session left alone, either or both. `rotate()` moves a session under a new token, `issue(data)` mints one without a request, `sessionHeader: true` also reads a `Bearer` token. The store may be a function of the request event, so a session write joins the transaction the request opened. A route that queries the database anyway can skip the session read and filter on the carried `session.token` (hashed as the store hashes it) inside its own query; [`playgrounds/nuxt-4-opaque`](./playgrounds/nuxt-4-opaque) does both over drizzle.
+`maxAge` is the absolute lifetime, `idle` ends a session left alone, either or both. `rotate(patch?)` moves a session under a new token and can update its data in the same write. `issue(data)` mints a session without a request. `sessionHeader: true` also reads a `Bearer` token. A custom store uses `save` for creation and `update` for an existing record. Make `update`, `touch` and `rekey` conditional on a live row if revocation must win a concurrent write. `kvSessionStore` hashes token keys but cannot make a driver's separate read and write atomic. The store may be a function of the request event, so a session write joins the transaction the request opened. A route that queries the database anyway can skip the session read and filter on the carried `session.token` (hashed as the store hashes it) inside its own query; [`playgrounds/nuxt-4-opaque`](./playgrounds/nuxt-4-opaque) does both over drizzle.
 
 The full versions, with lifetimes, rotation and sign-out, are [`playgrounds/nuxt-4`](./playgrounds/nuxt-4) and [`playgrounds/nuxt-4-opaque`](./playgrounds/nuxt-4-opaque).
 
