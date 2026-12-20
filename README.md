@@ -2,7 +2,7 @@
 
 [![npm version](https://npmx.dev/api/registry/badge/version/unauth?name=true)](https://npmx.dev/package/unauth) [![npm downloads](https://npmx.dev/api/registry/badge/downloads/unauth)](https://npmx.dev/package/unauth) [![bundle size](https://npmx.dev/api/registry/badge/size/unauth)](https://npmx.dev/package/unauth)
 
-A collection of low-level and high-level, server-agnostic, Authentication and Authorization (soon) utilities.
+Authentication and authorization tools for the web, built on Web APIs.
 
 > [!WARNING]
 > This package is in active development. It is not recommended for production use yet unless you are willing to help with testing and feedback. Expect breaking changes.
@@ -208,9 +208,31 @@ const magic = defineProvider<{ email: string }>({
 - `complete` receives the callback's `params` with `state` already checked against the record, and returns the identity it verified. A callback without a usable proof must throw: the engine never completes on its own.
 - `consume` records each token's `jti` until `expiresAt` and answers whether this was its first use; `usedLinks` is whatever store the deployment has.
 
+### Authorization (unreleased)
+
+`unauth/z` answers one question from the statements your application supplies. Start with a role and a permission. No place hierarchy or storage adapter is required.
+
+```ts
+import { can, defineCatalog } from "unauth/z";
+
+const catalog = defineCatalog({
+  permissions: ["post:publish"],
+  roles: { writer: ["post:publish"] },
+});
+const allowed = can(
+  catalog,
+  { subject: "lea", statements: [{ subject: "lea", kind: "assign", value: "writer" }] },
+  "post:publish",
+); // true
+```
+
+The first `subject` identifies whom you are asking about. Each statement names its own source. Your application selects all applicable sources, including shared ones, and enforces the answer. `could` returns the decision with a deciding statement when there is one. Don't send that statement to the client by default. It can contain private application data.
+
+[Run the newsroom walkthrough](./playgrounds/h3/README.md#newsroom-who-can-publish-a-draft) to see a server check the draft's author, handle a suspension and refuse a write in the same session. The [model](./spec/UNAUTHZ.md) explains how statements combine. Its proposed grants format is not implemented here.
+
 ### Frameworks
 
-The [`playgrounds/`](./playgrounds) run the same application on h3, Nitro 3 and Nuxt 4.
+The [playgrounds](./playgrounds) include sign-in apps for h3, Nitro 3 and Nuxt 4.
 
 ## Development
 
