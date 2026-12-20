@@ -32,14 +32,16 @@ export function contributes(
   root: Role,
 ): boolean {
   const pending = [{ role: root, scope }];
-  const visited = new Map<Role, Set<Set<Permission>>>();
+  const visited = new Map<Role, Set<Permission>[]>();
   for (const step of pending) {
     const { role } = step;
     if (role.direct.isDisjointFrom(step.scope)) continue;
+    // A previous search of this role with every one of these vertices already covers
+    // all these paths. Never union incomparable scopes: that could join two cut paths.
     const seen = visited.get(role);
-    if (seen?.has(step.scope)) continue;
-    if (seen) seen.add(step.scope);
-    else visited.set(role, new Set([step.scope]));
+    if (seen?.some((prior) => prior === step.scope || step.scope.isSubsetOf(prior))) continue;
+    if (seen) seen.push(step.scope);
+    else visited.set(role, [step.scope]);
 
     const next = remaining(parents, target, step.scope, role.cut);
     if (!role.starts.isDisjointFrom(next)) return true;
