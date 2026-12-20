@@ -1,6 +1,7 @@
 /**
  * The error codes unauth defines: `ERR_AUTHN_*` for authentication (`unauth/n`), `ERR_SESSION_*`
- * for opaque sessions (`unauth/session`), `ERR_UNAUTH_*` for misconfiguration. {@link isUnauthError} takes this type, so a misspelled code does not compile.
+ * for opaque sessions (`unauth/session`), `ERR_AUTHZ_*` for authorization (`unauth/z`) and
+ * `ERR_UNAUTH_*` for misconfiguration. {@link isUnauthError} takes this type, so a misspelled code does not compile.
  */
 export type KnownUnauthErrorCode =
   | "ERR_UNAUTH_CONFIG_INVALID" // a configuration that cannot work
@@ -25,7 +26,9 @@ export type KnownUnauthErrorCode =
   | "ERR_AUTHN_PROVIDER_ERROR" // a provider endpoint failed or answered unusably
   | "ERR_AUTHN_TOKEN_INVALID" // a one-time token is malformed, forged or expired
   | "ERR_AUTHN_TOKEN_PURPOSE" // a one-time token was issued for another purpose
-  | "ERR_AUTHN_TOKEN_USED"; // a one-time token was already used
+  | "ERR_AUTHN_TOKEN_USED" // a one-time token was already used
+  // authz (`unauth/z`)
+  | "ERR_AUTHZ_CATALOG_INVALID"; // invalid declarations or an unprepared catalog
 
 /** An {@link UnauthError} `code`: a {@link KnownUnauthErrorCode}, or any code of the application's own. */
 export type UnauthErrorCode = KnownUnauthErrorCode | (string & {});
@@ -35,6 +38,20 @@ export type UnauthErrorCode = KnownUnauthErrorCode | (string & {});
  * usually the error underneath.
  */
 export interface UnauthErrorCauseMap {
+  /** Which catalog rule failed and where in the declarations. */
+  ERR_AUTHZ_CATALOG_INVALID: {
+    reason:
+      | "shape"
+      | "syntax"
+      | "duplicate"
+      | "unknown"
+      | "cycle"
+      | "conflict"
+      | "empty"
+      | "unreachable";
+    at: string;
+    value?: string;
+  };
   /**
    * Why the request's token names no session: `unknown`, no record under it (never issued, revoked,
    * or not a token at all); `expired`, its record ended and is dropped; `header`, the session
