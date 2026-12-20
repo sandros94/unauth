@@ -228,7 +228,7 @@ const allowed = can(
 
 The first `subject` identifies whom you are asking about. Each statement names its own source. Your application selects all applicable sources, including shared ones, and enforces the answer. `could` returns the decision with a deciding statement when there is one. Don't send that statement to the client by default. It can contain private application data.
 
-[Run the newsroom walkthrough](./playgrounds/h3/README.md#newsroom-who-can-publish-a-draft) to see a server check the draft's author, handle a suspension and refuse a write in the same session. The [model](./spec/UNAUTHZ.md) explains how statements combine. Its proposed grants format is not implemented here.
+[Run the newsroom walkthrough](./playgrounds/h3/README.md#newsroom-who-can-publish-a-draft) to see a server check the draft's author, handle a suspension and refuse a write in the same session. [Run the forge walkthrough](./playgrounds/h3/README.md#forge-can-this-job-deploy-here) to combine a developer's team access and check a CI installation separately before queuing a deployment. The [model](./spec/UNAUTHZ.md) explains how statements combine. Its proposed grants format is not implemented here.
 
 ### Frameworks
 

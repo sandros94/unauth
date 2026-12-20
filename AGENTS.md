@@ -43,6 +43,6 @@ Before merging authorization changes, verify realistic examples and playgrounds 
 - Import internals and dependency subpaths from their defining modules, never through barrels. Only public entry points re-export.
 - Tests mirror `src/` under `test/`. Update types and JSDoc with the public API. Change `package.json` exports and `build.config.ts` together.
 - Mount a sign-in route without a method filter (`routes/auth/github.ts`, never `.get.ts`). The handler answers `GET` and `POST` and refuses other methods with `405`.
-- `playgrounds/` holds `h3`, `nitro`, `nuxt-4` and `nuxt-4-opaque`. `playgrounds/h3/newsroom.ts` is a standalone authorization example with an HTTP walkthrough. Apply a shared pattern everywhere it is used. **Never delete local databases.** Never edit `dist/` or a playground's `.nuxt/`, `.output/` or `.data/`.
+- `playgrounds/` holds `h3`, `nitro`, `nuxt-4` and `nuxt-4-opaque`. `playgrounds/h3/newsroom.ts` and `playgrounds/h3/forge.ts` are standalone authorization examples with HTTP walkthroughs. Apply a shared pattern everywhere it is used. **Never delete local databases.** Never edit `dist/` or a playground's `.nuxt/`, `.output/` or `.data/`.
 - Keep this file current when structure, conventions or tooling change. Keep plans and design notes in project memory, not in the repository.
 - Use Conventional Commits and follow the repository's recent scopes and style.
