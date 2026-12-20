@@ -32,7 +32,9 @@ export type KnownUnauthErrorCode =
   | "ERR_AUTHZ_PERMISSION_UNKNOWN" // no declared permission matches the value
   | "ERR_AUTHZ_QUESTION_INVALID" // a question needs one concrete permission
   | "ERR_AUTHZ_PLACE_OUTSIDE" // a canonical key outside the declared structure
-  | "ERR_AUTHZ_MALFORMED"; // a defined field has no such spelling or shape
+  | "ERR_AUTHZ_MALFORMED" // a defined field has no such spelling or shape
+  | "ERR_AUTHZ_ROLE_INVALID" // an encountered role reference has no definition
+  | "ERR_AUTHZ_STATEMENT_ENDED"; // the statement ended before or at validation
 
 /** An {@link UnauthError} `code`: a {@link KnownUnauthErrorCode}, or any code of the application's own. */
 export type UnauthErrorCode = KnownUnauthErrorCode | (string & {});
@@ -45,7 +47,22 @@ export interface UnauthErrorCauseMap {
   ERR_AUTHZ_PERMISSION_UNKNOWN: { value: string };
   ERR_AUTHZ_QUESTION_INVALID: { reason: "missing" | "wildcard" };
   ERR_AUTHZ_PLACE_OUTSIDE: { place: string; level: string };
-  ERR_AUTHZ_MALFORMED: { field: "permission" | "place" | "level" | "value" };
+  ERR_AUTHZ_ROLE_INVALID: { name: string };
+  ERR_AUTHZ_STATEMENT_ENDED: { expiresAt: number };
+  ERR_AUTHZ_MALFORMED: {
+    field:
+      | "permission"
+      | "place"
+      | "level"
+      | "value"
+      | "subject"
+      | "kind"
+      | "statement"
+      | "statements"
+      | "at"
+      | "notBefore"
+      | "expiresAt";
+  };
   /** Which catalog rule failed and where in the declarations. */
   ERR_AUTHZ_CATALOG_INVALID: {
     reason:
