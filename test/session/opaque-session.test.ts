@@ -360,6 +360,7 @@ describe("defineOpaqueSession", () => {
 
     const again = await session.rotate((data) => ({ name: `${data?.name}er` }));
     expect(again.data).toEqual({ userId: "u1", name: "newer" });
+    expect(rows.has(next)).toBe(false);
     expect(rows.get(session.token!)?.data).toEqual({ userId: "u1", name: "newer" });
     expect((await session.rotate(() => undefined)).data).toEqual({ userId: "u1", name: "newer" });
     expect(calls()).toEqual({ save: 1, find: 2, rekey: 3 });

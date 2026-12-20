@@ -69,9 +69,11 @@ describe.each(stores)("%s", (_name, make) => {
     expect(await store.update("t1", next)).toBe(false);
     expect(await store.find("t1")).toBeNull();
     await store.save("t1", record());
-    await store.rekey("t1", "t2", record({ updatedAt: NOW + 2 }));
+    const moved = record({ updatedAt: NOW + 2 });
+    await store.rekey("t1", "t2", moved);
     expect(await store.update("t1", next)).toBe(false);
     expect(await store.find("t1")).toBeNull();
+    expect(await store.find("t2")).toEqual(moved);
   });
 
   it("touch moves the end and reports a missing session", async () => {

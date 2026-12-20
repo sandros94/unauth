@@ -163,6 +163,7 @@ describe("TikTok", () => {
       defineTikTokProvider({ clientKey: "key-1", clientId: "id-1", clientSecret: "s" }),
     );
     expect(both).toMatchObject({ client_key: "key-1" });
+    expect(both).not.toHaveProperty("client_id");
   });
 
   it("refuses an empty client key", () => {

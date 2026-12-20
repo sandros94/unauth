@@ -254,6 +254,7 @@ describe("preset handler types", () => {
       expect.arrayContaining(["clientId", "teamId", "keyId", "privateKey"]),
     );
     expect(defineAppleHandler.keys).not.toContain("clientSecret");
+    expect(defineGitHubHandler.keys).not.toContain("onSuccess");
     expectTypeOf(defineGitHubHandler.keys).toEqualTypeOf<readonly (keyof GitHubProviderConfig)[]>();
   });
 
