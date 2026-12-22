@@ -34,6 +34,7 @@ Before merging authorization changes, verify realistic examples and playgrounds 
 
 - `pnpm install`, then `pnpm dev:prepare`: stub the build, prepare the Nuxt playgrounds and install the pre-commit hook (stub, lint, typecheck). Repeat `dev:prepare` after adding or renaming a Nuxt server util, before running type-aware lint.
 - `pnpm test` or `pnpm vitest run <path>`: run tests. This does not run lint or typechecking.
+- `pnpm --dir playgrounds/nuxt-4 test:drafts`: build a Nuxt test listener and check draft sharing over HTTP with in-memory SQLite.
 - `pnpm typecheck`: check the library and tests. `pnpm typecheck:playgrounds`: check each playground.
 - `pnpm lint` and `pnpm fmt`: lint before formatting untracked files. `fmt` runs `oxlint --fix` and can rewrite code that has no Git history.
 - `pnpm prepack`: build the published artifacts. Check what ships and its size, not only development stubs.
