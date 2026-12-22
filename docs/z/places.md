@@ -80,6 +80,42 @@ This small example includes every team assignment so you can see both menus. Onl
 
 An assignment to Rome at `parent.key` would also reach New York's menu and every future menu under the restaurant. That might be right for restaurant managers. It isn't the policy for Rome.
 
+## Pass the question and target to your application
+
+`EvidenceQuery` describes what you need to check. `Evidence` holds the rules, links and branches you supply to the reader. Your application implements `getEvidence`. Here it requires a menu target and a session ID. The server already has a verified session with complete, sufficiently fresh evidence for both menus.
+
+```ts
+import type { Evidence, EvidenceQuery, PreparedPlace } from "unauth/z";
+
+interface MenuQuery extends EvidenceQuery {
+  sessionId: string;
+  target: PreparedPlace;
+}
+
+const session = { id: "s1", evidence: alice };
+
+function getEvidence({ subject, sessionId, at = Date.now() / 1000 }: MenuQuery): Evidence {
+  if (sessionId !== session.id || subject !== session.evidence.subject) {
+    throw new Error("This session doesn't belong to the requested subject.");
+  }
+  return { ...session.evidence, at };
+}
+
+const query = {
+  subject: alice.subject,
+  sessionId: session.id,
+  question: edit,
+  target: shared,
+} satisfies MenuQuery;
+
+const evidence = getEvidence(query);
+auth.with(evidence).can(query.question, query.target); // true
+```
+
+If the session lacks evidence, use `query.question.values` and `query.target.chain` to [narrow the lookup](#select-for-the-target-not-its-entire-subtree). Send only the lookup keys you need, not the whole query. Serializing the question also builds its catalog projection. If you select memberships or rules by time, use the same `at` for selection and the returned evidence.
+
+The base `EvidenceQuery` lets you omit `target` for the root. Use `satisfies` to check the query while keeping TypeScript's distinction between one permission and a list.
+
 ## Keep the original place of each rule
 
 Suppose Alice also manages the restaurant. The restaurant wants her to stop editing through her restaurant-wide access, while keeping her specific menu assignments. It gives her a personal exclusion at the restaurant.

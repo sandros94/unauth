@@ -269,6 +269,8 @@ access.could(question)[0]?.by?.value; // "writer"
 
 `question.input` keeps the original order and duplicates. `question.catalog` is a lazy projection of the distinct permissions, implication arrows and role entries relevant to that input. It omits place constraints. Use the full catalog to validate places and writes. Pass the original question to the reader. If you only need lookup values, serialize `question.values` rather than the whole question.
 
+Use `EvidenceQuery` to [type your own evidence lookup](./docs/z/places.md#pass-the-question-and-target-to-your-application). It pairs `subject` and `question` with an optional `target` and `at`. You can extend it with application fields.
+
 See [direct memberships](./docs/z/direct-memberships.md) for how to select team rules and include a suspension that applies to the user even when it comes from outside their teams.
 
 For [nested memberships](./docs/z/nested-memberships.md), **keep the route**. Supply `links` as `[member, source]` pairs that apply at the requested place and time. Here the desk's exclusion blocks Lea's only route to the writers:

@@ -3,7 +3,10 @@ import {
   type Branch,
   type Decision,
   type Evidence,
+  type EvidenceQuery,
+  type PreparedPlace,
   type Rule,
+  type Time,
   defineCatalog,
   read,
   validateRule,
@@ -15,6 +18,32 @@ const deny = { subject: "sam", kind: "deny", value: "r:xyz", id: 2 } as const;
 const links = [["sam", "team"]] as const;
 
 describe("read", () => {
+  it("lets applications extend an evidence query without losing the question's result shape", () => {
+    interface MenuQuery extends EvidenceQuery {
+      subject: number;
+      sessionId: string;
+      target: PreparedPlace;
+      at: Time;
+    }
+
+    const auth = read(catalog);
+    const root = { subject: "sam", question: auth.related("r:abc") } satisfies EvidenceQuery;
+    const menu = {
+      subject: 42,
+      sessionId: "s1",
+      question: auth.related(["r:abc", "r:xyz"]),
+      target: auth.place({ menu: "X" }),
+      at: 1.5,
+    } satisfies MenuQuery;
+    const queries: readonly EvidenceQuery[] = [root, menu];
+    expect(queries.map((query) => query.target?.key ?? "/")).toEqual(["/", "/menu=X"]);
+
+    const access = auth.with({ subject: menu.subject, at: menu.at, rules: [assign] });
+    const allowed = access.can(menu.question, menu.target);
+    expectTypeOf(allowed).toEqualTypeOf<boolean[]>();
+    expect(allowed).toEqual([true, false]);
+  });
+
   it("keeps independent bindings and returns results in order, including duplicates", () => {
     const auth = read(catalog);
     const team: Branch<typeof assign> = { rules: [assign], links };

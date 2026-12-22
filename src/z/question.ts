@@ -2,7 +2,8 @@ import { type Catalog, indexOfCatalog } from "./catalog.ts";
 import { frozenLists } from "./_internal/declarations.ts";
 import { malformed, refuse, unknownPermission } from "./_internal/refuse.ts";
 import { isPattern, isPermission, matchingPatterns } from "./_internal/vocabulary.ts";
-import type { CatalogData, Permission } from "./types.ts";
+import type { PreparedPlace } from "./place.ts";
+import type { CatalogData, Permission, Subject, Time } from "./types.ts";
 
 const prepared = new WeakMap<
   PreparedQuestion,
@@ -45,6 +46,22 @@ export interface PreparedQuestion<TInput extends QuestionInput = QuestionInput> 
       readonly matches: ReadonlyMap<string, ReadonlySet<Permission>>;
     }
   >;
+}
+
+/**
+ * Input for an application function that selects evidence. Extend it with application context.
+ * Keep each question paired with its target and applicable relationships when batching.
+ * The reader takes the resulting evidence, not this query.
+ */
+export interface EvidenceQuery {
+  /** Whose access to check, not a list of assignment sources. */
+  subject: Subject;
+  /** One permission or a list at the same target. Use `question.values` to narrow a lookup. */
+  question: PreparedQuestion;
+  /** Omit for the root. Use `target.chain` for the exact covering keys. */
+  target?: PreparedPlace;
+  /** If selection depends on time, use the same instant in the returned evidence. */
+  at?: Time;
 }
 
 export interface Target {
