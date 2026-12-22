@@ -236,6 +236,17 @@ A list returns one result per permission, in order, including duplicates. An arr
 
 `with` keeps a reference to the evidence. Each `can` or `could` call reads it at one instant, now unless you supply `at` in seconds since the Unix epoch. Keep the evidence stable during the call. For a specific place, pass its key as the second argument. Reuse evidence only for questions it covers.
 
+To narrow a statement read, prepare the question first. `auth.related(input)` and `related(catalog, input)` are equivalent. Use `question.values` to look up all three rule kinds, not just assignments. The [newsroom example](./playgrounds/h3/newsroom.ts) uses one indexed query for the whole list.
+
+```ts
+const question = auth.related(["post:publish", "post:edit-others"]);
+question.values.includes("writer"); // true
+access.can(question); // [true, false]
+access.could(question)[0]?.by?.value; // "writer"
+```
+
+`question.input` keeps the original order and duplicates. `question.catalog` is a lazy projection of the distinct permissions, implication arrows and role entries relevant to that input. It omits place constraints. Use the full catalog to validate places and writes. Pass the original question to the reader. If you only need lookup values, serialize `question.values` rather than the whole question.
+
 When a group contributes through another group, **keep the route**. Supply `links` as `[member, source]` pairs that apply at the requested place and time. Here the desk's exclusion blocks Lea's only route to the writers:
 
 ```ts

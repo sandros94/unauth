@@ -6,7 +6,8 @@ import { placeChain } from "./place.ts";
 import type { Rule, Time } from "./types.ts";
 
 /**
- * Check a rule before writing it. A future start is valid. An ended rule is not.
+ * Check a rule against the full catalog before writing it. A question's projection omits unrelated
+ * declarations and place constraints. A future start is valid. An ended rule is not.
  * @throws `ERR_AUTHZ_MALFORMED`, `ERR_AUTHZ_RULE_ENDED`, `ERR_AUTHZ_PERMISSION_UNKNOWN`,
  * `ERR_AUTHZ_ROLE_INVALID`, `ERR_AUTHZ_PLACE_OUTSIDE` or `ERR_AUTHZ_CATALOG_INVALID`.
  */

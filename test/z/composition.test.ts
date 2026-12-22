@@ -4,7 +4,7 @@ import {
   read,
   defineCatalog,
   prepareCatalog,
-  resolveQuestion,
+  related,
   type Rule,
   type Evidence,
 } from "../../src/z/index.ts";
@@ -60,7 +60,7 @@ describe("can", () => {
     const links = [...via, ["Sam", "Other"], ["Other", "Origin"]] as const;
     const other = { ...exclude, subject: "Other", value: "r:klj" };
     const evidence = { subject: "Sam", links, rules: [exclude, other, offer] };
-    const projected = prepareCatalog(JSON.parse(JSON.stringify(resolveQuestion(catalog, "r:xyz"))));
+    const projected = prepareCatalog(JSON.parse(JSON.stringify(related(catalog, "r:xyz").catalog)));
 
     for (const vocabulary of [catalog, projected]) {
       expect(read(vocabulary).with(evidence).can("r:xyz")).toBe(true);

@@ -2,7 +2,7 @@ export { type Catalog, defineCatalog, prepareCatalog } from "./catalog.ts";
 export { createReader as read } from "./decision.ts";
 export { validateRule } from "./rules.ts";
 export { placeChain, placeKey } from "./place.ts";
-export { type ResolvedQuestion, relatedValues, resolveQuestion } from "./question.ts";
+export { type PreparedQuestion, type QuestionInput, related } from "./question.ts";
 export type {
   Action,
   Branch,

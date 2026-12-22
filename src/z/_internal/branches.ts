@@ -1,16 +1,15 @@
 import { isRecord } from "../../_internal/shared.ts";
 import { type Catalog, indexOfCatalog } from "../catalog.ts";
+import type { Target } from "../question.ts";
 import { checkFields, knownValue, rulePlace } from "../rules.ts";
 import type { Branch, Evidence, Permission, Rule, Subject, Time } from "../types.ts";
 import { malformed } from "./refuse.ts";
 import { type Assignment, type Exclusions, type LinkIndex, readLinks } from "./routes.ts";
-import { matchingPatterns } from "./vocabulary.ts";
 
 type Input = Evidence | Branch;
 
-export interface Question {
+export interface Question extends Target {
   target: Permission;
-  scope: Set<Permission>;
   chain: Set<string>;
   at: Time;
   links?: LinkIndex;
@@ -28,16 +27,8 @@ interface Layer {
 
 /** Read every branch before relying on any answer. Even a blocked sibling may require refusal. */
 export function readBranches(catalog: Catalog, evidence: Evidence, question: Question): Layer {
-  const { target, scope, chain, at } = question;
+  const { target, scope, matches, chain, at } = question;
   const { roles } = indexOfCatalog(catalog);
-  const matches = new Map<string, Set<Permission>>();
-  for (const current of scope) {
-    for (const pattern of matchingPatterns(current)) {
-      const entries = matches.get(pattern);
-      if (entries) entries.add(current);
-      else matches.set(pattern, new Set([current]));
-    }
-  }
 
   function readLayer(input: Input): Layer {
     if (!Array.isArray(input.rules)) malformed("rules");

@@ -10,7 +10,15 @@ import {
   findLinked,
 } from "./_internal/routes.ts";
 import { placeChain } from "./place.ts";
-import { wanted } from "./question.ts";
+import {
+  type PreparedQuestion,
+  type QuestionInput,
+  type Target,
+  isPermissionList,
+  prepareTarget,
+  related,
+  targetsFor,
+} from "./question.ts";
 import { checkSubject, instant } from "./rules.ts";
 import type { Decision, Evidence, Permission, Rule } from "./types.ts";
 
@@ -21,6 +29,8 @@ import type { Decision, Evidence, Permission, Rule } from "./types.ts";
  * @throws `ERR_AUTHZ_CATALOG_INVALID` for an unprepared catalog.
  */
 export function createReader(catalog: Catalog): {
+  /** Prepare a permission or ordered list for selection and reuse with `can` or `could`. */
+  related<const TInput extends QuestionInput>(input: TInput): PreparedQuestion<TInput>;
   /** Include all applicable restrictions, even from groups that supply no assignments. */
   with<const T extends Evidence>(
     evidence: T,
@@ -35,13 +45,16 @@ export function createReader(catalog: Catalog) {
   indexOfCatalog(catalog);
 
   return {
+    related(input: QuestionInput) {
+      return related(catalog, input);
+    },
     with(evidence: Evidence) {
       return {
-        can(permissions: Permission | readonly Permission[], place?: string) {
-          return ask(catalog, evidence, permissions, place, (decision) => decision.allowed);
+        can(request: QuestionInput | PreparedQuestion, place?: string) {
+          return ask(catalog, evidence, request, place, (decision) => decision.allowed);
         },
-        could(permissions: Permission | readonly Permission[], place?: string) {
-          return ask(catalog, evidence, permissions, place, (decision) => decision);
+        could(request: QuestionInput | PreparedQuestion, place?: string) {
+          return ask(catalog, evidence, request, place, (decision) => decision);
         },
       };
     },
@@ -50,15 +63,18 @@ export function createReader(catalog: Catalog) {
 
 /** @throws `ERR_AUTHZ_QUESTION_INVALID`, `ERR_AUTHZ_PERMISSION_UNKNOWN`, `ERR_AUTHZ_PLACE_OUTSIDE`, `ERR_AUTHZ_ROLE_INVALID` or `ERR_AUTHZ_MALFORMED`. */
 interface Check<T> {
-  (permission: Permission, place?: string): T;
-  (permissions: readonly Permission[], place?: string): T[];
-  (permissions: Permission | readonly Permission[], place?: string): T | T[];
+  (permission: Permission | PreparedQuestion<Permission>, place?: string): T;
+  (
+    permissions: readonly Permission[] | PreparedQuestion<readonly Permission[]>,
+    place?: string,
+  ): T[];
+  (request: QuestionInput | PreparedQuestion, place?: string): T | T[];
 }
 
 function ask<T>(
   catalog: Catalog,
   evidence: Evidence,
-  permissions: Permission | readonly Permission[],
+  request: QuestionInput | PreparedQuestion,
   place: string | undefined,
   select: (decision: Decision) => T,
 ): T | T[] {
@@ -67,16 +83,22 @@ function ask<T>(
   const at = instant(evidence.at);
   let chain: Set<string> | undefined;
   let links: LinkIndex | undefined;
+  let plans: Map<Permission, Target> | undefined;
 
-  function answer(permission: Permission): T {
-    const scope = wanted(catalog, permission);
+  function answer(target: Permission): T {
+    const { scope, matches } = plans?.get(target) ?? prepareTarget(catalog, target);
     chain ??= new Set<string>(placeChain(catalog, place));
-    return select(decide(catalog, evidence, { target: permission, scope, chain, at, links }));
+    return select(decide(catalog, evidence, { target, scope, matches, chain, at, links }));
   }
 
-  // The built-in predicate narrows mutable arrays only. `wanted` validates each permission.
-  const isList: (value: typeof permissions) => value is readonly Permission[] = Array.isArray;
-  if (!isList(permissions)) return answer(permissions);
+  let permissions: QuestionInput;
+  if (typeof request === "object" && request !== null && !isPermissionList(request)) {
+    plans = targetsFor(catalog, request);
+    permissions = request.input;
+  } else {
+    permissions = request;
+  }
+  if (!isPermissionList(permissions)) return answer(permissions);
   if (permissions.length > 1) links = new Map();
   const results: T[] = [];
   for (const permission of permissions) results.push(answer(permission));

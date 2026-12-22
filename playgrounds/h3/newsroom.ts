@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { H3, HTTPError, getRouterParam, serve, type H3Event } from "h3";
 import { createOpaqueToken, hashOpaqueToken } from "unauth/token";
-import { type Permission, type Rule, defineCatalog, read, relatedValues } from "unauth/z";
+import { type Permission, type Rule, defineCatalog, read } from "unauth/z";
 
 const catalog = defineCatalog({
   permissions: ["post:publish", "post:edit-others", "author:suspend"],
@@ -45,18 +45,20 @@ export async function newsroom(db: DatabaseSync) {
     WHERE subject = ? AND value IN (SELECT value FROM json_each(?))`);
 
   function requireAccess(subject: string, permissions: Permission[]) {
-    const values = new Set(permissions.flatMap((p) => relatedValues(catalog, p)));
-    const rules = select.all(subject, JSON.stringify([...values])).map(({ kind, value }): Rule => {
-      if (
-        (kind !== "assign" && kind !== "deny" && kind !== "exclude") ||
-        typeof value !== "string"
-      ) {
-        throw new Error("Invalid editorial statement.");
-      }
-      return { subject, kind, value };
-    });
+    const question = auth.related(permissions);
+    const rules = select
+      .all(subject, JSON.stringify(question.values))
+      .map(({ kind, value }): Rule => {
+        if (
+          (kind !== "assign" && kind !== "deny" && kind !== "exclude") ||
+          typeof value !== "string"
+        ) {
+          throw new Error("Invalid editorial statement.");
+        }
+        return { subject, kind, value };
+      });
     const access = auth.with({ subject, rules });
-    if (!access.can(permissions).every(Boolean)) {
+    if (!access.can(question).every(Boolean)) {
       throw new HTTPError({ status: 403, message: "You can't make this change." });
     }
   }

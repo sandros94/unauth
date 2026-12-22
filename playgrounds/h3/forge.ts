@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { H3, HTTPError, getRouterParam, serve } from "h3";
 import { createOpaqueToken, hashOpaqueToken } from "unauth/token";
-import { type Rule, defineCatalog, placeChain, placeKey, read, relatedValues } from "unauth/z";
+import { type Rule, defineCatalog, placeChain, placeKey, read, related } from "unauth/z";
 
 const catalog = defineCatalog({
   permissions: ["repo:maintain", "repo:read", "release:deploy"],
@@ -10,8 +10,8 @@ const catalog = defineCatalog({
   places: { "/": ["org"], "org": ["project"], "project": ["env"] },
 });
 const auth = read(catalog);
-const permission = "release:deploy";
-const values = JSON.stringify(relatedValues(catalog, permission));
+const deployQuestion = related(catalog, "release:deploy");
+const values = JSON.stringify(deployQuestion.values);
 
 /** Each short-lived job token binds one developer to a specific CI installation. */
 export async function forge(db: DatabaseSync) {
@@ -60,7 +60,7 @@ export async function forge(db: DatabaseSync) {
     }
     // SQLite builds the JSON solely from the four columns below. The engine checks the rows it reads.
     const rules: Rule[] = JSON.parse(rows);
-    return Number(auth.with({ subject, rules, at }).can(permission, place));
+    return Number(auth.with({ subject, rules, at }).can(deployQuestion, place));
   });
   db.function("installation_allows", (subject, role, place, at) => {
     if (
@@ -73,7 +73,7 @@ export async function forge(db: DatabaseSync) {
     }
     // The join selects the installation for this exact project. It limits the job, not the developer.
     const rules: Rule[] = [{ subject, kind: "assign", value: role }];
-    return Number(auth.with({ subject, rules, at }).can(permission, place));
+    return Number(auth.with({ subject, rules, at }).can(deployQuestion, place));
   });
 
   const deploy = db.prepare(`
