@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import { isUnauthError } from "../../src/error.ts";
 import { type CatalogData, defineCatalog, prepareCatalog } from "../../src/z/index.ts";
 
@@ -32,6 +32,45 @@ describe("defineCatalog", () => {
     expect(defineCatalog({ permissions }).places).toBeUndefined();
     expect(defineCatalog({ permissions: [], places: false }).places).toBe(false);
     expect(defineCatalog({ permissions, places: { "*": ["a"] } }).places).toEqual({ "*": ["a"] });
+  });
+
+  it("retains the declared hierarchy without promising duplicate or empty entries", () => {
+    const catalog = defineCatalog({
+      permissions,
+      places: {
+        "/": ["drive", "drive"],
+        "drive": ["file", "folder"],
+        "folder": ["folder", "file"],
+        "file": [],
+        "*": ["media"],
+      },
+    });
+    expectTypeOf(catalog.places).toEqualTypeOf<{
+      readonly "/": readonly "drive"[];
+      readonly "drive": readonly ("file" | "folder")[];
+      readonly "folder": readonly ("folder" | "file")[];
+      readonly "*": readonly "media"[];
+    }>();
+    expect(catalog.places).toEqual({
+      "/": ["drive"],
+      "drive": ["file", "folder"],
+      "folder": ["folder", "file"],
+      "*": ["media"],
+    });
+    expectTypeOf(defineCatalog({ permissions, places: false }).places).toEqualTypeOf<false>();
+    expectTypeOf(defineCatalog({ permissions }).places).toEqualTypeOf<undefined>();
+    expectTypeOf(prepareCatalog(catalog).places).toEqualTypeOf<CatalogData["places"]>();
+  });
+
+  it("does not promise a parent entry if its child list could be empty", () => {
+    function snapshot(children: readonly [] | readonly ["file"]) {
+      return defineCatalog({ permissions, places: { "/": ["drive"], "drive": children } });
+    }
+
+    const drive = snapshot([]).places.drive;
+    expectTypeOf(drive).toEqualTypeOf<readonly string[] | undefined>();
+    expect(drive).toBeUndefined();
+    expect(snapshot(["file"]).places.drive).toEqual(["file"]);
   });
 
   it("requires permissions when authoring a catalog", () => {

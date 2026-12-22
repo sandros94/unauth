@@ -25,12 +25,33 @@ export interface Catalog extends CatalogData {
   readonly [prepared]: Index;
 }
 
+// Preparation deduplicates children and drops empty lists. A list that could be
+// either empty or nonempty makes the set of parent keys unknown until runtime.
+type ChildCounts<P extends Readonly<Record<string, readonly string[]>>> = {
+  [K in keyof P]: P[K] extends readonly [] ? never : P[K]["length"];
+}[keyof P];
+
+type PlaceSnapshot<P> =
+  P extends Readonly<Record<string, readonly string[]>>
+    ? 0 extends ChildCounts<P>
+      ? Readonly<Record<string, readonly string[]>>
+      : { readonly [K in keyof P as P[K] extends readonly [] ? never : K]: readonly P[K][number][] }
+    : P;
+
 /**
- * Validate and prepare a catalog authored in code. Application fields are ignored.
+ * Validate and prepare a catalog authored in code. Inline declarations retain the permitted
+ * child levels for each parent. Application fields are ignored.
  * @throws `ERR_AUTHZ_CATALOG_INVALID` for invalid declarations.
  */
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- accept inline application fields without requiring an index signature
-export function defineCatalog<T extends CatalogData>(data: T): Catalog {
+export function defineCatalog<const T extends CatalogData>(
+  data: T,
+): Omit<Catalog, "places"> &
+  (T extends { places: infer P }
+    ? { readonly places: PlaceSnapshot<P> }
+    : "places" extends keyof T
+      ? Pick<Catalog, "places">
+      : { readonly places?: never });
+export function defineCatalog(data: CatalogData): Catalog {
   return prepare(data, true);
 }
 
