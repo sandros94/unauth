@@ -17,7 +17,7 @@ A _branch_ keeps a set of contributions under its own restrictions. Use one beca
 Run the snippets in order with `unauth/z`. The examples use trusted data already on the server and add no storage reads, client requests or transferred bytes. The server has verified that the show belongs to Acme.
 
 ```ts
-import { defineCatalog, placeChain, placeKey, read, type Rule } from "unauth/z";
+import { defineCatalog, read, type Rule } from "unauth/z";
 
 const catalog = defineCatalog({
   permissions: ["event:edit"],
@@ -27,9 +27,10 @@ const catalog = defineCatalog({
 const auth = read(catalog);
 const edit = auth.related("event:edit");
 
-const org = placeKey("/", "org", "acme");
-const show = placeKey(org, "event", "night");
-const keys = placeChain(catalog, show);
+const org = "acme";
+const company = auth.place({ org });
+const show = auth.place({ org }, { event: "night" });
+const keys = show.chain;
 // ["/org=acme/event=night", "/org=acme", "/"]
 ```
 
@@ -38,11 +39,11 @@ If you need to retrieve statements, use `edit.values` and `keys` to narrow the r
 For each restriction, keep two facts together: **does it address Lee, and which contributions does it govern?** The server knows that Lee is on Acme's suspended editors list. It selects the list's deny for Acme, even though the list gives Lee no assignments. It also knows that Lee belongs to Acme's crew.
 
 ```ts
-const pause: Rule = { subject: "suspended", kind: "deny", value: "event:*", place: org };
+const pause: Rule = { subject: "suspended", kind: "deny", value: "event:*", place: company.key };
 const acme = {
   rules: [
-    { subject: "lee", kind: "assign", value: "editor", place: org },
-    { subject: "crew", kind: "assign", value: "event:edit", place: show },
+    { subject: "lee", kind: "assign", value: "editor", place: company.key },
+    { subject: "crew", kind: "assign", value: "event:edit", place: show.key },
     pause,
   ],
   links: [["lee", "crew"]],
@@ -80,7 +81,7 @@ const stop: Rule = {
   subject: "lee",
   kind: "deny",
   value: "event:edit",
-  place: show,
+  place: show.key,
   notBefore: start,
   expiresAt: end,
 };

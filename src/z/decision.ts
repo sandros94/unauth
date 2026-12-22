@@ -9,7 +9,7 @@ import {
   applyExclusions,
   findLinked,
 } from "./_internal/routes.ts";
-import { placeChain } from "./place.ts";
+import { type PlaceBuilder, type PreparedPlace, chainFor, place as bindPlace } from "./place.ts";
 import {
   type PreparedQuestion,
   type QuestionInput,
@@ -28,7 +28,11 @@ import type { Decision, Evidence, Permission, Rule } from "./types.ts";
  * Lists preserve order and duplicates. A refusal interrupts the call instead of returning partial results.
  * @throws `ERR_AUTHZ_CATALOG_INVALID` for an unprepared catalog.
  */
-export function createReader(catalog: Catalog): {
+export function createReader<C extends Catalog>(
+  catalog: C,
+): {
+  /** Prepare a target from ordered named segments, a tagged template or a stored key. */
+  place: PlaceBuilder<C>;
   /** Prepare a permission or ordered list for selection and reuse with `can` or `could`. */
   related<const TInput extends QuestionInput>(input: TInput): PreparedQuestion<TInput>;
   /** Include all applicable restrictions, even from groups that supply no assignments. */
@@ -42,19 +46,18 @@ export function createReader(catalog: Catalog): {
   };
 };
 export function createReader(catalog: Catalog) {
-  indexOfCatalog(catalog);
-
   return {
+    place: bindPlace(catalog),
     related(input: QuestionInput) {
       return related(catalog, input);
     },
     with(evidence: Evidence) {
       return {
-        can(request: QuestionInput | PreparedQuestion, place?: string) {
-          return ask(catalog, evidence, request, place, (decision) => decision.allowed);
+        can(request: QuestionInput | PreparedQuestion, target?: string | PreparedPlace) {
+          return ask(catalog, evidence, request, target, (decision) => decision.allowed);
         },
-        could(request: QuestionInput | PreparedQuestion, place?: string) {
-          return ask(catalog, evidence, request, place, (decision) => decision);
+        could(request: QuestionInput | PreparedQuestion, target?: string | PreparedPlace) {
+          return ask(catalog, evidence, request, target, (decision) => decision);
         },
       };
     },
@@ -63,19 +66,19 @@ export function createReader(catalog: Catalog) {
 
 /** @throws `ERR_AUTHZ_QUESTION_INVALID`, `ERR_AUTHZ_PERMISSION_UNKNOWN`, `ERR_AUTHZ_PLACE_OUTSIDE`, `ERR_AUTHZ_ROLE_INVALID` or `ERR_AUTHZ_MALFORMED`. */
 interface Check<T> {
-  (permission: Permission | PreparedQuestion<Permission>, place?: string): T;
+  (permission: Permission | PreparedQuestion<Permission>, place?: string | PreparedPlace): T;
   (
     permissions: readonly Permission[] | PreparedQuestion<readonly Permission[]>,
-    place?: string,
+    place?: string | PreparedPlace,
   ): T[];
-  (request: QuestionInput | PreparedQuestion, place?: string): T | T[];
+  (request: QuestionInput | PreparedQuestion, place?: string | PreparedPlace): T | T[];
 }
 
 function ask<T>(
   catalog: Catalog,
   evidence: Evidence,
   request: QuestionInput | PreparedQuestion,
-  place: string | undefined,
+  place: string | PreparedPlace | undefined,
   select: (decision: Decision) => T,
 ): T | T[] {
   if (!Array.isArray(evidence?.rules)) malformed("rules");
@@ -87,7 +90,7 @@ function ask<T>(
 
   function answer(target: Permission): T {
     const { scope, matches } = plans?.get(target) ?? prepareTarget(catalog, target);
-    chain ??= new Set<string>(placeChain(catalog, place));
+    chain ??= chainFor(catalog, place);
     return select(decide(catalog, evidence, { subject, target, scope, matches, chain, at, links }));
   }
 

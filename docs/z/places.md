@@ -19,7 +19,7 @@ A _place_ determines which rules cover a target. A _link_ determines how someone
 Run the snippets in order with `unauth/z`. The server already knows the menu's restaurant and the applicable teams. These checks add no storage reads, client requests or transferred bytes.
 
 ```ts
-import { defineCatalog, placeChain, placeKey, read, type Rule } from "unauth/z";
+import { defineCatalog, place, read, type Rule } from "unauth/z";
 
 const catalog = defineCatalog({
   permissions: ["menu:edit"],
@@ -28,17 +28,32 @@ const catalog = defineCatalog({
 const auth = read(catalog);
 const edit = auth.related("menu:edit");
 
-const restaurant = placeKey("/", "restaurant", "central");
-const shared = placeKey(restaurant, "menu", "X");
-const separate = placeKey(restaurant, "menu", "Y");
-const keys = placeChain(catalog, shared);
+const restaurant = "central";
+const parent = auth.place({ restaurant });
+const shared = auth.place({ restaurant }, { menu: "X" });
+const separate = auth.place({ restaurant }, { menu: "Y" });
+const keys = shared.chain;
 // ["/restaurant=central/menu=X", "/restaurant=central", "/"]
 
-keys.includes(restaurant); // true
-keys.includes(separate); // false
+keys.includes(parent.key); // true
+keys.includes(separate.key); // false
 ```
 
-`placeKey(parent, level, value)` takes a raw string identifier. For example, `"X/1"` becomes `X%2F1` within one segment. Don't pre-encode it or join raw identifiers with `/`. `placeChain(catalog, target)` validates the key against the catalog and returns the exact keys that cover the target, nearest first. It can't tell whether a menu exists or belongs to the restaurant named in a request. Verify that association on the server. To check whether a known place covers the menu, look for it in `keys`. This checks membership in the chain, not whether an arbitrary input is a valid key.
+Supply **one level per argument**, in order from the root. With an inline catalog, TypeScript checks the named levels against their parents. The reader also checks the hierarchy at runtime. It can't tell whether a menu exists or belongs to the restaurant named in a request. Verify that association on the server.
+
+You can also use a tagged template or a stored canonical key. The tag checks the types of interpolated identifiers, but TypeScript can't check the hierarchy in the literal text. Interpolate one whole raw value at a time. Both names and tags encode `"X/1"` as `X%2F1` within one segment. Don't pre-encode identifiers or build a key with ordinary string interpolation.
+
+```ts
+const menu = "X";
+auth.place`/restaurant=${restaurant}/menu=${menu}`.key === shared.key; // true
+auth.place("/restaurant=central/menu=X").key === shared.key; // true
+
+place(catalog, { restaurant }, { menu }).key === shared.key; // true
+place(catalog)`/restaurant=${restaurant}/menu=${menu}`.key === shared.key; // true
+place(catalog, shared.key).key === shared.key; // true
+```
+
+A _prepared place_ has a canonical `key` and a `chain` of exact lookup keys, nearest first. The reader builds the chain when needed. Use the original object with the same catalog for `can` or `could`. If you store or send the target, keep the key and prepare it again. A spread or JSON copy isn't a prepared place.
 
 If you don't need places, omit them from rules and calls to `can`. Everything then applies at `/`. Set `places: false` to reject non-root targets. Omitting `places` from the catalog allows any canonical key.
 
@@ -46,9 +61,9 @@ If you don't need places, omit them from rules and calls to `can`. Everything th
 
 ```ts
 const teams: Rule[] = [
-  { subject: "rome", kind: "assign", value: "menu:edit", place: shared },
-  { subject: "paris", kind: "assign", value: "menu:edit", place: shared },
-  { subject: "new-york", kind: "assign", value: "menu:edit", place: separate },
+  { subject: "rome", kind: "assign", value: "menu:edit", place: shared.key },
+  { subject: "paris", kind: "assign", value: "menu:edit", place: shared.key },
+  { subject: "new-york", kind: "assign", value: "menu:edit", place: separate.key },
 ];
 const alice = {
   subject: "alice",
@@ -63,14 +78,14 @@ access.can(edit, separate); // false
 
 This small example includes every team assignment so you can see both menus. Only Rome contributes to Alice. If you need to fetch rules for Alice, don't load every team. Select her applicable sources and restrictions, including any [denies outside her teams](./direct-memberships.md).
 
-An assignment to Rome at `restaurant` would also reach New York's menu and every future menu under the restaurant. That might be right for restaurant managers. It isn't the policy for Rome.
+An assignment to Rome at `parent.key` would also reach New York's menu and every future menu under the restaurant. That might be right for restaurant managers. It isn't the policy for Rome.
 
 ## Keep the original place of each rule
 
 Suppose Alice also manages the restaurant. The restaurant wants her to stop editing through her restaurant-wide access, while keeping her specific menu assignments. It gives her a personal exclusion at the restaurant.
 
 ```ts
-const manager: Rule = { subject: "alice", kind: "assign", value: "menu:edit", place: restaurant };
+const manager: Rule = { subject: "alice", kind: "assign", value: "menu:edit", place: parent.key };
 const exclude: Rule = { ...manager, kind: "exclude" };
 const managing = auth.with({ ...alice, rules: [...teams, manager] });
 const limited = auth.with({ ...alice, rules: [...teams, manager, exclude] });
@@ -81,6 +96,27 @@ limited.can(edit, shared); // true
 ```
 
 The exclusion reaches assignments at the restaurant or above it, regardless of which team supplies them. Rome's assignment survives because it sits at the menu itself. A personal `deny` at the restaurant would block both. Moving the manager assignment to the menu while selecting evidence would incorrectly let it survive too.
+
+## Repeat a level for nested folders
+
+A file in a shared drive may sit under any number of folders. Use one argument per folder or supply a list of raw folder identifiers. The catalog must allow `folder` under itself.
+
+```ts
+const files = read(
+  defineCatalog({
+    permissions: ["file:read"],
+    places: { "/": ["drive"], "drive": ["folder", "file"], "folder": ["folder", "file"] },
+  }),
+);
+const drive = "main";
+const folders = ["photos", "summer"];
+const file = "beach.jpg";
+const photo = files.place({ drive }, { folder: folders }, { file });
+
+files.place`/drive=${drive}/folder=${folders}/file=${file}`.key === photo.key; // true
+```
+
+**An empty list contributes no segments.** Here that puts the file directly under the drive. If you need at least one folder, check that before preparing the target. A missing identifier isn't an empty list. Don't substitute `[]` for a failed lookup. If the file itself is optional, decide whether the request targets a folder or a file before choosing the permission and building its place.
 
 ## Select for the target, not its entire subtree
 

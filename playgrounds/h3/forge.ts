@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { H3, HTTPError, getRouterParam, serve } from "h3";
 import { createOpaqueToken, hashOpaqueToken } from "unauth/token";
-import { type Rule, defineCatalog, placeChain, placeKey, read, related } from "unauth/z";
+import { type Rule, defineCatalog, read, related } from "unauth/z";
 
 const catalog = defineCatalog({
   permissions: ["repo:maintain", "repo:read", "release:deploy"],
@@ -36,9 +36,10 @@ export async function forge(db: DatabaseSync) {
   `);
   const addEnvironment = db.prepare("INSERT INTO environments VALUES (?, ?, ?)");
   for (const project of ["api", "web", "web-old", "docs"]) {
-    const parent = placeKey("/org=acme", "project", project);
-    for (const env of ["stage", "prod"])
-      addEnvironment.run(project, env, placeKey(parent, "env", env));
+    for (const env of ["stage", "prod"]) {
+      const target = auth.place({ org: "acme" }, { project }, { env });
+      addEnvironment.run(project, env, target.key);
+    }
   }
   const [lea, kai] = await Promise.all([createOpaqueToken(), createOpaqueToken()]);
   const issue = db.prepare("INSERT INTO jobs VALUES (?, ?, 'ci', unixepoch() + 600)");
@@ -47,7 +48,7 @@ export async function forge(db: DatabaseSync) {
 
   db.function("covering_keys", (place) => {
     if (typeof place !== "string") throw new Error("Missing environment key.");
-    return JSON.stringify(placeChain(catalog, place));
+    return JSON.stringify(auth.place(place).chain);
   });
   db.function("developer_allows", (subject, place, rows, at) => {
     if (

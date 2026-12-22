@@ -244,9 +244,19 @@ const subject = bytes.toHex(); // "5b2275736572222c34325d"
 
 A list returns one result per permission, in order, including duplicates. An array such as `[false]` is truthy. Use `access.can(permissions).every(Boolean)` to require all permissions or `.some(Boolean)` to require any. If at least one check is mandatory, require a nonempty list. `[].every(Boolean)` is true.
 
-`with` keeps a reference to the evidence. Each `can` or `could` call reads it at one instant, now unless you supply `at` in seconds since the Unix epoch. Keep the evidence stable during the call. For a specific place, pass its key as the second argument. Reuse evidence only for questions it covers.
+`with` keeps a reference to the evidence. Each `can` or `could` call reads it at one instant, now unless you supply `at` in seconds since the Unix epoch. Keep the evidence stable during the call. Reuse evidence only for questions it covers.
 
-For [a resource shared by several teams](./docs/z/places.md), give it one place and keep team assignments separate. `placeKey(parent, level, value)` builds a key from a raw identifier. `placeChain(catalog, target)` returns the exact keys that cover the target, nearest first, including `/`.
+For [a resource shared by several teams](./docs/z/places.md), give it one place and keep team assignments separate. Prepare a target from ordered named segments, a tagged template or an existing key. Use `target.key` in rules and `target.chain` to look up all covering keys, including `/`. Pass the original target or its key to `can` and `could`.
+
+```ts
+const site = "acme";
+const post = "hello";
+const target = auth.place({ site }, { post });
+
+auth.place`/site=${site}/post=${post}`.key === target.key; // true
+auth.place("/site=acme/post=hello").key === target.key; // true
+access.can("post:publish", target); // true
+```
 
 To narrow a statement read, prepare the question first. `auth.related(input)` and `related(catalog, input)` are equivalent. Use `question.values` to look up all three rule kinds, not just assignments. The [newsroom example](./playgrounds/h3/newsroom.ts) uses one indexed query for the whole list.
 

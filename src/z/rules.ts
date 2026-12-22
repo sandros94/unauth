@@ -2,7 +2,7 @@ import { isRecord } from "../_internal/shared.ts";
 import { type Catalog, indexOfCatalog } from "./catalog.ts";
 import { malformed, refuse, unknownPermission } from "./_internal/refuse.ts";
 import { isPattern, isRoleName } from "./_internal/vocabulary.ts";
-import { placeChain } from "./place.ts";
+import { checkKey } from "./place.ts";
 import type { Rule, Subject, Time } from "./types.ts";
 
 /**
@@ -18,7 +18,8 @@ export function validateRule<TRule extends Rule>(
   options?: { at?: Time },
 ): void {
   const at = instant(options?.at);
-  placeChain(catalog, rulePlace(rule));
+  indexOfCatalog(catalog);
+  checkKey(rulePlace(rule), catalog.places);
   if (!knownValue(catalog, rule.value)) unknownPermission(rule.value);
   checkFields(rule);
   const { expiresAt } = rule;
