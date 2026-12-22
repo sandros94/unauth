@@ -1,0 +1,91 @@
+# Choose a place for a shared resource
+
+A restaurant has three locations. Rome and Paris share a menu. New York has its own. Alice edits menus for Rome. **Can she change the shared menu without gaining access to New York's?**
+
+Here the restaurant lets either team edit the shared menu for both locations. A change affects both. That's an application decision, not a consequence of two locations displaying the same menu.
+
+```text
+Places                       Assignments of menu:edit
+/
+└── restaurant=central
+    ├── menu=X               Rome and Paris teams
+    └── menu=Y               New York team
+```
+
+A _place_ determines which rules cover a target. A _link_ determines how someone receives assignments. Give the shared menu **one place** and assign both teams there. If you give the menu a different key under each location, a deny at one key won't protect the other.
+
+## Build the target from trusted data
+
+Run the snippets in order with `unauth/z`. The server already knows the menu's restaurant and the applicable teams. These checks add no storage reads, client requests or transferred bytes.
+
+```ts
+import { defineCatalog, placeChain, placeKey, read, type Rule } from "unauth/z";
+
+const catalog = defineCatalog({
+  permissions: ["menu:edit"],
+  places: { "/": ["restaurant"], "restaurant": ["menu"] },
+});
+const auth = read(catalog);
+const edit = auth.related("menu:edit");
+
+const restaurant = placeKey("/", "restaurant", "central");
+const shared = placeKey(restaurant, "menu", "X");
+const separate = placeKey(restaurant, "menu", "Y");
+const keys = placeChain(catalog, shared);
+// ["/restaurant=central/menu=X", "/restaurant=central", "/"]
+
+keys.includes(restaurant); // true
+keys.includes(separate); // false
+```
+
+`placeKey(parent, level, value)` takes a raw string identifier. For example, `"X/1"` becomes `X%2F1` within one segment. Don't pre-encode it or join raw identifiers with `/`. `placeChain(catalog, target)` validates the key against the catalog and returns the exact keys that cover the target, nearest first. It can't tell whether a menu exists or belongs to the restaurant named in a request. Verify that association on the server. To check whether a known place covers the menu, look for it in `keys`. This checks membership in the chain, not whether an arbitrary input is a valid key.
+
+If you don't need places, omit them from rules and calls to `can`. Everything then applies at `/`. Set `places: false` to reject non-root targets. Omitting `places` from the catalog allows any canonical key.
+
+## Give each team access where it needs it
+
+```ts
+const teams: Rule[] = [
+  { subject: "rome", kind: "assign", value: "menu:edit", place: shared },
+  { subject: "paris", kind: "assign", value: "menu:edit", place: shared },
+  { subject: "new-york", kind: "assign", value: "menu:edit", place: separate },
+];
+const alice = {
+  subject: "alice",
+  links: [["alice", "rome"]],
+  rules: teams,
+} as const;
+const access = auth.with(alice);
+
+access.can(edit, shared); // true
+access.can(edit, separate); // false
+```
+
+This small example includes every team assignment so you can see both menus. Only Rome contributes to Alice. If you need to fetch rules for Alice, don't load every team. Select her applicable sources and restrictions, including any [denies outside her teams](./direct-memberships.md).
+
+An assignment to Rome at `restaurant` would also reach New York's menu and every future menu under the restaurant. That might be right for restaurant managers. It isn't the policy for Rome.
+
+## Keep the original place of each rule
+
+Suppose Alice also manages the restaurant. The restaurant wants her to stop editing through her restaurant-wide access, while keeping her specific menu assignments. It gives her a personal exclusion at the restaurant.
+
+```ts
+const manager: Rule = { subject: "alice", kind: "assign", value: "menu:edit", place: restaurant };
+const exclude: Rule = { ...manager, kind: "exclude" };
+const managing = auth.with({ ...alice, rules: [...teams, manager] });
+const limited = auth.with({ ...alice, rules: [...teams, manager, exclude] });
+
+managing.can(edit, separate); // true
+limited.can(edit, separate); // false
+limited.can(edit, shared); // true
+```
+
+The exclusion reaches assignments at the restaurant or above it, regardless of which team supplies them. Rome's assignment survives because it sits at the menu itself. A personal `deny` at the restaurant would block both. Moving the manager assignment to the menu while selecting evidence would incorrectly let it survive too.
+
+## Select for the target, not its entire subtree
+
+For one shared-menu edit, `keys` has three entries whether the restaurant has two menus or two million. Match those exact keys, including rules with an omitted place at the root, and the candidate values in `edit.values`. Include all three rule kinds. A textual prefix like `/restaurant=central` also matches `/restaurant=central-east`. It doesn't establish coverage.
+
+For several menus, you can batch the lookup and retrieve a common restaurant rule once. Keep each permission paired with its target and applicable relationships. The example reuses `access` because Alice's team applies to both checks and the evidence covers both menus. If the relationships differ, [select the links for each target](./context-dependent-memberships.md). A batch of permissions in `can` uses one target.
+
+The number of lookup keys grows with depth, not the number of siblings. Each key repeats its ancestors, so measure the bytes as well as the number of keys. The number of matching rules can still grow with the applicable subjects and assignments. The [Forge walkthrough](../../playgrounds/h3/README.md#forge-can-this-job-deploy-here) uses the covering keys to check one deployment without retrieving every project.

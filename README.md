@@ -246,6 +246,8 @@ A list returns one result per permission, in order, including duplicates. An arr
 
 `with` keeps a reference to the evidence. Each `can` or `could` call reads it at one instant, now unless you supply `at` in seconds since the Unix epoch. Keep the evidence stable during the call. For a specific place, pass its key as the second argument. Reuse evidence only for questions it covers.
 
+For [a resource shared by several teams](./docs/z/places.md), give it one place and keep team assignments separate. `placeKey(parent, level, value)` builds a key from a raw identifier. `placeChain(catalog, target)` returns the exact keys that cover the target, nearest first, including `/`.
+
 To narrow a statement read, prepare the question first. `auth.related(input)` and `related(catalog, input)` are equivalent. Use `question.values` to look up all three rule kinds, not just assignments. The [newsroom example](./playgrounds/h3/newsroom.ts) uses one indexed query for the whole list.
 
 ```ts
@@ -279,7 +281,7 @@ desk.can("post:publish"); // false
 
 Adding `["lea", "writers"]` gives Lea a route around the exclusion. A `deny` addressing Lea through the desk blocks both routes. Include every deny that addresses Lea, even from a group that contributes no assignments. Omitting `links` declares all sources direct. `links: []` leaves only personal assignments. Never omit links after a failed lookup.
 
-Use `branches` only for independent sources of authority. For example, a tenant can pause its staff without suspending platform Support. A platform suspension must govern both:
+Use `branches` only for independent sources of authority. For example, [a tenant can pause its staff without suspending platform Support](./docs/z/policy-boundaries.md). A platform suspension must govern both:
 
 ```ts
 const events = defineCatalog({ permissions: ["event:edit"] });
