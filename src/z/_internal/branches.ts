@@ -2,13 +2,20 @@ import { isRecord } from "../../_internal/shared.ts";
 import { type Catalog, indexOfCatalog } from "../catalog.ts";
 import type { Target } from "../question.ts";
 import { checkFields, knownValue, rulePlace } from "../rules.ts";
-import type { Branch, Evidence, Permission, Rule, Subject, Time } from "../types.ts";
+import type { Branch, Evidence, Permission, Rule, Time } from "../types.ts";
 import { malformed } from "./refuse.ts";
-import { type Assignment, type Exclusions, type LinkIndex, readLinks } from "./routes.ts";
+import {
+  type Assignment,
+  type Exclusions,
+  type LinkIndex,
+  type Sources,
+  readLinks,
+} from "./routes.ts";
 
 type Input = Evidence | Branch;
 
 export interface Question extends Target {
+  subject: string;
   target: Permission;
   chain: Set<string>;
   at: Time;
@@ -20,7 +27,7 @@ interface Layer {
   denied: Set<Permission>;
   excluded: Exclusions;
   blocker?: Rule;
-  sources?: Map<Subject, Subject[]>;
+  sources?: Sources;
   children: Layer[];
   seen?: { scope: Set<Permission>; excluded: Exclusions }[];
 }
@@ -43,22 +50,22 @@ export function readBranches(catalog: Catalog, evidence: Evidence, question: Que
       if (!chain.has(key) || !knownValue(catalog, row.value)) continue;
       const starts = matches.get(row.value) ?? roles.get(row.value)?.direct.intersection(scope);
       if (!starts?.size) continue;
-      checkFields(row);
+      const source = checkFields(row);
       if (row.notBefore !== undefined && at < row.notBefore) continue;
       if (row.expiresAt !== undefined && at >= row.expiresAt) continue;
 
       // All keys here are on one chain. Length orders them exactly as depth does.
       if (row.kind === "assign") {
-        assignments.push({ row, depth: key.length, starts });
+        assignments.push({ row, source, depth: key.length, starts });
       } else if (row.kind === "deny") {
         if (starts.has(target)) blocker ??= row;
         for (const current of starts) denied.add(current);
       } else {
-        const cuts = excluded.get(row.subject) ?? new Map<Permission, number>();
+        const cuts = excluded.get(source) ?? new Map<Permission, number>();
         for (const current of starts) {
           cuts.set(current, Math.max(key.length, cuts.get(current) ?? 0));
         }
-        excluded.set(row.subject, cuts);
+        excluded.set(source, cuts);
       }
     }
     return { assignments, excluded, denied, blocker, sources, children: [] };

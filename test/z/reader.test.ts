@@ -6,6 +6,7 @@ import {
   type Rule,
   defineCatalog,
   read,
+  validateRule,
 } from "../../src/z/index.ts";
 
 const catalog = defineCatalog({ permissions: ["r:abc", "r:xyz"] });
@@ -33,6 +34,101 @@ describe("read", () => {
     expect(other.can("r:abc")).toBe(false);
     expect(sam.can("r:abc")).toBe(true);
     expect(sam.could("r:xyz").by).toBe(deny);
+  });
+
+  it("reads safe integers as decimal subject strings without rewriting the deciding rule", () => {
+    const auth = read(catalog);
+    for (const [id, text] of [
+      [42, "42"],
+      [0, "0"],
+      [-0, "0"],
+      [Number.MIN_SAFE_INTEGER, "-9007199254740991"],
+      [Number.MAX_SAFE_INTEGER, "9007199254740991"],
+    ] as const) {
+      const row = Object.freeze({ ...assign, subject: id });
+      validateRule(catalog, row);
+      const decision = auth.with({ subject: text, rules: [row], links: [] }).could("r:abc");
+      expectTypeOf(decision.by).toEqualTypeOf<typeof row | undefined>();
+      expect(decision.allowed).toBe(true);
+      expect(decision.by).toBe(row);
+      expect(decision.by?.subject).toBe(id);
+      expect(
+        auth.with({ subject: id, rules: [{ ...row, subject: text }], links: [] }).can("r:abc"),
+      ).toBe(true);
+    }
+    const blocker = { ...deny, subject: 0 } as const;
+    expect(auth.with({ subject: "0", rules: [blocker] }).could("r:xyz").by).toBe(blocker);
+  });
+
+  it("does not parse or trim subject strings", () => {
+    const auth = read(catalog);
+    for (const [subject, other] of [
+      ["042", 42],
+      ["42.0", 42],
+      ["+42", 42],
+      [" 42", 42],
+      ["4.2e1", 42],
+      ["-0", 0],
+      ["9007199254740993", "9007199254740992"],
+    ] as const) {
+      const rules = [{ ...assign, subject }];
+      expect(auth.with({ subject, rules, links: [] }).can("r:abc")).toBe(true);
+      expect(auth.with({ subject: other, rules, links: [] }).can("r:abc")).toBe(false);
+    }
+  });
+
+  it("matches personal and source exclusions on direct routes", () => {
+    const auth = read(catalog);
+    const row = { ...assign, subject: 7 };
+    for (const subject of ["42", "7", "07"]) {
+      const rules = [row, { ...assign, kind: "exclude", subject }] as const;
+      expect(auth.with({ subject: 42, rules }).can("r:abc")).toBe(subject === "07");
+    }
+  });
+
+  it("joins mixed link endpoints and cuts only the affected route across branches", () => {
+    const auth = read(catalog);
+    const question = auth.related(["r:abc", "r:xyz"]);
+    const row = { ...assign, subject: 9 } as const;
+    const via = [
+      ["42", 7],
+      ["7", "9"],
+    ] as const;
+    const direct = [42, 9] as const;
+    const cut = { ...assign, subject: 7, kind: "exclude" } as const;
+    const branch = { rules: [row], links: via };
+    const evidence = { subject: 42, rules: [cut], branches: [branch] };
+    expect(auth.with({ ...evidence, rules: [] }).can(question)).toEqual([true, false]);
+    expect(auth.with(evidence).can(question)).toEqual([false, false]);
+    const both = auth.with({ ...evidence, branches: [{ ...branch, links: [...via, direct] }] });
+    expect(both.could(question)[0]?.by).toBe(row);
+  });
+
+  it("refuses invalid subjects wherever read, without coercing other input types", () => {
+    const auth = read(catalog);
+    const invalid = expect.objectContaining({
+      code: "ERR_AUTHZ_MALFORMED",
+      cause: { field: "subject" },
+      status: 400,
+    });
+    for (const subject of [1.5, NaN, Infinity, -Infinity, 2 ** 53, -(2 ** 53), ""]) {
+      const row = { ...assign, subject };
+      expect(() => validateRule(catalog, row)).toThrow(invalid);
+      expect(() => auth.with({ subject, rules: [] }).can("r:abc")).toThrow(invalid);
+      expect(() => auth.with({ subject: "sam", rules: [row] }).could("r:abc")).toThrow(invalid);
+      for (const pair of [
+        [subject, "team"],
+        ["sam", subject],
+      ] as const) {
+        expect(() =>
+          auth.with({ subject: "sam", rules: [assign], links: [pair] }).can("r:abc"),
+        ).toThrow(invalid);
+      }
+    }
+    for (const subject of [true, null, 42n, { toString: () => "42" }]) {
+      // @ts-expect-error only strings and numbers are subject inputs
+      expect(() => auth.with({ subject, rules: [] }).can("r:abc")).toThrow(invalid);
+    }
   });
 
   it("evaluates a batch at one place and instant, sampling again on the next call", () => {

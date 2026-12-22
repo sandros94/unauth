@@ -232,6 +232,16 @@ access.can(["post:publish", "post:edit-others"]); // [true, false]
 
 The outer `subject` identifies whom you are asking about. Each rule names its own source. Select evidence for **all** the permissions you plan to check, including applicable restrictions. `could` returns a decision with the original deciding rule when there is one. Don't send that rule to the client by default. It can contain private application data.
 
+Use a stable, nonempty string for each subject. Safe integers are shorthand in questions, rules and links. `42` means `"42"`, not `"042"`. Keep larger IDs as strings from storage onward. Converting an already rounded number to a string cannot recover the original ID.
+
+If a user and a team can both have ID `42`, give them distinct identifiers. No prefix is required. For example, an application can encode a fixed pair as UTF-8 bytes and use its hex string everywhere it names that subject:
+
+```ts
+const user = { type: "user", id: 42 };
+const bytes = new TextEncoder().encode(JSON.stringify([user.type, user.id]));
+const subject = bytes.toHex(); // "5b2275736572222c34325d"
+```
+
 A list returns one result per permission, in order, including duplicates. An array such as `[false]` is truthy. Use `access.can(permissions).every(Boolean)` to require all permissions or `.some(Boolean)` to require any. If at least one check is mandatory, require a nonempty list. `[].every(Boolean)` is true.
 
 `with` keeps a reference to the evidence. Each `can` or `could` call reads it at one instant, now unless you supply `at` in seconds since the Unix epoch. Keep the evidence stable during the call. For a specific place, pass its key as the second argument. Reuse evidence only for questions it covers.

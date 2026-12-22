@@ -13,8 +13,12 @@ export type RoleName = string;
 /** A pattern or role name. A leading minus subtracts it within this role only. */
 export type RoleEntry = string;
 
-/** An application-defined nonempty identifier. */
-export type Subject = string;
+/**
+ * A nonempty string. A safe integer is shorthand for its decimal string, so `42` and `"42"`
+ * name the same subject. `"042"` is distinct. Both `0` and `-0` mean `"0"`.
+ * Use distinct, stable identifiers across all sources of rules and links.
+ */
+export type Subject = string | number;
 /** Seconds since the Unix epoch, including fractional seconds. */
 export type Time = number;
 
@@ -61,7 +65,7 @@ export interface Evidence<TRule extends Rule = Rule> extends Layer<TRule> {
   at?: Time;
 }
 
-/** `by` names one surviving assignment or a whole-question deny matching the permission. */
+/** `by` is an original surviving assignment or whole-question deny matching the permission. Its subject is unchanged. */
 export interface Decision<TRule extends Rule = Rule> {
   allowed: boolean;
   by?: TRule;

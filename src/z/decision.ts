@@ -19,7 +19,7 @@ import {
   related,
   targetsFor,
 } from "./question.ts";
-import { checkSubject, instant } from "./rules.ts";
+import { instant, subjectKey } from "./rules.ts";
 import type { Decision, Evidence, Permission, Rule } from "./types.ts";
 
 /**
@@ -79,7 +79,7 @@ function ask<T>(
   select: (decision: Decision) => T,
 ): T | T[] {
   if (!Array.isArray(evidence?.rules)) malformed("rules");
-  checkSubject(evidence.subject);
+  const subject = subjectKey(evidence.subject);
   const at = instant(evidence.at);
   let chain: Set<string> | undefined;
   let links: LinkIndex | undefined;
@@ -88,7 +88,7 @@ function ask<T>(
   function answer(target: Permission): T {
     const { scope, matches } = plans?.get(target) ?? prepareTarget(catalog, target);
     chain ??= new Set<string>(placeChain(catalog, place));
-    return select(decide(catalog, evidence, { target, scope, matches, chain, at, links }));
+    return select(decide(catalog, evidence, { subject, target, scope, matches, chain, at, links }));
   }
 
   let permissions: QuestionInput;
@@ -107,8 +107,7 @@ function ask<T>(
 }
 
 function decide(catalog: Catalog, evidence: Evidence, question: Question): Decision {
-  const { subject } = evidence;
-  const { target: permission, scope } = question;
+  const { subject, target: permission, scope } = question;
   const { roles, parents } = indexOfCatalog(catalog);
   const root = readBranches(catalog, evidence, question);
   if (root.blocker) return { allowed: false, by: root.blocker };
@@ -138,8 +137,8 @@ function decide(catalog: Catalog, evidence: Evidence, question: Question): Decis
     // With direct sources the route contains only the subject and the assignment's source.
     const personal = excluded.get(subject);
     for (const assignment of assignments) {
-      const { row, depth } = assignment;
-      const local = row.subject === subject ? undefined : excluded.get(row.subject);
+      const { row, source, depth } = assignment;
+      const local = source === subject ? undefined : excluded.get(source);
       const reachable = applyExclusions(parents, permission, common, depth, local, personal);
       if (supplies(assignment, reachable)) return row;
     }

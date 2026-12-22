@@ -3,7 +3,7 @@ import { type Catalog, indexOfCatalog } from "./catalog.ts";
 import { malformed, refuse, unknownPermission } from "./_internal/refuse.ts";
 import { isPattern, isRoleName } from "./_internal/vocabulary.ts";
 import { placeChain } from "./place.ts";
-import type { Rule, Time } from "./types.ts";
+import type { Rule, Subject, Time } from "./types.ts";
 
 /**
  * Check a rule against the full catalog before writing it. A question's projection omits unrelated
@@ -50,14 +50,18 @@ export function knownValue(catalog: Catalog, value: string): boolean {
   return true;
 }
 
-export function checkSubject(subject: string): void {
-  if (typeof subject !== "string" || !subject) malformed("subject");
+export function subjectKey(subject: Subject): string {
+  if (typeof subject === "string" && subject) return subject;
+  if (!Number.isSafeInteger(subject)) malformed("subject");
+  return String(subject);
 }
 
-export function checkFields(rule: Rule): void {
+/** Return the comparison key without changing the rule the reader may return. */
+export function checkFields(rule: Rule): string {
   const { kind, subject, notBefore, expiresAt } = rule;
-  checkSubject(subject);
+  const key = subjectKey(subject);
   if (kind !== "assign" && kind !== "exclude" && kind !== "deny") malformed("kind");
   if (notBefore !== undefined && !Number.isFinite(notBefore)) malformed("notBefore");
   if (expiresAt !== undefined && !Number.isFinite(expiresAt)) malformed("expiresAt");
+  return key;
 }
