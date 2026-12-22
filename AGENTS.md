@@ -18,7 +18,7 @@ Enforce what each operation can guarantee from its inputs alone. If a guarantee 
 
 `spec/UNAUTHZ.md` defines semantics, not a TypeScript API. Flag conflicts and open questions rather than silently deciding them in code. Keep `spec/experimental/` separate. The model must not refer to experimental material.
 
-Start with the caller's question. Use the smallest API that answers it. There is no compatibility requirement for an earlier unreleased authorization design. Check the behavior against independent expected outcomes, not an earlier implementation. Keep application-specific concepts in examples, not in the model.
+Start with the caller's question. Use the smallest API that answers it. There is no compatibility requirement for an earlier unreleased authorization design. Check the behavior against independent expected outcomes, not an earlier implementation. Keep application-specific concepts in examples, not in the model. Put application guides in `docs/z/` and link to runnable examples in `playgrounds/`.
 
 Before merging authorization changes, verify realistic examples and playgrounds from sign-in through server-side enforcement, including refused operations and changes to access. Exercise simple and complex cases. Do not copy one application's policy into the library.
 

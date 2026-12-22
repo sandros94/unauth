@@ -257,7 +257,9 @@ access.could(question)[0]?.by?.value; // "writer"
 
 `question.input` keeps the original order and duplicates. `question.catalog` is a lazy projection of the distinct permissions, implication arrows and role entries relevant to that input. It omits place constraints. Use the full catalog to validate places and writes. Pass the original question to the reader. If you only need lookup values, serialize `question.values` rather than the whole question.
 
-When a group contributes through another group, **keep the route**. Supply `links` as `[member, source]` pairs that apply at the requested place and time. Here the desk's exclusion blocks Lea's only route to the writers:
+See [direct memberships](./docs/z/direct-memberships.md) for how to select team rules and include a suspension that applies to the user even when it comes from outside their teams.
+
+For [nested memberships](./docs/z/nested-memberships.md), **keep the route**. Supply `links` as `[member, source]` pairs that apply at the requested place and time. Here the desk's exclusion blocks Lea's only route to the writers:
 
 ```ts
 const desk = auth.with({
@@ -298,7 +300,9 @@ const lee = read(events).with({
 lee.can("event:edit"); // true through Support
 ```
 
-The server chooses the branches, not the client. Each branch supplies its own links. Its restrictions also govern any branches nested inside it. Don't split ordinary groups into independent branches if one group's deny must bind them all. For a delegation that requires **both** parties to qualify, check each separately instead.
+The server chooses the branches, not the client. Each branch supplies its own links. Its restrictions also govern any branches nested inside it. Don't split ordinary groups into independent branches if one group's deny must bind them all.
+
+When a [service acts under a limited delegation](./docs/z/delegation.md), check the person's authority and the specific delegation limit separately. Require **both** to allow the operation. If your application also requires approval of the service, check that independently. A service may have permission to act for someone but not on its own.
 
 [Run the newsroom walkthrough](./playgrounds/h3/README.md#newsroom-who-can-publish-a-draft) to see a server check the draft's author, handle a suspension and refuse a write in the same session. [Run the forge walkthrough](./playgrounds/h3/README.md#forge-can-this-job-deploy-here) to combine a developer's team access and check a CI installation separately before queuing a deployment. The [model](./spec/UNAUTHZ.md) explains how rules, links and branches combine. Its proposed grants format is not implemented here.
 
