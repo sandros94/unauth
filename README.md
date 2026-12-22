@@ -271,6 +271,8 @@ access.could(question)[0]?.by?.value; // "writer"
 
 Use `EvidenceQuery` to [type your own evidence lookup](./docs/z/places.md#pass-the-question-and-target-to-your-application). It pairs `subject` and `question` with an optional `target` and `at`. You can extend it with application fields.
 
+If the catalog changes, [check that your selection still covers the question](./docs/z/catalog-changes.md). A previously empty role can now make a deny relevant. The optional `digest(catalog)` and `verify(catalog, expected)` from `unauth/z/digest` compare declarations, not access decisions.
+
 See [direct memberships](./docs/z/direct-memberships.md) for how to select team rules and include a suspension that applies to the user even when it comes from outside their teams.
 
 For [nested memberships](./docs/z/nested-memberships.md), **keep the route**. Supply `links` as `[member, source]` pairs that apply at the requested place and time. Here the desk's exclusion blocks Lea's only route to the writers:

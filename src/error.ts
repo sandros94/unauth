@@ -51,6 +51,7 @@ export interface UnauthErrorCauseMap {
   ERR_AUTHZ_RULE_ENDED: { expiresAt: number };
   ERR_AUTHZ_MALFORMED: {
     field:
+      | "digest"
       | "permission"
       | "place"
       | "level"

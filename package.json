@@ -50,6 +50,10 @@
       "types": "./dist/z/index.d.mts",
       "default": "./dist/z/index.mjs"
     },
+    "./z/digest": {
+      "types": "./dist/z/digest.d.mts",
+      "default": "./dist/z/digest.mjs"
+    },
     "./dpop": {
       "types": "./dist/dpop.d.mts",
       "default": "./dist/dpop.mjs"

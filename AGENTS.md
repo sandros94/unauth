@@ -6,6 +6,7 @@ unauth provides authentication and authorization tools for the web. It targets N
 - `unauth/session`: sealed (JWE) and opaque sessions.
 - `unauth/token`: opaque tokens.
 - `unauth/z`: the authorization engine under development. Read `spec/UNAUTHZ.md` before working on it.
+- `unauth/z/digest`: optional catalog comparison. Keep hashing out of `unauth/z` and migration policy in the application.
 - `unauth/jwk`, `unauth/jws`, `unauth/jwe`, `unauth/utils`, `unauth/dpop`, `unauth/error`, `unauth/argon2`: mirrors of `unjwt` and `unsecure` subpaths.
 
 ## Where unauth's responsibility ends

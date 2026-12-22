@@ -156,7 +156,7 @@ The wildcard `*` MAY stand for the resource (`*:read`), for the action (`event:*
 
 An engine MUST refuse a catalog that declares the same permission twice, a resource, an action or a level that is not a word, a role under a name that is not a role name, an implication whose permissions are not both concrete and declared, a cycle of implications, a structure that declares no level, which `false` says, or in which a level sits under a level that itself sits nowhere, or a role that breaks a rule of [Section 7.1](#71-role-resolution). A refused catalog defines nothing: an engine has a catalog or has none.
 
-The draft [fingerprint proposal](#52-catalog-data-and-fingerprint) compares catalog declarations. Neither a rule nor a decision on statements needs a fingerprint. Whether grants should carry one is open.
+An application MAY [compare catalog declarations](#52-catalog-data-and-fingerprint). Neither a rule nor a decision on statements needs a fingerprint. Whether grants should carry one is open.
 
 ### 5.1. Implications
 
@@ -186,7 +186,11 @@ A catalog is plain data, so that an engine in any language loads the same one. I
 
 A member with nothing to declare is absent, at every depth: a permission that implies nothing has no member in `implies`. A role with no entries remains declared ([Section 7.1](#71-role-resolution)), so it is kept with an empty list. An engine handed `permissions`, `implies` or `roles` with nothing in it, a declared permission mapped to an empty list in `implies`, or a parent mapped to an empty list in a structure that declares levels elsewhere, reads it as absent: the catalog has the same declarations and the same content hashes. A structure that declares no level is refused ([Section 5](#5-catalog)). A catalog that declares no permission is valid, and every question asked under it is refused as naming an unknown permission. `places` is the one member whose absence has a meaning of its own: the catalog then says nothing about places, and keys are checked against the grammar alone ([Section 6](#6-place)). How an application writes its catalog in code is its own affair, as long as it converts to this object.
 
-**Proposal under review.** The remainder of this section describes a possible catalog comparison, not a prerequisite for authorization. Matching fingerprints do not establish that the applicable statements or a particular answer are unchanged. A change to an unrelated declaration can change a fingerprint without changing that answer.
+**Comparing declarations.** A fingerprint compares the declarations above, not their consequences. It MUST preserve explicit implications, including shortcuts ([Section 5.1](#51-implications)), and distinguish an empty role from an absent one. List order and repeated entries in a valid catalog do not matter. Matching fingerprints do not establish that the applicable statements or a particular answer are unchanged. A change to an unrelated declaration can change a fingerprint without changing that answer.
+
+The application decides how to handle a change. If it selected rules under one catalog and asks a question under another, the selection MUST still be sufficient under the second catalog ([Section 9](#9-what-an-engine-is-handed)). For example, adding a permission to a previously empty role can make a deny naming that role relevant. Recomputing the question does not recover an omitted rule.
+
+**Earlier grants proposal only.** The remaining paragraphs describe the fingerprint format assumed by [Section 8.3](#83-reading). They do not prescribe a revision, encoding or comparison for applications that compare catalogs independently of grants.
 
 The proposed **fingerprint** carries a revision prefix and two content **segments**. Only the segments compare declarations. There are two because grants lean on the two parts of a catalog differently ([Section 8.3](#83-reading)). The first segment is computed over `permissions`, `implies` and `places`. The second is computed over `roles`. A segment is equal for two catalogs that declare the same things in its members and, short of a collision of the hash, different otherwise. Each is computed the way the thumbprint of a key is [RFC7638]:
 
