@@ -1,11 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   type Permission,
-  type Statement,
-  can,
-  could,
+  type Rule,
+  read,
   defineCatalog,
-  validateStatement,
+  validateRule,
 } from "../../src/z/index.ts";
 
 const catalog = defineCatalog({
@@ -26,11 +25,11 @@ const exclude = { subject: "u", kind: "exclude", value: "r:jkl" } as const;
 const deny = { subject: "s", kind: "deny", value: "r:jkl" } as const;
 const at = 10.25;
 
-function check(statements: Statement[], place = "/"): boolean {
-  return can(catalog, { subject: "u", statements, at }, "r:xyz", place);
+function check(rules: Rule[], place = "/"): boolean {
+  return read(catalog).with({ subject: "u", rules, at }).can("r:xyz", place);
 }
 
-describe("statement decisions", () => {
+describe("rule decisions", () => {
   it("needs a surviving path and reports an original witness, never a synthetic grant", () => {
     const row = {
       ...assign,
@@ -39,28 +38,38 @@ describe("statement decisions", () => {
         throw new Error("not evidence");
       },
     };
-    const evidence = { subject: "u", statements: [row] };
-    const decision = could(catalog, evidence, "r:xyz");
+    const evidence = { subject: "u", rules: [row] };
+    const decision = read(catalog).with(evidence).could("r:xyz");
     expect(decision.allowed).toBe(true);
     expect(decision.by).toBe(row);
     expect(decision.by?.id).toBe(17);
-    expect(could(catalog, { subject: "u", statements: [] }, "r:xyz")).toEqual({ allowed: false });
+    expect(read(catalog).with({ subject: "u", rules: [] }).could("r:xyz")).toEqual({
+      allowed: false,
+    });
     const blocker = { ...deny, value: "*" };
-    expect(could(catalog, { subject: "u", statements: [row, blocker] }, "r:xyz").by).toBe(blocker);
-    expect(could(catalog, { subject: "u", statements: [deny, row] }, "r:xyz")).toEqual({
+    expect(
+      read(catalog)
+        .with({ subject: "u", rules: [row, blocker] })
+        .could("r:xyz").by,
+    ).toBe(blocker);
+    expect(
+      read(catalog)
+        .with({ subject: "u", rules: [deny, row] })
+        .could("r:xyz"),
+    ).toEqual({
       allowed: false,
     });
   });
 
   it("retains the parent, direct shortcuts and independent starts", () => {
-    const evidence = { subject: "u", statements: [assign, deny] };
-    expect(can(catalog, evidence, "r:abc")).toBe(true);
-    expect(can(catalog, evidence, "r:xyz")).toBe(false);
+    const evidence = { subject: "u", rules: [assign, deny] };
+    expect(read(catalog).with(evidence).can("r:abc")).toBe(true);
+    expect(read(catalog).with(evidence).can("r:xyz")).toBe(false);
     const shortcut = defineCatalog({
       ...catalog,
       implies: { ...catalog.implies, "r:abc": ["r:jkl", "r:xyz"] },
     });
-    expect(can(shortcut, evidence, "r:xyz")).toBe(true);
+    expect(read(shortcut).with(evidence).can("r:xyz")).toBe(true);
     expect(check([deny, { ...assign, value: "*:xyz" }])).toBe(true);
     expect(check([deny, { ...assign, value: "r:*" }])).toBe(true);
   });
@@ -99,9 +108,11 @@ describe("statement decisions", () => {
     });
     const row = { ...assign, value: "both" };
     for (const value of ["r:jkl", "r:klj"]) {
-      expect(can(shared, { subject: "u", statements: [row, { ...deny, value }] }, "r:xyz")).toBe(
-        true,
-      );
+      expect(
+        read(shared)
+          .with({ subject: "u", rules: [row, { ...deny, value }] })
+          .can("r:xyz"),
+      ).toBe(true);
     }
   });
 
@@ -115,9 +126,11 @@ describe("statement decisions", () => {
       roles[`a${i}`] = [i ? `a${i - 1}` : "r:p9999"];
     }
     const deep = defineCatalog({ permissions, implies, roles });
-    expect(can(deep, { subject: "u", statements: [{ ...assign, value: "a9999" }] }, "r:p0")).toBe(
-      true,
-    );
+    expect(
+      read(deep)
+        .with({ subject: "u", rules: [{ ...assign, value: "a9999" }] })
+        .can("r:p0"),
+    ).toBe(true);
   });
 
   it("evaluates independent windows at one fractional instant", () => {
@@ -133,11 +146,9 @@ describe("statement decisions", () => {
     const clock = vi.spyOn(Date, "now").mockReturnValueOnce(10250).mockReturnValue(20250);
     try {
       expect(
-        can(
-          catalog,
-          { subject: "u", statements: [assign, { ...deny, notBefore: at, expiresAt: 20 }] },
-          "r:xyz",
-        ),
+        read(catalog)
+          .with({ subject: "u", rules: [assign, { ...deny, notBefore: at, expiresAt: 20 }] })
+          .can("r:xyz"),
       ).toBe(false);
       expect(clock).toHaveBeenCalledTimes(1);
     } finally {
@@ -162,23 +173,23 @@ describe("statement decisions", () => {
     expect(() => check([{ ...assign, place: null }])).toThrow(/place/);
     expect(() => check([{ ...assign, notBefore: Number.NaN }])).toThrow(/notBefore/);
     expect(() => check([{ ...assign, subject: "" }])).toThrow(/subject/);
-    // @ts-expect-error a single malformed row is not a statement
-    expect(() => check([1])).toThrow(/statement/);
+    // @ts-expect-error not a rule
+    expect(() => check([1])).toThrow(/rule/);
   });
 
   it("validates what will be written, even when it would be inactive or inert on read", () => {
     expect(() =>
-      validateStatement(catalog, { ...assign, notBefore: 20, custom: true }, { at }),
+      validateRule(catalog, { ...assign, notBefore: 20, custom: true }, { at }),
     ).not.toThrow();
-    expect(() => validateStatement(catalog, { ...assign, expiresAt: at }, { at })).toThrow(
-      expect.objectContaining({ code: "ERR_AUTHZ_STATEMENT_ENDED" }),
+    expect(() => validateRule(catalog, { ...assign, expiresAt: at }, { at })).toThrow(
+      expect.objectContaining({ code: "ERR_AUTHZ_RULE_ENDED" }),
     );
-    expect(() => validateStatement(catalog, { ...deny, value: "t:*" })).not.toThrow();
-    expect(() => validateStatement(catalog, { ...deny, value: "z:*" })).toThrow(/z:\*/);
-    expect(() => validateStatement(catalog, { ...deny, value: "-alpha" })).toThrow(/value/);
-    expect(() => validateStatement(catalog, { ...deny, value: "unknown" })).toThrow(/unknown/);
-    expect(() => validateStatement(catalog, { ...deny, place: "/a=%61" })).toThrow(/place/);
-    // @ts-expect-error not a statement kind
-    expect(() => validateStatement(catalog, { ...assign, kind: "allow" })).toThrow(/kind/);
+    expect(() => validateRule(catalog, { ...deny, value: "t:*" })).not.toThrow();
+    expect(() => validateRule(catalog, { ...deny, value: "z:*" })).toThrow(/z:\*/);
+    expect(() => validateRule(catalog, { ...deny, value: "-alpha" })).toThrow(/value/);
+    expect(() => validateRule(catalog, { ...deny, value: "unknown" })).toThrow(/unknown/);
+    expect(() => validateRule(catalog, { ...deny, place: "/a=%61" })).toThrow(/place/);
+    // @ts-expect-error not a rule kind
+    expect(() => validateRule(catalog, { ...assign, kind: "allow" })).toThrow(/kind/);
   });
 });

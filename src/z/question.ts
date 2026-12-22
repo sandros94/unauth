@@ -10,7 +10,7 @@ export interface ResolvedQuestion extends Pick<CatalogData, "permissions" | "imp
 }
 
 /**
- * Candidate statement values for all three kinds. Matching a value does not decide the question.
+ * Candidate rule values for all three kinds. Matching a value does not decide the question.
  * @throws `ERR_AUTHZ_QUESTION_INVALID`, `ERR_AUTHZ_MALFORMED`, `ERR_AUTHZ_PERMISSION_UNKNOWN`
  * or `ERR_AUTHZ_CATALOG_INVALID`.
  */
@@ -21,7 +21,7 @@ export function relatedValues(catalog: Catalog, permission: Permission): string[
 /**
  * Project the declared arrows and role entries needed to decide one permission in another reader.
  * Use only with the matching rows and a target checked against the full catalog. Never use this
- * projection to validate new statements or answer a different question.
+ * projection to validate new rules or answer a different question.
  * @throws The same errors as `relatedValues`.
  */
 export function resolveQuestion(catalog: Catalog, permission: Permission): ResolvedQuestion {

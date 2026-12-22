@@ -210,25 +210,76 @@ const magic = defineProvider<{ email: string }>({
 
 ### Authorization (unreleased)
 
-`unauth/z` answers one question from the statements your application supplies. Start with a role and a permission. No place hierarchy or storage adapter is required.
+`unauth/z` checks permissions against evidence your application supplies. Keep statements in whatever form suits your store. Pass the relevant rules to the reader. A role and one assignment are enough to start.
 
 ```ts
-import { can, defineCatalog } from "unauth/z";
+import { defineCatalog, read } from "unauth/z";
 
 const catalog = defineCatalog({
-  permissions: ["post:publish"],
+  permissions: ["post:publish", "post:edit-others"],
   roles: { writer: ["post:publish"] },
 });
-const allowed = can(
-  catalog,
-  { subject: "lea", statements: [{ subject: "lea", kind: "assign", value: "writer" }] },
-  "post:publish",
-); // true
+const auth = read(catalog);
+const access = auth.with({
+  subject: "lea",
+  rules: [{ subject: "lea", kind: "assign", value: "writer" }],
+});
+
+access.can("post:publish"); // true
+access.could("post:publish").by?.value; // "writer"
+access.can(["post:publish", "post:edit-others"]); // [true, false]
 ```
 
-The first `subject` identifies whom you are asking about. Each statement names its own source. Your application selects all applicable sources, including shared ones, and enforces the answer. `could` returns the decision with a deciding statement when there is one. Don't send that statement to the client by default. It can contain private application data.
+The outer `subject` identifies whom you are asking about. Each rule names its own source. Select evidence for **all** the permissions you plan to check, including applicable restrictions. `could` returns a decision with the original deciding rule when there is one. Don't send that rule to the client by default. It can contain private application data.
 
-[Run the newsroom walkthrough](./playgrounds/h3/README.md#newsroom-who-can-publish-a-draft) to see a server check the draft's author, handle a suspension and refuse a write in the same session. [Run the forge walkthrough](./playgrounds/h3/README.md#forge-can-this-job-deploy-here) to combine a developer's team access and check a CI installation separately before queuing a deployment. The [model](./spec/UNAUTHZ.md) explains how statements combine. Its proposed grants format is not implemented here.
+A list returns one result per permission, in order, including duplicates. An array such as `[false]` is truthy. Use `access.can(permissions).every(Boolean)` to require all permissions or `.some(Boolean)` to require any. If at least one check is mandatory, require a nonempty list. `[].every(Boolean)` is true.
+
+`with` keeps a reference to the evidence. Each `can` or `could` call reads it at one instant, now unless you supply `at` in seconds since the Unix epoch. Keep the evidence stable during the call. For a specific place, pass its key as the second argument. Reuse evidence only for questions it covers.
+
+When a group contributes through another group, **keep the route**. Supply `links` as `[member, source]` pairs that apply at the requested place and time. Here the desk's exclusion blocks Lea's only route to the writers:
+
+```ts
+const desk = auth.with({
+  subject: "lea",
+  rules: [
+    { subject: "writers", kind: "assign", value: "writer" },
+    { subject: "desk", kind: "exclude", value: "post:publish" },
+  ],
+  links: [
+    ["lea", "desk"],
+    ["desk", "writers"],
+  ],
+});
+
+desk.can("post:publish"); // false
+```
+
+Adding `["lea", "writers"]` gives Lea a route around the exclusion. A `deny` addressing Lea through the desk blocks both routes. Include every deny that addresses Lea, even from a group that contributes no assignments. Omitting `links` declares all sources direct. `links: []` leaves only personal assignments. Never omit links after a failed lookup.
+
+Use `branches` only for independent sources of authority. For example, a tenant can pause its staff without suspending platform Support. A platform suspension must govern both:
+
+```ts
+const events = defineCatalog({ permissions: ["event:edit"] });
+const lee = read(events).with({
+  subject: "lee",
+  rules: [], // Put a platform suspension here.
+  branches: [
+    {
+      rules: [
+        { subject: "staff", kind: "assign", value: "event:edit" },
+        { subject: "lee", kind: "deny", value: "event:edit" },
+      ],
+    },
+    { rules: [{ subject: "support", kind: "assign", value: "event:edit" }] },
+  ],
+});
+
+lee.can("event:edit"); // true through Support
+```
+
+The server chooses the branches, not the client. Each branch supplies its own links. Its restrictions also govern any branches nested inside it. Don't split ordinary groups into independent branches if one group's deny must bind them all. For a delegation that requires **both** parties to qualify, check each separately instead.
+
+[Run the newsroom walkthrough](./playgrounds/h3/README.md#newsroom-who-can-publish-a-draft) to see a server check the draft's author, handle a suspension and refuse a write in the same session. [Run the forge walkthrough](./playgrounds/h3/README.md#forge-can-this-job-deploy-here) to combine a developer's team access and check a CI installation separately before queuing a deployment. The [model](./spec/UNAUTHZ.md) explains how rules, links and branches combine. Its proposed grants format is not implemented here.
 
 ### Frameworks
 

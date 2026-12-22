@@ -1,13 +1,14 @@
 import { DatabaseSync } from "node:sqlite";
 import { H3, HTTPError, getRouterParam, serve, type H3Event } from "h3";
 import { createOpaqueToken, hashOpaqueToken } from "unauth/token";
-import { type Permission, type Statement, can, defineCatalog, relatedValues } from "unauth/z";
+import { type Permission, type Rule, defineCatalog, read, relatedValues } from "unauth/z";
 
 const catalog = defineCatalog({
   permissions: ["post:publish", "post:edit-others", "author:suspend"],
   roles: { writer: ["post:publish"], editor: ["writer", "post:edit-others", "author:suspend"] },
   places: false,
 });
+const auth = read(catalog);
 
 /** A new, isolated site for each walkthrough. Only the local launcher gets the sign-in codes. */
 export async function newsroom(db: DatabaseSync) {
@@ -45,19 +46,17 @@ export async function newsroom(db: DatabaseSync) {
 
   function requireAccess(subject: string, permissions: Permission[]) {
     const values = new Set(permissions.flatMap((p) => relatedValues(catalog, p)));
-    const statements = select
-      .all(subject, JSON.stringify([...values]))
-      .map(({ kind, value }): Statement => {
-        if (
-          (kind !== "assign" && kind !== "deny" && kind !== "exclude") ||
-          typeof value !== "string"
-        ) {
-          throw new Error("Invalid editorial statement.");
-        }
-        return { subject, kind, value };
-      });
-    const evidence = { subject, statements, at: Date.now() / 1000 };
-    if (!permissions.every((p) => can(catalog, evidence, p))) {
+    const rules = select.all(subject, JSON.stringify([...values])).map(({ kind, value }): Rule => {
+      if (
+        (kind !== "assign" && kind !== "deny" && kind !== "exclude") ||
+        typeof value !== "string"
+      ) {
+        throw new Error("Invalid editorial statement.");
+      }
+      return { subject, kind, value };
+    });
+    const access = auth.with({ subject, rules });
+    if (!access.can(permissions).every(Boolean)) {
       throw new HTTPError({ status: 403, message: "You can't make this change." });
     }
   }

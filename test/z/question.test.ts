@@ -4,7 +4,7 @@ import {
   defineCatalog,
   placeChain,
   placeKey,
-  readCatalog,
+  prepareCatalog,
   relatedValues,
   resolveQuestion,
 } from "../../src/z/index.ts";
@@ -48,7 +48,7 @@ describe("question lookup", () => {
     const question = resolveQuestion(catalog, "r:xyz");
     expect(question.permission).toBe("r:xyz");
     expect(question.values).toEqual(relatedValues(catalog, question.permission));
-    const slice = readCatalog(JSON.parse(JSON.stringify(question)));
+    const slice = prepareCatalog(JSON.parse(JSON.stringify(question)));
     expect(slice.implies).toEqual({ "r:abc": ["r:jkl", "r:xyz"], "r:jkl": ["r:xyz"] });
     expect(slice.roles).toEqual({
       alpha: ["r:abc", "-r:jkl"],

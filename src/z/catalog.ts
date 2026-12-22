@@ -20,7 +20,7 @@ interface Index {
 
 const prepared: unique symbol = Symbol("unauth.catalog");
 
-/** An immutable snapshot. JSON carries the declarations. Use `readCatalog` to rebuild its indexes. */
+/** An immutable snapshot. JSON carries the declarations. Use `prepareCatalog` to rebuild its indexes. */
 export interface Catalog extends CatalogData {
   readonly [prepared]: Index;
 }
@@ -38,7 +38,7 @@ export function defineCatalog<T extends CatalogData>(data: T): Catalog {
  * Validate and prepare external declarations. An omitted permissions list declares none.
  * @throws `ERR_AUTHZ_CATALOG_INVALID` for invalid declarations.
  */
-export function readCatalog(data: unknown): Catalog {
+export function prepareCatalog(data: unknown): Catalog {
   return prepare(data, false);
 }
 

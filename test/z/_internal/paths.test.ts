@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { can, defineCatalog, type Permission } from "../../../src/z/index.ts";
+import { read, defineCatalog, type Permission } from "../../../src/z/index.ts";
 import { indexOfCatalog } from "../../../src/z/catalog.ts";
 
 it("keeps incomparable scopes separate even when they have the same size", () => {
@@ -14,10 +14,9 @@ it("keeps incomparable scopes separate even when they have the same size", () =>
     },
   });
   const row = { subject: "s", kind: "assign", value: "left" } as const;
-  expect(can(catalog, { subject: "u", statements: [row] }, "r:xyz")).toBe(false);
-  expect(can(catalog, { subject: "u", statements: [{ ...row, value: "both" }] }, "r:xyz")).toBe(
-    true,
-  );
+  const auth = read(catalog);
+  expect(auth.with({ subject: "u", rules: [row] }).can("r:xyz")).toBe(false);
+  expect(auth.with({ subject: "u", rules: [{ ...row, value: "both" }] }).can("r:xyz")).toBe(true);
 });
 
 it("does not repeat a shared role search for equivalent surviving permission sets", () => {
@@ -39,7 +38,11 @@ it("does not repeat a shared role search for equivalent surviving permission set
   const reads = vi.spyOn(indexOfCatalog(catalog).parents, "get");
   const row = { subject: "s", kind: "assign", value: "top" } as const;
 
-  expect(can(catalog, { subject: "u", statements: [row] }, "r:xyz")).toBe(false);
+  expect(
+    read(catalog)
+      .with({ subject: "u", rules: [row] })
+      .can("r:xyz"),
+  ).toBe(false);
   // One initial traversal and at most one per role on this graph, not one per route to it.
   expect(reads.mock.calls.length).toBeLessThanOrEqual(
     (1 + Object.keys(roles).length) * permissions.length,

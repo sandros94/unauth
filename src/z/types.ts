@@ -17,11 +17,11 @@ export type RoleEntry = string;
 export type Subject = string;
 /** Seconds since the Unix epoch, including fractional seconds. */
 export type Time = number;
-/** These are the only three statement kinds. */
-export type StatementKind = "assign" | "exclude" | "deny";
 
-export interface Statement {
-  kind: StatementKind;
+/** One assignment or restriction. Applications can extend a rule with their own fields. */
+export interface Rule {
+  /** These are the only three kinds. */
+  kind: "assign" | "exclude" | "deny";
   subject: Subject;
   /** A permission, wildcard or role name. No subtraction syntax. */
   value: string;
@@ -33,18 +33,38 @@ export interface Statement {
   expiresAt?: Time;
 }
 
-/** The application selects all applicable sources for the question's subject. */
-export interface Statements<S extends Statement = Statement> {
+interface Layer<TRule extends Rule> {
+  /** Restrictions here also govern all nested branches. Supply an empty list for no local rules. */
+  rules: readonly TRule[];
+  /**
+   * Contributing relationships for assignments in this list only, from member to source.
+   * Omit for direct sources. With links, only reachable sources contribute. An empty list
+   * leaves only personal assignments. A selected deny applies even without a route to it.
+   * Select links for this target and instant. Equal identifiers join within a list.
+   * Repeated links and cycles add no authority of their own.
+   */
+  links?: readonly (readonly [member: Subject, source: Subject])[];
+  /** Independent alternatives. A branch can be shared but cannot contain itself, even indirectly. */
+  branches?: readonly Branch<TRule>[];
+}
+
+/** A branch supplies its own rules and links. Its restrictions never reach siblings or parents. */
+export interface Branch<TRule extends Rule = Rule> extends Layer<TRule> {
+  subject?: never;
+  at?: never;
+}
+
+/** Supply all applicable rules, links and branches for the same subject, target and instant. */
+export interface Evidence<TRule extends Rule = Rule> extends Layer<TRule> {
   subject: Subject;
-  statements: readonly S[];
-  /** Evaluate at this instant. Defaults to the current time, sampled once. */
+  /** Defaults to the current time, sampled once per call, including calls with a list. */
   at?: Time;
 }
 
-/** `by` names one surviving assignment or one direct deny, if there is one. */
-export interface Decision<S extends Statement = Statement> {
+/** `by` names one surviving assignment or a whole-question deny matching the permission. */
+export interface Decision<TRule extends Rule = Rule> {
   allowed: boolean;
-  by?: S;
+  by?: TRule;
 }
 
 /** The application's declarations. Permissions are the only required member in code. */

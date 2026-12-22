@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { H3, HTTPError, getRouterParam, serve } from "h3";
 import { createOpaqueToken, hashOpaqueToken } from "unauth/token";
-import { type Statement, can, defineCatalog, placeChain, placeKey, relatedValues } from "unauth/z";
+import { type Rule, defineCatalog, placeChain, placeKey, read, relatedValues } from "unauth/z";
 
 const catalog = defineCatalog({
   permissions: ["repo:maintain", "repo:read", "release:deploy"],
@@ -9,6 +9,7 @@ const catalog = defineCatalog({
   roles: { maintainer: ["repo:maintain"], deployer: ["release:deploy"], reader: ["repo:read"] },
   places: { "/": ["org"], "org": ["project"], "project": ["env"] },
 });
+const auth = read(catalog);
 const permission = "release:deploy";
 const values = JSON.stringify(relatedValues(catalog, permission));
 
@@ -58,8 +59,8 @@ export async function forge(db: DatabaseSync) {
       throw new Error("Invalid developer query.");
     }
     // SQLite builds the JSON solely from the four columns below. The engine checks the rows it reads.
-    const statements: Statement[] = JSON.parse(rows);
-    return Number(can(catalog, { subject, statements, at }, permission, place));
+    const rules: Rule[] = JSON.parse(rows);
+    return Number(auth.with({ subject, rules, at }).can(permission, place));
   });
   db.function("installation_allows", (subject, role, place, at) => {
     if (
@@ -71,8 +72,8 @@ export async function forge(db: DatabaseSync) {
       throw new Error("Invalid installation query.");
     }
     // The join selects the installation for this exact project. It limits the job, not the developer.
-    const statements: Statement[] = [{ subject, kind: "assign", value: role }];
-    return Number(can(catalog, { subject, statements, at }, permission, place));
+    const rules: Rule[] = [{ subject, kind: "assign", value: role }];
+    return Number(auth.with({ subject, rules, at }).can(permission, place));
   });
 
   const deploy = db.prepare(`

@@ -3,26 +3,26 @@ import { type Catalog, indexOfCatalog } from "./catalog.ts";
 import { malformed, refuse, unknownPermission } from "./_internal/refuse.ts";
 import { isPattern, isRoleName } from "./_internal/vocabulary.ts";
 import { placeChain } from "./place.ts";
-import type { Statement, Time } from "./types.ts";
+import type { Rule, Time } from "./types.ts";
 
 /**
- * Check a statement before writing it. A future start is valid. An ended statement is not.
- * @throws `ERR_AUTHZ_MALFORMED`, `ERR_AUTHZ_STATEMENT_ENDED`, `ERR_AUTHZ_PERMISSION_UNKNOWN`,
+ * Check a rule before writing it. A future start is valid. An ended rule is not.
+ * @throws `ERR_AUTHZ_MALFORMED`, `ERR_AUTHZ_RULE_ENDED`, `ERR_AUTHZ_PERMISSION_UNKNOWN`,
  * `ERR_AUTHZ_ROLE_INVALID`, `ERR_AUTHZ_PLACE_OUTSIDE` or `ERR_AUTHZ_CATALOG_INVALID`.
  */
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- accept application fields on inline statements
-export function validateStatement<S extends Statement>(
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- accept application fields on inline rules
+export function validateRule<TRule extends Rule>(
   catalog: Catalog,
-  statement: S,
+  rule: TRule,
   options?: { at?: Time },
 ): void {
   const at = instant(options?.at);
-  placeChain(catalog, statementPlace(statement));
-  if (!knownValue(catalog, statement.value)) unknownPermission(statement.value);
-  checkFields(statement);
-  const { expiresAt } = statement;
+  placeChain(catalog, rulePlace(rule));
+  if (!knownValue(catalog, rule.value)) unknownPermission(rule.value);
+  checkFields(rule);
+  const { expiresAt } = rule;
   if (expiresAt !== undefined && expiresAt <= at) {
-    refuse("ERR_AUTHZ_STATEMENT_ENDED", { expiresAt }, "The statement has already ended.");
+    refuse("ERR_AUTHZ_RULE_ENDED", { expiresAt }, "The rule has already ended.");
   }
 }
 
@@ -31,9 +31,9 @@ export function instant(at: Time = Date.now() / 1000): Time {
   return at;
 }
 
-export function statementPlace(row: Statement): string {
-  if (!isRecord(row)) malformed("statement");
-  const { place } = row;
+export function rulePlace(rule: Rule): string {
+  if (!isRecord(rule)) malformed("rule");
+  const { place } = rule;
   if (place === undefined) return "/";
   if (typeof place !== "string") malformed("place");
   return place;
@@ -53,8 +53,8 @@ export function checkSubject(subject: string): void {
   if (typeof subject !== "string" || !subject) malformed("subject");
 }
 
-export function checkFields(row: Statement): void {
-  const { kind, subject, notBefore, expiresAt } = row;
+export function checkFields(rule: Rule): void {
+  const { kind, subject, notBefore, expiresAt } = rule;
   checkSubject(subject);
   if (kind !== "assign" && kind !== "exclude" && kind !== "deny") malformed("kind");
   if (notBefore !== undefined && !Number.isFinite(notBefore)) malformed("notBefore");

@@ -34,7 +34,7 @@ export type KnownUnauthErrorCode =
   | "ERR_AUTHZ_PLACE_OUTSIDE" // a canonical key outside the declared structure
   | "ERR_AUTHZ_MALFORMED" // a defined field has no such spelling or shape
   | "ERR_AUTHZ_ROLE_INVALID" // an encountered role reference has no definition
-  | "ERR_AUTHZ_STATEMENT_ENDED"; // the statement ended before or at validation
+  | "ERR_AUTHZ_RULE_ENDED"; // the rule ended before or at validation
 
 /** An {@link UnauthError} `code`: a {@link KnownUnauthErrorCode}, or any code of the application's own. */
 export type UnauthErrorCode = KnownUnauthErrorCode | (string & {});
@@ -48,7 +48,7 @@ export interface UnauthErrorCauseMap {
   ERR_AUTHZ_QUESTION_INVALID: { reason: "missing" | "wildcard" };
   ERR_AUTHZ_PLACE_OUTSIDE: { place: string; level: string };
   ERR_AUTHZ_ROLE_INVALID: { name: string };
-  ERR_AUTHZ_STATEMENT_ENDED: { expiresAt: number };
+  ERR_AUTHZ_RULE_ENDED: { expiresAt: number };
   ERR_AUTHZ_MALFORMED: {
     field:
       | "permission"
@@ -57,8 +57,10 @@ export interface UnauthErrorCauseMap {
       | "value"
       | "subject"
       | "kind"
-      | "statement"
-      | "statements"
+      | "rule"
+      | "rules"
+      | "links"
+      | "branches"
       | "at"
       | "notBefore"
       | "expiresAt";

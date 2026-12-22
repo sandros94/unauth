@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isUnauthError } from "../../src/error.ts";
-import { type CatalogData, defineCatalog, readCatalog } from "../../src/z/index.ts";
+import { type CatalogData, defineCatalog, prepareCatalog } from "../../src/z/index.ts";
 
 const permissions = ["r:abc", "r:jkl", "r:xyz"] as const;
 
@@ -42,10 +42,10 @@ describe("defineCatalog", () => {
   });
 });
 
-describe("readCatalog", () => {
+describe("prepareCatalog", () => {
   it("reads omitted empty declarations and retains empty roles", () => {
-    expect(readCatalog({}).permissions).toEqual([]);
-    const catalog = readCatalog({ roles: { alpha: [] }, places: false });
+    expect(prepareCatalog({}).permissions).toEqual([]);
+    const catalog = prepareCatalog({ roles: { alpha: [] }, places: false });
     expect(catalog.roles).toEqual({ alpha: [] });
     expect(catalog.places).toBe(false);
   });
@@ -55,7 +55,7 @@ describe("readCatalog", () => {
       permissions,
       roles: { constructor: [], ["__proto__"]: ["constructor"], toString: ["__proto__"] },
     });
-    const restored = readCatalog(JSON.parse(JSON.stringify(catalog)));
+    const restored = prepareCatalog(JSON.parse(JSON.stringify(catalog)));
     expect(restored.roles?.["__proto__"]).toEqual(["constructor"]);
   });
 
@@ -113,7 +113,7 @@ describe("readCatalog", () => {
   ] as const)("refuses %j (%s)", (data, reason) => {
     let thrown: unknown;
     try {
-      readCatalog(data);
+      prepareCatalog(data);
     } catch (error) {
       thrown = error;
     }

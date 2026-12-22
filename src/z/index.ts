@@ -1,12 +1,14 @@
-export { type Catalog, defineCatalog, readCatalog } from "./catalog.ts";
-export { can, could } from "./decision.ts";
-export { validateStatement } from "./statements.ts";
+export { type Catalog, defineCatalog, prepareCatalog } from "./catalog.ts";
+export { createReader as read } from "./decision.ts";
+export { validateRule } from "./rules.ts";
 export { placeChain, placeKey } from "./place.ts";
 export { type ResolvedQuestion, relatedValues, resolveQuestion } from "./question.ts";
 export type {
   Action,
+  Branch,
   CatalogData,
   Decision,
+  Evidence,
   Level,
   Pattern,
   Permission,
@@ -14,9 +16,7 @@ export type {
   Resource,
   RoleEntry,
   RoleName,
-  Statement,
-  StatementKind,
-  Statements,
+  Rule,
   Subject,
   Time,
   Value,
