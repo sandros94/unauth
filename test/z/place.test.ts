@@ -68,8 +68,53 @@ describe("place", () => {
     expect(() => denied.can("file:read", { ...target, chain: ["/drive=main"] })).toThrow(/place/);
     expect(() => denied.can("file:read", structuredClone(target))).toThrow(/place/);
     const other = read(prepareCatalog(catalog)).with(evidence);
-    expect(() => other.can("file:read", target)).toThrow(/place/);
+    expect(other.can("file:read", target)).toBe(true);
     expect(other.can("file:read", target.key)).toBe(true);
+    expect(() => other.can("file:read", { ...target })).toThrow(/place/);
+  });
+
+  it("checks prepared questions and targets under the receiving reader's catalog", () => {
+    const target = auth.place({ drive }, { folder: "private" }, { file });
+    const question = auth.related(["file:read", "file:edit", "file:read"]);
+    const rules = [
+      { subject: "a", kind: "assign", value: "file:edit", place: "/drive=main" },
+    ] as const;
+    const direct = { subject: "a", rules };
+    const grants = auth.issue(direct, [{ permissions: question.input, target: target.key }]);
+    const shared = read(catalog);
+    const changed = read(
+      defineCatalog({
+        permissions: catalog.permissions,
+        implies: { "file:edit": ["file:read"] },
+      }),
+    );
+    const restricted = read(
+      defineCatalog({
+        permissions: catalog.permissions,
+        places: { "/": ["drive"], "drive": ["file"] },
+      }),
+    );
+    const removed = read(defineCatalog({ permissions: ["file:read"] }));
+
+    for (const input of [
+      direct,
+      { subject: "a", grants },
+      { subject: "a", rules: [], branches: [{ grants }] },
+    ]) {
+      expect(shared.with(input).can(question, target)).toEqual([false, true, false]);
+      expect(changed.with(input).can(question, target)).toEqual([true, true, true]);
+      expect(changed.with(input).could(question, target)[0]?.by?.value).toBe("file:edit");
+      expect(() => restricted.with(input).can(question, target)).toThrow(
+        expect.objectContaining({
+          code: "ERR_AUTHZ_PLACE_OUTSIDE",
+          cause: { place: target.key, level: "folder" },
+        }),
+      );
+      expect(() => removed.with(input).can(question, target)).toThrow(
+        expect.objectContaining({ code: "ERR_AUTHZ_PERMISSION_UNKNOWN" }),
+      );
+      expect(auth.with(input).can(question, target)).toEqual([false, true, false]);
+    }
   });
 
   it("expands a list only at a repeatable level and checks the actual path when it is empty", () => {

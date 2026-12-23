@@ -74,8 +74,10 @@ export interface Target {
 /**
  * Prepare one permission or an ordered list. Inspect `values` for selection, then pass the same
  * question to `can` or `could`. A list combines lookup values, not authorization decisions.
- * Pass the original object, not a spread or JSON copy. Serializing the question reads its lazy
- * `values` and `catalog` fields. Serialize only `values` if you only need the lookup keys.
+ * A reader with a different catalog evaluates `input` under its own declarations. This does not
+ * update the original `values` or recover missing evidence. Pass the original object, not a spread
+ * or JSON copy. Serializing the question reads its lazy `values` and `catalog` fields. Serialize
+ * only `values` if you only need the lookup keys.
  * @throws `ERR_AUTHZ_QUESTION_INVALID`, `ERR_AUTHZ_MALFORMED`, `ERR_AUTHZ_PERMISSION_UNKNOWN`
  * or `ERR_AUTHZ_CATALOG_INVALID`.
  */

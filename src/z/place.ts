@@ -6,7 +6,7 @@ import type { PlaceKey, Value } from "./types.ts";
 
 const prepared = new WeakMap<PreparedPlace, { catalog: Catalog; keys?: Set<string> }>();
 
-/** A checked target. Pass the original object to `can` or `could` with the same catalog. */
+/** A checked target. Readers with a different catalog revalidate its key before use. */
 export interface PreparedPlace {
   /** Canonical key for storage and rules. */
   readonly key: PlaceKey;
@@ -69,7 +69,9 @@ export function chainFor(catalog: Catalog, target: string | PreparedPlace = "/")
   }
 
   const state = prepared.get(target);
-  if (!state || state.catalog !== catalog) malformed("place");
+  if (!state) malformed("place");
+  // The catalog controls which keys are valid. Only the key determines its covering chain.
+  if (state.catalog !== catalog) checkKey(target.key, catalog.places);
   return (state.keys ??= new Set(target.chain));
 }
 

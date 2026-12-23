@@ -53,7 +53,7 @@ place(catalog)`/restaurant=${restaurant}/menu=${menu}`.key === shared.key; // tr
 place(catalog, shared.key).key === shared.key; // true
 ```
 
-A _prepared place_ has a canonical `key` and a `chain` of exact lookup keys, nearest first. The reader builds the chain when needed. Use the original object with the same catalog for `can` or `could`. If you store or send the target, keep the key and prepare it again. A spread or JSON copy isn't a prepared place.
+A _prepared place_ has a canonical `key` and a `chain` of exact lookup keys, nearest first. The reader builds the chain when needed. Pass the original object to `can` or `could`. A reader using another catalog checks the key against its own hierarchy before using the chain. If you store or send the target, keep the key and prepare it again. A spread or JSON copy isn't a prepared place.
 
 If you don't need places, omit them from rules and calls to `can`. Everything then applies at `/`. Set `places: false` to reject non-root targets. Omitting `places` from the catalog allows any canonical key.
 
