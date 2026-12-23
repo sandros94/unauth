@@ -1,5 +1,12 @@
 export { type Catalog, defineCatalog, prepareCatalog } from "./catalog.ts";
 export { createReader as read } from "./decision.ts";
+export {
+  type GrantCoverage,
+  type GrantEvidence,
+  type Grants,
+  type MixedEvidence,
+  validateGrants,
+} from "./grants.ts";
 export { validateRule } from "./rules.ts";
 export { type PlaceBuilder, type PreparedPlace, place } from "./place.ts";
 export {

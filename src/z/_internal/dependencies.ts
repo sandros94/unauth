@@ -1,11 +1,11 @@
 /** Order already declared references without expanding the graph or removing shortcuts. */
-export function orderDependencies(
-  graph: ReadonlyMap<string, readonly string[]>,
-): { order: string[] } | { cycle: string } {
-  const order: string[] = [];
-  const active = new Set<string>();
-  const done = new Set<string>();
-  const stack: { name: string; next: number }[] = [];
+export function orderDependencies<T extends string | object>(
+  graph: ReadonlyMap<T, readonly T[]>,
+): { order: T[] } | { cycle: T } {
+  const order: T[] = [];
+  const active = new Set<T>();
+  const done = new Set<T>();
+  const stack: { name: T; next: number }[] = [];
 
   for (const name of graph.keys()) {
     if (done.has(name)) continue;

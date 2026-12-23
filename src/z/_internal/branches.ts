@@ -1,8 +1,9 @@
 import { isRecord } from "../../_internal/shared.ts";
 import { type Catalog, indexOfCatalog } from "../catalog.ts";
+import { type MixedEvidence, grantOf, type grantReader } from "../grants.ts";
 import type { Target } from "../question.ts";
 import { checkFields, knownValue, rulePlace } from "../rules.ts";
-import type { Branch, Evidence, Permission, Rule, Time } from "../types.ts";
+import type { Permission, Rule, Time } from "../types.ts";
 import { malformed } from "./refuse.ts";
 import {
   type Assignment,
@@ -12,7 +13,7 @@ import {
   readLinks,
 } from "./routes.ts";
 
-type Input = Evidence | Branch;
+type Input = Pick<MixedEvidence, "rules" | "links" | "branches">;
 
 export interface Question extends Target {
   subject: string;
@@ -20,6 +21,7 @@ export interface Question extends Target {
   chain: Set<string>;
   at: Time;
   links?: LinkIndex;
+  snapshot: ReturnType<typeof grantReader>;
 }
 
 interface Layer {
@@ -33,7 +35,11 @@ interface Layer {
 }
 
 /** Read every branch before relying on any answer. Even a blocked sibling may require refusal. */
-export function readBranches(catalog: Catalog, evidence: Evidence, question: Question): Layer {
+export function readBranches(
+  catalog: Catalog,
+  evidence: MixedEvidence,
+  question: Question,
+): Layer | undefined {
   const { target, scope, matches, chain, at } = question;
   const { roles } = indexOfCatalog(catalog);
 
@@ -78,11 +84,12 @@ export function readBranches(catalog: Catalog, evidence: Evidence, question: Que
   const stack: { input: Input; layer: Layer; next: number }[] = [
     { input: evidence, layer: root, next: 0 },
   ];
+  let covered = true;
   const active = new Set<Input>([evidence]);
   const loaded = new Map<Input, Layer>([[evidence, root]]);
   while (true) {
     const frame = stack.at(-1);
-    if (!frame) return root;
+    if (!frame) return covered ? root : undefined;
     const { branches } = frame.input;
     if (!branches || frame.next === branches.length) {
       active.delete(frame.input);
@@ -90,10 +97,18 @@ export function readBranches(catalog: Catalog, evidence: Evidence, question: Que
       continue;
     }
 
-    const input = branches[frame.next++];
-    if (!isRecord(input) || active.has(input)) malformed("branches");
-    if (input.subject !== undefined) malformed("subject");
-    if (input.at !== undefined) malformed("at");
+    const child = branches[frame.next++];
+    if (!isRecord(child)) malformed("branches");
+    if (child.subject !== undefined) malformed("subject");
+    if (child.at !== undefined) malformed("at");
+    const input =
+      child.grants === undefined ? child : question.snapshot(grantOf(child), target, chain);
+    if (!input) {
+      // A miss prevents a decision, but it must not hide a refusal in another branch.
+      covered = false;
+      continue;
+    }
+    if (active.has(input)) malformed("branches");
     let layer = loaded.get(input);
     if (layer) {
       layer.seen ??= [];

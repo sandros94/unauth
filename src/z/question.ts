@@ -154,14 +154,13 @@ export function targetsFor(
   return data.catalog === catalog ? data.plans : undefined;
 }
 
-export function prepareTarget(catalog: Catalog, target: Permission): Target {
-  const { patterns, parents } = indexOfCatalog(catalog);
-  checkPermission(patterns, target);
+/** Expand an already checked permission only when the evidence covers it. */
+export function prepareTarget(parents: Map<Permission, Permission[]>, target: Permission): Target {
   const scope = ancestors(parents, new Set([target]));
   return { scope, matches: matchPatterns(scope) };
 }
 
-function checkPermission(patterns: Map<string, Permission[]>, permission: Permission): void {
+export function checkPermission(patterns: Map<string, Permission[]>, permission: Permission): void {
   if (!permission || typeof permission !== "string") {
     refuse("ERR_AUTHZ_QUESTION_INVALID", { reason: "missing" }, "Supply one concrete permission.");
   }

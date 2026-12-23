@@ -1,4 +1,13 @@
 import { type Catalog, indexOfCatalog } from "./catalog.ts";
+import {
+  type GrantEvidence,
+  type GrantCoverage,
+  type Grants,
+  type MixedEvidence,
+  grantOf,
+  grantReader,
+  issue,
+} from "./grants.ts";
 import { type Question, enter, readBranches } from "./_internal/branches.ts";
 import { contributes, remaining } from "./_internal/paths.ts";
 import { malformed } from "./_internal/refuse.ts";
@@ -14,6 +23,7 @@ import {
   type PreparedQuestion,
   type QuestionInput,
   type Target,
+  checkPermission,
   isPermissionList,
   prepareTarget,
   related,
@@ -35,14 +45,17 @@ export function createReader<C extends Catalog>(
   place: PlaceBuilder<C>;
   /** Prepare a permission or ordered list for selection and reuse with `can` or `could`. */
   related<const TInput extends QuestionInput>(input: TInput): PreparedQuestion<TInput>;
+  /** Snapshot every supplied fact. Coverage limits questions, not what the snapshot discloses. */
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- accept applications' additional fields without transporting them
+  issue<const T extends Evidence>(evidence: T, coverage?: GrantCoverage): Grants;
   /** Include all applicable restrictions, even from groups that supply no assignments. */
-  with<const T extends Evidence>(
+  with<const T extends MixedEvidence | GrantEvidence>(
     evidence: T,
   ): {
-    /** Check one permission or get one boolean per permission. A list is not an AND or OR. */
-    can: Check<boolean>;
-    /** Include an original surviving assignment or a matching deny governing the whole question. */
-    could: Check<Decision<T extends Evidence<infer TRule> ? TRule : Rule>>;
+    /** Returns `undefined` if any snapshot lacks coverage. Lists keep one result per item. */
+    can: Check<T extends Evidence ? boolean : boolean | undefined>;
+    /** A direct witness is the original rule. A grant witness contains reconstructed model fields only. */
+    could: Check<T extends Evidence<infer TRule> ? Decision<TRule> : Decision | undefined>;
   };
 };
 export function createReader(catalog: Catalog) {
@@ -51,7 +64,10 @@ export function createReader(catalog: Catalog) {
     related(input: QuestionInput) {
       return related(catalog, input);
     },
-    with(evidence: Evidence) {
+    issue(evidence: Evidence, coverage?: GrantCoverage) {
+      return issue(catalog, evidence, coverage);
+    },
+    with(evidence: MixedEvidence | GrantEvidence) {
       return {
         can(request: QuestionInput | PreparedQuestion, target?: string | PreparedPlace) {
           return ask(catalog, evidence, request, target, (decision) => decision.allowed);
@@ -64,7 +80,10 @@ export function createReader(catalog: Catalog) {
   };
 }
 
-/** @throws `ERR_AUTHZ_QUESTION_INVALID`, `ERR_AUTHZ_PERMISSION_UNKNOWN`, `ERR_AUTHZ_PLACE_OUTSIDE`, `ERR_AUTHZ_ROLE_INVALID` or `ERR_AUTHZ_MALFORMED`. */
+/**
+ * A bound `can` or `could` call. `T` is the result for one permission, including `undefined` when coverage can be missing.
+ * @throws `ERR_AUTHZ_QUESTION_INVALID`, `ERR_AUTHZ_PERMISSION_UNKNOWN`, `ERR_AUTHZ_PLACE_OUTSIDE`, `ERR_AUTHZ_ROLE_INVALID`, `ERR_AUTHZ_GRANTS_INACTIVE` or `ERR_AUTHZ_MALFORMED`.
+ */
 interface Check<T> {
   (permission: Permission | PreparedQuestion<Permission>, place?: string | PreparedPlace): T;
   (
@@ -76,22 +95,41 @@ interface Check<T> {
 
 function ask<T>(
   catalog: Catalog,
-  evidence: Evidence,
+  input: MixedEvidence | GrantEvidence,
   request: QuestionInput | PreparedQuestion,
   place: string | PreparedPlace | undefined,
   select: (decision: Decision) => T,
-): T | T[] {
-  if (!Array.isArray(evidence?.rules)) malformed("rules");
-  const subject = subjectKey(evidence.subject);
-  const at = instant(evidence.at);
+): T | undefined | (T | undefined)[] {
+  if (!input || typeof input !== "object") malformed("rules");
+  if (input.grants !== undefined) grantOf(input);
+  else if (!Array.isArray(input.rules)) malformed("rules");
+  const subject = subjectKey(input.subject);
+  const at = instant(input.at);
+  const { patterns, parents } = indexOfCatalog(catalog);
+  const snapshot = grantReader(input.subject, at);
   let chain: Set<string> | undefined;
   let links: LinkIndex | undefined;
   let plans: Map<Permission, Target> | undefined;
 
-  function answer(target: Permission): T {
-    const { scope, matches } = plans?.get(target) ?? prepareTarget(catalog, target);
+  function answer(target: Permission): T | undefined {
+    const plan = plans?.get(target);
+    if (!plan) checkPermission(patterns, target);
     chain ??= chainFor(catalog, place);
-    return select(decide(catalog, evidence, { subject, target, scope, matches, chain, at, links }));
+    const evidence = input.grants === undefined ? input : snapshot(input.grants, target, chain);
+    if (!evidence) return undefined;
+
+    const { scope, matches } = plan ?? prepareTarget(parents, target);
+    const decision = decide(catalog, evidence, {
+      subject,
+      target,
+      scope,
+      matches,
+      chain,
+      at,
+      links,
+      snapshot,
+    });
+    return decision && select(decision);
   }
 
   let permissions: QuestionInput;
@@ -103,16 +141,21 @@ function ask<T>(
   }
   if (!isPermissionList(permissions)) return answer(permissions);
   if (permissions.length > 1) links = new Map();
-  const results: T[] = [];
+  const results: (T | undefined)[] = [];
   for (const permission of permissions) results.push(answer(permission));
 
   return results;
 }
 
-function decide(catalog: Catalog, evidence: Evidence, question: Question): Decision {
+function decide(
+  catalog: Catalog,
+  evidence: MixedEvidence,
+  question: Question,
+): Decision | undefined {
   const { subject, target: permission, scope } = question;
   const { roles, parents } = indexOfCatalog(catalog);
   const root = readBranches(catalog, evidence, question);
+  if (!root) return undefined;
   if (root.blocker) return { allowed: false, by: root.blocker };
 
   function supplies({ row, starts }: Assignment, reachable: Set<Permission>): boolean {
@@ -122,7 +165,7 @@ function decide(catalog: Catalog, evidence: Evidence, question: Question): Decis
   }
 
   function find(
-    layer: typeof root,
+    layer: NonNullable<typeof root>,
     common: Set<Permission>,
     excluded: Exclusions,
   ): Rule | undefined {

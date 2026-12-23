@@ -38,6 +38,7 @@ export interface Rule {
 }
 
 interface Layer<TRule extends Rule> {
+  grants?: never;
   /** Restrictions here also govern all nested branches. Supply an empty list for no local rules. */
   rules: readonly TRule[];
   /**
@@ -65,7 +66,7 @@ export interface Evidence<TRule extends Rule = Rule> extends Layer<TRule> {
   at?: Time;
 }
 
-/** `by` is an original surviving assignment or whole-question deny matching the permission. Its subject is unchanged. */
+/** `by` is a surviving assignment or whole-question deny. Grants reconstruct only the model fields. */
 export interface Decision<TRule extends Rule = Rule> {
   allowed: boolean;
   by?: TRule;

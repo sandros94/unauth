@@ -103,6 +103,31 @@ auth.with(offDuty).can(edit, show); // false
 
 This works because no Support rule applies to off-duty staff in this example. If a restriction still addressed Lee, the server would have to keep it in the policy it governs.
 
+## Use a snapshot for one branch
+
+Suppose the server accepts a [snapshot](./grants.md) of Acme's rules and links for this show. It still checks the current Support shift and platform stop. Only the Acme branch changes. The example uses the same in-memory data. The reader makes no requests, and a session carrying the snapshot adds bytes for Acme's evidence and coverage, not for Support or the platform stop.
+
+```ts
+const tenantGrants = auth.issue({ subject: "lee", ...acme }, [
+  { permissions: edit.input, target: show.key },
+]);
+const mixed = { ...platform, branches: [{ grants: tenantGrants }, support] };
+
+auth.with(mixed).can(edit, show); // false
+auth.with({ ...mixed, at: end }).can(edit, show); // true
+```
+
+Acme's pause travels with the assignment it restricts. The platform stop still applies to both branches. The snapshot doesn't get its own subject or clock. Verify that every snapshot belongs to Lee and applies to this operation before combining it with current evidence.
+
+Now ask about another show. Even though the Support assignment applies there, the snapshot doesn't cover it:
+
+```ts
+const matinee = auth.place({ org }, { event: "matinee" });
+auth.with(mixed).can(edit, matinee) === undefined; // true
+```
+
+Obtain sufficient evidence for Acme at the matinee and check the whole combination again. Don't drop Acme or return Support's answer alone. For an application function that builds this input, use `MixedEvidence` from `unauth/z`. To issue new grants, supply direct evidence, not a combination containing earlier snapshots.
+
 ## Keep one selection consistent
 
 - Use one instant in seconds since the Unix epoch, for example `const at = Date.now() / 1000`. If you filter by time, use that same `at` for membership selection, rule selection and the outer evidence. Don't sample a different clock for each branch. The reader checks rule windows, not duty rosters.

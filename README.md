@@ -295,6 +295,8 @@ A rule for `file:share` can affect reading, so the cached evidence must account 
 
 `question.input` keeps the original order and duplicates. `question.catalog` is a lazy projection of the distinct permissions, implication arrows and role entries relevant to that input. It omits place constraints. Use the full catalog to validate places and writes. Pass the original question to the reader. If you only need lookup values, serialize `question.values` rather than the whole question.
 
+To [carry a snapshot in a trusted session](./docs/z/grants.md), call `auth.issue(evidence)` for unrestricted coverage or `auth.issue(evidence, question.input)` for just those permissions. Neither form filters the supplied facts. Read it with `auth.with({ subject, grants })`. Outside coverage, `can` and `could` return `undefined` for that question. A denial is an answer, not a reason to try another source.
+
 Use `EvidenceQuery` to [type your own evidence lookup](./docs/z/places.md#pass-the-question-and-target-to-your-application). It pairs `subject` and `question` with an optional `target` and `at`. You can extend it with application fields.
 
 If the catalog changes, [check that your selection still covers the question](./docs/z/catalog-changes.md). A previously empty role can now make a deny relevant. The optional `digest(catalog)` and `verify(catalog, expected)` from `unauth/z/digest` compare declarations, not access decisions.
@@ -344,9 +346,11 @@ lee.can("event:edit"); // true through Support
 
 The server chooses the branches, not the client. Each branch supplies its own links. Its restrictions also govern any branches nested inside it. Don't split ordinary groups into independent branches if one group's deny must bind them all.
 
+A [snapshot can supply a whole branch](./docs/z/policy-boundaries.md#use-a-snapshot-for-one-branch), for example `branches: [{ grants: tenantGrants }, support]`. Enclosing restrictions still govern both. Every snapshot must cover the question or the combined result is `undefined`. Use `MixedEvidence` for this input and `Evidence` for direct evidence you can issue grants from.
+
 When a [service acts under a limited delegation](./docs/z/delegation.md), check the person's authority and the specific delegation limit separately. Require **both** to allow the operation. If your application also requires approval of the service, check that independently. A service may have permission to act for someone but not on its own.
 
-[Share a private draft in Nuxt](./playgrounds/nuxt-4/README.md#share-a-draft) to see a reader lose access without signing out. [Run the newsroom walkthrough](./playgrounds/h3/README.md#newsroom-who-can-publish-a-draft) to see a server check the draft's author, handle a suspension and refuse a write in the same session. [Run the forge walkthrough](./playgrounds/h3/README.md#forge-can-this-job-deploy-here) to combine a developer's team access and check a CI installation separately before queuing a deployment. The [model](./spec/UNAUTHZ.md) explains how rules, links and branches combine. Its proposed grants format is not implemented here.
+[Share a private draft in Nuxt](./playgrounds/nuxt-4/README.md#share-a-draft) to see a reader lose access without signing out. [Run the newsroom walkthrough](./playgrounds/h3/README.md#newsroom-who-can-publish-a-draft) to see a server check the draft's author, handle a suspension and refuse a write in the same session. [Run the forge walkthrough](./playgrounds/h3/README.md#forge-can-this-job-deploy-here) to combine a developer's team access and check a CI installation separately before queuing a deployment. The [model](./spec/UNAUTHZ.md) explains how rules, links and branches combine.
 
 ### Frameworks
 

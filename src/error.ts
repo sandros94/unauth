@@ -34,6 +34,7 @@ export type KnownUnauthErrorCode =
   | "ERR_AUTHZ_PLACE_OUTSIDE" // a canonical key outside the declared structure
   | "ERR_AUTHZ_MALFORMED" // a defined field has no such spelling or shape
   | "ERR_AUTHZ_ROLE_INVALID" // an encountered role reference has no definition
+  | "ERR_AUTHZ_GRANTS_INACTIVE" // outside a supplied grant validity interval
   | "ERR_AUTHZ_RULE_ENDED"; // the rule ended before or at validation
 
 /** An {@link UnauthError} `code`: a {@link KnownUnauthErrorCode}, or any code of the application's own. */
@@ -49,9 +50,12 @@ export interface UnauthErrorCauseMap {
   ERR_AUTHZ_PLACE_OUTSIDE: { place: string; level: string };
   ERR_AUTHZ_ROLE_INVALID: { name: string };
   ERR_AUTHZ_RULE_ENDED: { expiresAt: number };
+  ERR_AUTHZ_GRANTS_INACTIVE: { claim: "nbf" | "exp"; time: number };
   ERR_AUTHZ_MALFORMED: {
     field:
       | "digest"
+      | "grants"
+      | "coverage"
       | "permission"
       | "place"
       | "level"
