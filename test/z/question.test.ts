@@ -43,6 +43,27 @@ describe("related", () => {
     );
   });
 
+  it("tests requested permissions without expanding the lookup values", () => {
+    const auth = read(catalog);
+    const single = related(catalog, "r:xyz");
+    const batch = auth.related(["r:xyz", "r:abc", "r:xyz"]);
+    const parents = vi.spyOn(indexOfCatalog(catalog).parents, "get");
+    try {
+      expect(single.has("r:xyz")).toBe(true);
+      expect(single.has("r:abc")).toBe(false);
+      expect(batch.has("r:abc")).toBe(true);
+      expect(batch.has("r:jkl")).toBe(false);
+      expect(batch.has("r:unknown")).toBe(false);
+      expect(batch.has("r:xyz")).toBe(true);
+      expect(auth.related([]).has("r:xyz")).toBe(false);
+      expect(parents).not.toHaveBeenCalled();
+    } finally {
+      parents.mockRestore();
+    }
+    expect(single.values).toContain("r:abc");
+    expect(single.has("r:abc")).toBe(false);
+  });
+
   it("keeps explicit arrows, role-local cuts and only the relevant vocabulary in JSON", () => {
     const question = related(catalog, "r:xyz");
     expect(question.input).toBe("r:xyz");
@@ -86,6 +107,7 @@ describe("related", () => {
     input.reverse();
     input.push("r:klj");
     expect(question.input).toEqual(["t:xyz", "r:abc"]);
+    expect(question.has("r:klj")).toBe(false);
     expectTypeOf(question.input).toEqualTypeOf<readonly Permission[]>();
     expect(question.catalog.permissions.toSorted()).toEqual(["r:abc", "t:xyz"]);
     expect(question.catalog.implies).toBeUndefined();
@@ -150,6 +172,7 @@ describe("related", () => {
     expect(Object.keys(question)).toEqual(["input", "values", "catalog"]);
     const copy = structuredClone(question);
     expect(copy).not.toHaveProperty("~internal");
+    expect(copy).not.toHaveProperty("has");
     expect(copy.catalog).toEqual(question.catalog);
     const access = read(catalog).with({ subject: "sam", rules: [] });
     expect(() => access.can(copy)).toThrow(

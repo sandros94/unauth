@@ -17,6 +17,8 @@ export type QuestionInput = Permission | readonly Permission[];
 export interface PreparedQuestion<TInput extends QuestionInput = QuestionInput> {
   /** The original permission or a snapshot of the list, preserving order and duplicates. */
   readonly "input": Readonly<TInput>;
+  /** Whether `input` explicitly requests this permission. Does not expand implications or check access. */
+  "has"(permission: Permission): boolean;
   /**
    * Distinct candidate rule values for all requested permissions, including patterns and role names.
    * Use these for assignments, exclusions and denies. A match alone does not establish access.
@@ -112,6 +114,9 @@ export function related(catalog: Catalog, input: QuestionInput): PreparedQuestio
   let projection: PreparedQuestion["catalog"] | undefined;
   const question: PreparedQuestion = {
     "input": request,
+    "has"(permission) {
+      return targets.has(permission);
+    },
     get "values"() {
       if (values) return values;
       const keys = new Set<string>();
@@ -127,6 +132,7 @@ export function related(catalog: Catalog, input: QuestionInput): PreparedQuestio
     },
     "~internal": plans,
   };
+  Object.defineProperty(question, "has", { enumerable: false });
   Object.defineProperty(question, "~internal", { enumerable: false });
   prepared.set(question, { catalog, plans });
   return Object.freeze(question);

@@ -262,10 +262,36 @@ To narrow a statement read, prepare the question first. `auth.related(input)` an
 
 ```ts
 const question = auth.related(["post:publish", "post:edit-others"]);
+question.has("post:publish"); // true
 question.values.includes("writer"); // true
 access.can(question); // [true, false]
 access.could(question)[0]?.by?.value; // "writer"
 ```
+
+Use `question.has(permission)` to choose where to look for evidence **before** expanding the lookup with `question.values`. For example, a file service can accept cached evidence for reading but requires current evidence for sharing. If a batch asks about sharing, the service checks the whole batch against current evidence.
+
+```ts
+import type { PreparedQuestion } from "unauth/z";
+
+const files = read(
+  defineCatalog({
+    permissions: ["file:read", "file:share"],
+    implies: { "file:share": ["file:read"] },
+  }),
+);
+const preview = files.related("file:read");
+const toolbar = files.related(["file:read", "file:share"]);
+
+function sourceFor(question: PreparedQuestion) {
+  return question.has("file:share") ? "database" : "cache";
+}
+
+sourceFor(preview); // "cache"
+sourceFor(toolbar); // "database"
+preview.values.includes("file:share"); // true
+```
+
+A rule for `file:share` can affect reading, so the cached evidence must account for it. Using `values` to choose the source would send even the preview to the database. `has` checks what you asked for. Use `can` or `could` to check access.
 
 `question.input` keeps the original order and duplicates. `question.catalog` is a lazy projection of the distinct permissions, implication arrows and role entries relevant to that input. It omits place constraints. Use the full catalog to validate places and writes. Pass the original question to the reader. If you only need lookup values, serialize `question.values` rather than the whole question.
 
