@@ -1,7 +1,21 @@
 import { beforeAll, describe, expect, expectTypeOf, it } from "vitest";
 import { H3, type H3Event, HTTPError } from "h3";
-import { type JWK_oct, defineJWESession, generateJWK } from "unjwt/session";
 
+import {
+  type JWK_oct,
+  defineJWESession,
+  defineOpaqueSession,
+  generateJWK,
+  kvSessionStore,
+} from "../../../src/session/index.ts";
+import {
+  type Grants,
+  type Rule,
+  defineCatalog,
+  prepareCatalog,
+  read,
+  validateGrants,
+} from "../../../src/z/index.ts";
 import {
   type Provider,
   type WebRequestEvent,
@@ -186,6 +200,124 @@ describe("h3 v2", () => {
 
     const me = await app.request("/me", { headers: { cookie: jar.toString() } });
     expect(await me.json()).toMatchObject({ provider: "fake", subject: "user-1" });
+  });
+
+  it.each(["sealed", "opaque"])("enforces grants from a %s session after sign-in", async (kind) => {
+    interface Session {
+      subject: string;
+      grants: Grants;
+    }
+
+    fake = await createFakeProvider();
+    const records = new Map<string, string>();
+    let reads = 0;
+    const sessions =
+      kind === "sealed"
+        ? defineJWESession<Session, "1h", H3Event>({ key, maxAge: "1h" })
+        : defineOpaqueSession<Session, H3Event>({
+            maxAge: "1h",
+            store: kvSessionStore({
+              get(id) {
+                reads++;
+                return JSON.parse(records.get(id) ?? "null");
+              },
+              set(id, record) {
+                if (record === null) records.delete(id);
+                else records.set(id, JSON.stringify(record));
+              },
+            }),
+          });
+    const catalog = defineCatalog({
+      permissions: ["event:edit"],
+      roles: { editor: ["event:edit"] },
+    });
+    const issuer = read(catalog);
+    const auth = read(prepareCatalog(catalog));
+    const edit = issuer.related("event:edit");
+    const night = issuer.place({ event: "night" });
+    const matinee = auth.place({ event: "matinee" });
+    const handler = defineSignInHandler(fakeProvider(), {
+      key: flowKey,
+      redirectUri: REDIRECT_URI,
+      fetch: fake.fetch,
+      onSuccess: async (event: H3Event, { identity: { subject } }) => {
+        const grants = issuer.issue(
+          {
+            subject,
+            rules: [
+              { subject: "crew", kind: "assign", value: "editor", place: night.key },
+              { subject, kind: "deny", value: "event:edit", notBefore: 20, expiresAt: 21 },
+            ],
+            links: subject === "user-1" ? [[subject, "crew"]] : [],
+          },
+          [{ permissions: edit.input, target: night.key }],
+        );
+        const session = await sessions.use(event);
+        await session.clear();
+        await session.update({ subject, grants });
+      },
+    });
+
+    let at = 19;
+    const support: Rule[] = [];
+    const stops: Rule[] = [];
+    const edits: string[] = [];
+    const lookups: string[] = [];
+    app = new H3().all("/auth/fake", handler);
+    for (const show of [night, matinee]) {
+      app.post(show.key, async (event) => {
+        const session = await sessions.use(event);
+        const { id, data } = "record" in session ? await session.record : session;
+        if (!id || !data) throw new HTTPError({ status: 401 });
+        const { subject, grants } = data;
+        validateGrants(grants);
+        const common = { subject, at, rules: stops };
+        let allowed = auth
+          .with({ ...common, branches: [{ grants }, { rules: support }] })
+          .can(edit, show);
+        if (allowed === undefined) {
+          lookups.push(show.key);
+          const tenant = {
+            rules: [{ subject: "user-1", kind: "assign", value: "editor", place: matinee.key }],
+            links: [],
+          } as const;
+          allowed = auth
+            .with({ ...common, branches: [tenant, { rules: support }] })
+            .can(edit, show);
+        }
+        if (!allowed) throw new HTTPError({ status: 403 });
+        edits.push(show.key);
+        return new Response(null, { status: 204 });
+      });
+    }
+
+    expect((await app.request(night.key, { method: "POST" })).status).toBe(401);
+    const { done, jar } = await signInFlow();
+    expect(done.status).toBe(302);
+    const submit = async (path = night.key) =>
+      (await app.request(path, { method: "POST", headers: { cookie: jar.toString() } })).status;
+    expect(await submit()).toBe(204);
+    at = 20;
+    expect(await submit()).toBe(403);
+    support.push({ subject: "support", kind: "assign", value: "event:edit" });
+    expect(await submit()).toBe(204);
+    stops.push({ subject: "user-1", kind: "deny", value: "event:edit" });
+    expect(await submit()).toBe(403);
+    expect(lookups).toEqual([]);
+    expect(await submit(matinee.key)).toBe(403);
+    stops.pop();
+    support.pop();
+    expect(await submit(matinee.key)).toBe(204);
+    at = 21;
+    expect(await submit()).toBe(204);
+    expect(reads).toBe(kind === "sealed" ? 0 : 7);
+
+    fake.userinfo = { sub: "user-2" };
+    expect((await signInFlow(jar)).done.status).toBe(302);
+    expect(await submit()).toBe(403);
+    expect(await submit(matinee.key)).toBe(403);
+    expect(lookups).toEqual([matinee.key, matinee.key, matinee.key]);
+    expect(edits).toEqual([night.key, night.key, matinee.key, night.key]);
   });
 
   it("narrows TEvent from one annotation on the event of a hook, the result still inferred", () => {

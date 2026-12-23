@@ -66,6 +66,8 @@ const grants = auth.issue(evidence, profile.input);
 
 The JSON round trip below stands in for transport, not authentication. Store the grants with the subject in a trusted session or another protected carrier. Verify the carrier, intended use and subject before accepting its data. Never take the subject from an unverified request field.
 
+When a user switches accounts, replace the subject **and** the grants together. Updating only the subject can give the new account the previous account's access. The [H3 sign-in test](../../test/n/h3/sign-in.test.ts) clears the old session before writing `{ subject, grants }`. With a sealed session, the encrypted snapshot travels in the cookie. With an opaque session, only a token travels in the cookie and the server reads the snapshot from the session store.
+
 ```ts
 const received: unknown = JSON.parse(JSON.stringify(grants));
 validateGrants(received);
