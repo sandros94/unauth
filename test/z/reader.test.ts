@@ -1,6 +1,7 @@
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import {
   type Branch,
+  type Check,
   type Decision,
   type Evidence,
   type EvidenceQuery,
@@ -51,8 +52,11 @@ describe("read", () => {
     const other = auth.with({ subject: "other", rules: [], branches: [team] });
     const permissions = ["r:xyz", "r:abc", "r:xyz"] as const;
 
-    const allowed = sam.can(permissions);
-    const decisions = sam.could(permissions);
+    const { can, could } = sam;
+    expectTypeOf(can).toEqualTypeOf<Check<boolean>>();
+    expectTypeOf(could).toEqualTypeOf<Check<Decision<typeof assign | typeof deny>>>();
+    const allowed = can(permissions);
+    const decisions = could(permissions);
     expectTypeOf(allowed).toEqualTypeOf<boolean[]>();
     expectTypeOf(decisions).toEqualTypeOf<Decision<typeof assign | typeof deny>[]>();
     expect(allowed).toEqual([false, true, false]);

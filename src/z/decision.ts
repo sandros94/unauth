@@ -84,7 +84,7 @@ export function createReader(catalog: Catalog) {
  * A bound `can` or `could` call. `T` is the result for one permission, including `undefined` when coverage can be missing.
  * @throws `ERR_AUTHZ_QUESTION_INVALID`, `ERR_AUTHZ_PERMISSION_UNKNOWN`, `ERR_AUTHZ_PLACE_OUTSIDE`, `ERR_AUTHZ_ROLE_INVALID`, `ERR_AUTHZ_GRANTS_INACTIVE` or `ERR_AUTHZ_MALFORMED`.
  */
-interface Check<T> {
+export interface Check<T> {
   (permission: Permission | PreparedQuestion<Permission>, place?: string | PreparedPlace): T;
   (
     permissions: readonly Permission[] | PreparedQuestion<readonly Permission[]>,
