@@ -39,7 +39,7 @@ describe("oauth2 / oidc typing", () => {
     expect(custom.id).toBe("p");
   });
 
-  it("infers destructured mapper inputs and their custom profiles", () => {
+  it("infers destructured mapper inputs and their custom profiles", async () => {
     const oidc = defineOidcProvider({
       id: "employees",
       issuer: "https://idp.test",
@@ -65,6 +65,20 @@ describe("oauth2 / oidc typing", () => {
 
     expectTypeOf(oidc).toEqualTypeOf<OAuthProvider<{ employeeId: string }>>();
     expectTypeOf(oauth).toEqualTypeOf<OAuthProvider<{ partnerId: number }>>();
+
+    const context: ProfileContext = {
+      tokens: { access_token: "a", token_type: "Bearer", raw: {} },
+      params: {},
+      fetch,
+    };
+    const employee = await oidc.profile({
+      ...context,
+      claims: { iss: "https://idp.test", sub: "staff-1", aud: "c", exp: 2, iat: 1 },
+    });
+    const partner = await oauth.profile({ ...context, userinfo: { id: 2 } });
+
+    expect(employee.profile).toEqual({ employeeId: "staff-1" });
+    expect(partner.profile).toEqual({ partnerId: 2 });
   });
 
   it("maps OIDC claims merged with userinfo into OidcProfile", async () => {
