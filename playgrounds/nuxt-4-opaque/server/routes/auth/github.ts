@@ -20,27 +20,27 @@ export default defineEventHandler(
     },
     origin: useRuntimeConfig().public.origin,
     onStart: async (event: RequestEvent) => {
-      const { data } = await useAuthSession(event).record;
-      return data ? { memo: { userId: data.userId } } : undefined;
+      const { id, data } = await useAuthSession(event).record;
+      return data ? { memo: { userId: data.userId, sessionId: id } } : undefined;
     },
     onSuccess: async (event, { identity, memo }) => {
-      const session = useAuthSession(event);
-
       if (memo) {
-        const { data } = await session.record;
-        if (data?.userId !== memo.userId) {
-          throw createError({ statusCode: 401, message: "The session changed during the link" });
-        }
         await withTransaction(event, async () => {
+          const session = useAuthSession(event);
+          const { id, data } = await session.record;
+          if (id !== memo.sessionId || data?.userId !== memo.userId) {
+            throw createError({ statusCode: 401, message: "The session changed during the link" });
+          }
           await linkIdentity(event, memo.userId, identity);
-          await session.rotate();
+          await session.rotate(undefined, { activity: true });
         });
         return;
       }
 
       const user = await findOrCreateUser(event, identity);
+      const session = useAuthSession(event);
       await session.clear();
-      await session.update({
+      await session.create({
         userId: user.id,
         ...(identity.name ? { name: identity.name } : {}),
         signedInAt: Date.now(),

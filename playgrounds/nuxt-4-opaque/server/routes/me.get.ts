@@ -7,7 +7,8 @@ export default defineEventHandler(async (event) => {
     ? await useDB(event).query.sessions.findFirst({
         where: {
           tokenHash: key,
-          OR: [{ expiresAt: { gt: now } }, { expiresAt: { isNull: true } }],
+          version: { isNotNull: true },
+          expiresAt: { gt: now },
         },
         columns: { id: true, data: true, expiresAt: true },
         with: {

@@ -12,7 +12,7 @@ A collection of low-level and high-level, server-agnostic, Authentication and Au
 - **OAuth 2.1 and OpenID Connect** — one handler for both legs of a sign-in, presets for GitHub, Google, Apple, Microsoft, Discord, GitLab, LinkedIn, Facebook, Twitch, X, Spotify, TikTok, Netlify, Vercel and Cloudflare Access, generic `defineOAuth2Provider` and `defineOidcProvider`
 - **AT Protocol** — sign in with any PDS account: handle resolution, PAR, PKCE, DPoP, the account verified against its PDS automatically
 - **Custom providers** — any protocol over the same engine, with `start` and `complete` legs
-- **Sessions** — `unauth/session` is unjwt's cookie sessions plus `defineOpaqueSession`: a random token in the cookie or a bearer header, the record in your store, same manager as the JWE session
+- **Sessions** — `unauth/session` is unjwt's cookie sessions plus `defineOpaqueSession`: a random token in the cookie or a bearer header, the record in your store, explicit creation and conditional changes
 - **One-time tokens** — `unauth/token`: signed, single-use, expiring tokens, and opaque tokens with their hash
 - **Web-standard** — handlers take a request event `{ req, res: { headers } }`; `startFlow` and `completeFlow` take a `Request`
 - **unjwt included** — `unauth/jwk`, `unauth/jws`, `unauth/jwe`, `unauth/utils`, `unauth/session` and `unauth/dpop` are unjwt's subpaths, one dependency to install
@@ -52,18 +52,22 @@ export async function useAuthSession(event: H3Event) {
 }
 ```
 
-An opaque session with `defineOpaqueSession`: the cookie carries a random token, a store of yours (five verbs over a table, or `kvSessionStore` over any `CacheDriver`) holds the session under it, so sessions can be listed and revoked. Unlike the JWE manager, whose data travels in the cookie, this one reads the store only when asked: `use()` is synchronous, `record` is a promise.
+With `defineOpaqueSession`, the cookie carries a random token. Your store holds the session. `use(event)` binds a handle without reading storage. The first `record` read looks up the token. Later reads on that request reuse the result.
 
 ```ts
 import type { H3Event } from "h3";
 import { defineOpaqueSession } from "unauth/session";
 
-const sessions = defineOpaqueSession<{ userId: string }>({ store, maxAge: "30D", idle: "7D" });
+const sessions = defineOpaqueSession<{ userId: string }>({
+  store,
+  maxAge: "30D",
+  token: { maxAge: "1h", rolling: "30m" },
+});
 
 export async function createSession(event: H3Event, { userId }: { userId: string }) {
   const session = sessions.use(event);
   await session.clear();
-  await session.update({ userId });
+  await session.create({ userId });
 }
 
 export async function useAuthSession(event: H3Event) {
@@ -72,7 +76,7 @@ export async function useAuthSession(event: H3Event) {
 }
 ```
 
-`maxAge` is the absolute lifetime, `idle` ends a session left alone, either or both. `rotate()` moves a session under a new token, `issue(data)` mints one without a request, `sessionHeader: true` also reads a `Bearer` token. The store may be a function of the request event, so a session write joins the transaction the request opened. A route that queries the database anyway can skip the session read and filter on the carried `session.token` (hashed as the store hashes it) inside its own query; [`playgrounds/nuxt-4-opaque`](./playgrounds/nuxt-4-opaque) does both over drizzle.
+Here each token lasts at most an hour. Reading a writable cookie after 30 minutes renews it, never beyond 30 days from sign-in. `clear()` revokes the presented token, not every credential. `create(data)` starts a new session. `update(patch)` only changes an existing one. See [opaque session lifetimes, stores and migration](./docs/session/opaque.md) before upgrading. The old `idle` option and stored format have changed.
 
 The full versions, with lifetimes, rotation and sign-out, are [`playgrounds/nuxt-4`](./playgrounds/nuxt-4) and [`playgrounds/nuxt-4-opaque`](./playgrounds/nuxt-4-opaque).
 

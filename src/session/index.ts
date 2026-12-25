@@ -5,10 +5,13 @@ export {
   type OpaqueSessionDefinition,
   type OpaqueSessionNone,
   type OpaqueSessionUpdate,
+  type OpaqueSessionWriteOptions,
   defineOpaqueSession,
 } from "./opaque-session.ts";
 export {
   type KvSessionStoreOptions,
+  type OpaqueCredential,
+  type OpaqueSessionExpected,
   type OpaqueSessionRecord,
   type OpaqueSessionStore,
   type OpaqueSessionTimes,

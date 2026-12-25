@@ -12,11 +12,46 @@ export function tokenError(
   });
 }
 
-/** `ERR_SESSION_NONE` (401): the request has no session to rotate. */
-export function noSessionError(prefix: string): UnauthError<"ERR_SESSION_NONE"> {
-  return new UnauthError(`${prefix} There is no session to rotate.`, "ERR_SESSION_NONE", {
+/**
+ * `ERR_SESSION_NONE` (401): the request has no live session to change.
+ */
+export function noSessionError(
+  prefix: string,
+  operation: "rotate" | "update" | "touch" | "replace" | "end",
+): UnauthError<"ERR_SESSION_NONE"> {
+  return new UnauthError(`${prefix} There is no session to ${operation}.`, "ERR_SESSION_NONE", {
     status: 401,
   });
+}
+
+export function conflictError(
+  prefix: string,
+  operation: UnauthErrorCauseMap["ERR_SESSION_CONFLICT"]["operation"],
+): UnauthError<"ERR_SESSION_CONFLICT"> {
+  return new UnauthError(
+    `${prefix} Could not ${operation} the expected session. Check the current session before continuing.`,
+    "ERR_SESSION_CONFLICT",
+    { status: 409, cause: { operation } },
+  );
+}
+
+/** A successful store operation cannot be undone by restoring local state. */
+export function deliver(
+  prefix: string,
+  operation: "write" | "drop",
+  run: () => boolean | undefined,
+): void {
+  let cause: unknown;
+  try {
+    if (run() !== false) return;
+  } catch (error) {
+    cause = error;
+  }
+  throw new UnauthError(
+    `${prefix} Storage changed but the response could not ${operation} the session cookie.`,
+    "ERR_SESSION_DELIVERY",
+    { status: 500, cause: { operation, cause } },
+  );
 }
 
 /**

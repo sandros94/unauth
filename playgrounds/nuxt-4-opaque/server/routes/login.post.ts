@@ -16,7 +16,7 @@ export default defineEventHandler(async (event) => {
 
   const session = useAuthSession(event);
   await session.clear();
-  const record = await session.update({ userId: user.id, signedInAt: Date.now() });
+  const record = await session.create({ userId: user.id, signedInAt: Date.now() });
 
-  return { id: record?.id, userId: record?.data.userId, expiresAt: record?.expiresAt };
+  return { id: record.id, userId: record.data.userId, expiresAt: record.expiresAt };
 });

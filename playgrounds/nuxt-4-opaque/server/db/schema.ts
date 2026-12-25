@@ -40,6 +40,12 @@ export const sessions = pgTable(
     createdAt: bigint("created_at", { mode: "number" }).notNull(),
     updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
     expiresAt: bigint("expires_at", { mode: "number" }),
+    // Rows from the old format have no version and cannot authenticate.
+    version: bigint("version", { mode: "number" }),
+    absoluteExpiresAt: bigint("absolute_expires_at", { mode: "number" }),
+    idleExpiresAt: bigint("idle_expires_at", { mode: "number" }),
+    issuedAt: bigint("issued_at", { mode: "number" }),
+    tokenExpiresAt: bigint("token_expires_at", { mode: "number" }),
   },
   (table) => [index("sessions_user_id").on(table.userId)],
 );

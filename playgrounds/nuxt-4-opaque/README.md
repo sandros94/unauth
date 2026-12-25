@@ -1,19 +1,6 @@
 # Nuxt 4 playground: opaque sessions
 
-> [!WARNING]
-> Under development. The code is the reference; this README is not maintained yet.
-
-`unauth/n` signs in; the application keeps users, identities and sessions in Postgres through drizzle-orm over `@electric-sql/pglite` (an embedded Postgres under `.data/pglite`). Sessions use `defineOpaqueSession` from `unauth/session`: the cookie carries a random token, the `sessions` table holds the session under the token's hash.
-
-[`server/db/schema.ts`](./server/db/schema.ts) declares the tables and [`server/db/relations.ts`](./server/db/relations.ts) their relations (`defineRelations`), passed to `drizzle({ relations })` so `db.query` and every `Transaction` carry them: `Db` is `PgliteDatabase<Relations> | PgliteTransaction<Relations>`. `pnpm db:generate` (drizzle-kit) writes the SQL under [`server/db/migrations/`](./server/db/migrations), and [`server/plugins/migrate.ts`](./server/plugins/migrate.ts) applies it at server start, holding requests until it is done.
-
-[`server/utils/session.ts`](./server/utils/session.ts) defines the session (`maxAge: "30D"` absolute, `idle: "7D"`) and `drizzleSessionStore(event)`, an `OpaqueSessionStore` over the `sessions` table: five verbs, one statement each. `find` selects by `token_hash`; `save` upserts; `touch` and `rekey` are an `UPDATE … WHERE token_hash = $1 AND (expires_at IS NULL OR expires_at > now) RETURNING`, so a row that ended is not revived; `delete` deletes. Hashing the token is the store's choice (`hashOpaqueToken` from `unauth/token`), not the library's. `data` is a `jsonb` column; `user_id` is copied out of it to list and revoke per user; `id` is the library's stable session id, unchanged by `rotate()`, what `GET /sessions` lists. Times are ms since the epoch, `expires_at` nullable for a session without lifetimes.
-
-The request event is the unit of work. [`server/utils/db.ts`](./server/utils/db.ts) has `useDB(event)`: the transaction the request is in, else the database. Every account and session helper takes the event first and goes through `useDB(event)`; so does the store factory, so a session write inside a transaction joins it. [`server/utils/transaction.ts`](./server/utils/transaction.ts) draws the boundary: `withTransaction(event, fn)` opens `db.transaction` and puts it on `event.context.transaction` for its duration; `defineTransactionalHandler(fn)` wraps a whole route in it. `/unlink` and `/delete` write the account and rotate or clear the session as one unit. The cookie is written when the session write returns, before the commit: write the session last in a transaction, so nothing that can fail follows it. `/auth/github` keeps the boundary narrow, around the link alone, since the provider round trip must not hold a transaction. Inside a transaction, pglite is one connection: a query that bypasses `useDB(event)` waits for the transaction to end.
-
-`useAuthSession(event)` is synchronous and touches no store: `session.token` is the token the request carries, unverified. Reading `session.record` is the one store read of the request, shared by every later access: the stored row, or every field `undefined` without a live session, `id` telling the two apart; `requireAuthSession(event)` is that read with a 401. Routes that already query the database skip it: `sessionKey(event)` hashes the carried token the way the store does, and `/me`, `/sessions` and `/unlink` filter on `sessions.token_hash` inside their own query, through the relations (`user: { sessions: { tokenHash: key, … } }`), so the database verifies the session as part of the statement, one round trip, and an empty result is the 401. Such a statement never extends the session or drops a dead cookie; `session.data` does. This holds for any SQL store; a key-value store cannot join, and there the lookup stays.
-
-Sign-in is `clear()` then `update(data)`, so the signed-in session gets a token nobody held before; `update()` creates nothing for an empty update, so a visitor who never signs in never gets a row. A read extends an idle session once half of `idle` has passed, through `touch` alone. `rotate()` moves the session under a new token in one `rekey`: `id` and `created_at` stay, the absolute end does not move.
+The browser holds a random token. Postgres holds the session and a hash of the token. This example uses Drizzle with embedded PGlite. Run from the repository root:
 
 ```sh
 pnpm install
@@ -21,4 +8,22 @@ pnpm dev:prepare
 pnpm dev:nuxt-opaque
 ```
 
-Run from the repository root. After changing `server/db/schema.ts`, run `pnpm db:generate` in this folder, remove `.data/pglite` and restart the server.
+Register with a username and password. Sign in from another browser and list the two sessions. Sign out of one and check that the other still works. Deleting the account revokes both.
+
+`pnpm --dir playgrounds/nuxt-4-opaque test:sessions` builds a Node listener and exercises the HTTP routes against in-memory Postgres. It does not need GitHub credentials or the development database.
+
+## What the store guarantees
+
+[The session definition and store](./server/utils/session.ts) use one row and one accepted token per session. A session lasts at most 30 days. Seven days without recorded activity ends it earlier. Linking and unlinking count as activity. Background reads do not. This example does not enable automatic token renewal.
+
+`create(data)` inserts a new session. Signing in clears the presented token first. `rotate` changes the token hash and keeps the session ID. `replace` changes both in a single conditional update. `end` removes the expected session. Each conditional change checks the hash, session ID, version and deadline in the database statement. A concurrent change can make the operation fail. See [opaque session semantics](../../docs/session/opaque.md) for stores that accept multiple credentials.
+
+`useAuthSession(event)` binds a handle without a lookup. Reading `record` retrieves the session. Routes that already query account data can instead include the credential checks in their own query. [The profile](./server/routes/me.get.ts) and [session list](./server/routes/sessions.get.ts) each take one database call, with no separate session read. They do not send the token hash to the browser.
+
+[The transaction wrapper](./server/utils/transaction.ts) gives the account and session operations the same database transaction. It isolates the provisional session handle and buffers its cookie until commit. Keep session work inside the callback and don't reuse a handle from outside it. A rollback discards the buffered cookie. After commit, delivery can still fail. GitHub linking checks the initiating session ID as well as the account and keeps the provider round trip outside the transaction.
+
+## Existing installations
+
+[The startup plugin](./server/plugins/migrate.ts) applies [migrations](./server/db/migrations) before serving requests. The session migration adds nullable columns. Earlier sessions lack the new version and deadlines, so users must sign in again. Account data and old rows remain in `.data/pglite`. Stop older servers before migrating so they cannot keep accepting old credentials.
+
+After changing [the schema](./server/db/schema.ts), run `pnpm db:generate` in this folder and review the SQL before restarting. Do not remove the database.
