@@ -19,6 +19,8 @@ export type KnownUnauthErrorCode =
   | "ERR_AUTHN_FLOW_EXPIRED" // no sign-in flow to complete: never started, expired or already used
   | "ERR_AUTHN_STATE_MISMATCH" // the callback does not belong to the flow this browser started
   | "ERR_AUTHN_CALLBACK_INVALID" // the callback request is not one the provider sends (a form body over the cap)
+  | "ERR_AUTHN_INTENT_INVALID" // unknown, unavailable or ambiguous sign-in operation
+  | "ERR_AUTHN_INTENT_REFUSED" // session changed or application refused a session-bound operation
   | "ERR_AUTHN_CROSS_SITE_START" // a start that links an account or names the account was not a form submission from the application's own pages
   | "ERR_AUTHN_ORIGIN_UNTRUSTED" // a start reached the sign-in on an origin it does not run on: `redirectUri` is never derived from an untrusted Host
   | "ERR_AUTHN_PROVIDER_REFUSED" // the provider answered the authorization request with an error
@@ -109,6 +111,8 @@ export interface UnauthErrorCauseMap {
    * application's own origin.
    */
   ERR_AUTHN_CROSS_SITE_START: { reason: "method" | "origin" | "cross-site" };
+  ERR_AUTHN_INTENT_INVALID: { reason: "unknown" | "ambiguous" | "unavailable" };
+  ERR_AUTHN_INTENT_REFUSED: { operation: "link" | "reauthenticate"; reason: "changed" | "refused" };
   /** The origin of the start that reached the sign-in on an origin it does not run on. */
   ERR_AUTHN_ORIGIN_UNTRUSTED: { origin: string };
   /** Why the callback request was refused unread: `too-large`, a `form_post` body over the cap. */
