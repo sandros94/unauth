@@ -1,0 +1,85 @@
+# Managed sessions in Nitro 3
+
+Use `unauth/nitro` when the application authenticates a user and wants Nitro to manage a cookie. A sealed cookie holds the encrypted session. An opaque cookie holds a random credential for your store. Neither choice makes the application’s access decisions.
+
+## Configure the server
+
+Install `unauth`, `nitro` and `rolldown`. The module needs Rolldown at build time to inspect the configuration. The standalone `unauth/session` entry needs neither peer.
+
+```ts
+// nitro.config.ts
+import { defineConfig } from "nitro";
+
+export default defineConfig({
+  serverDir: "./server",
+  modules: ["unauth/nitro"],
+});
+```
+
+```ts
+// server/unauth.config.ts
+import { defineUnauthConfig } from "unauth/nitro/config";
+
+interface User {
+  id: string;
+  name: string;
+}
+interface Data {
+  tenant: string;
+}
+
+export default defineUnauthConfig({
+  session: {
+    maxAge: "30D",
+    token: { maxAge: "1h", rolling: "30m" },
+    public({ user }: { user: User; data?: Data }) {
+      return { name: user.name };
+    },
+  },
+});
+```
+
+Use a default `defineUnauthConfig` call with named fields at the top level and inside `session`. The module selects its imports without running server code at build time. You can import the store or reuse a token policy. Don't spread fields across these two boundaries. Restart the dev server after changing the carrier.
+
+Run Nitro once to generate the types for `#unauth/server`. Include `node_modules/.nitro/types/unauth.d.ts` in `tsconfig.json` alongside your server files. If you changed `buildDir`, use its `types/unauth.d.ts` instead.
+
+For sealed sessions, set `NITRO_UNAUTH_SECRET` **at runtime** to a random deployment secret, for example the output of `openssl rand -base64 32`. Share it across instances. Changing it invalidates existing cookies. Don't put its value in your build configuration. Missing or short secrets fail closed.
+
+For opaque sessions, add `store` to `session`. Use an `OpaqueSessionStore<SessionContents<User, Data>>` or a store factory. Import `OpaqueSessionStore` from `unauth/session` and `SessionContents` from `unauth/nitro/runtime`. See [conditional storage and transaction boundaries](opaque.md) before implementing the store. Opaque sessions don't use the sealing secret.
+
+## Sign in and disclose only the public view
+
+```ts
+import { sessionCreate, sessionPublic } from "#unauth/server";
+import { defineHandler } from "nitro";
+
+export default defineHandler(async (event) => {
+  const { user, tenant } = await authenticate(event);
+  await sessionCreate(event, { user, data: { tenant } });
+  return sessionPublic(event);
+});
+```
+
+`authenticate` is your application’s sign-in check. Protect state-changing routes against cross-site requests. Never accept the user, tenant or grants directly from an unverified request.
+
+`sessionPublic(event)` returns `{ signedIn: false }` for a guest. Here it returns `{ signedIn: true, user: { name } }` after authentication. Without `public`, it returns only `{ signedIn: true }`. The callback receives `user` and `data`, never the credential or grants. Construct a new object with the fields you want to disclose. Returning `user` as is can disclose private fields even if its TypeScript type omits them.
+
+## Work with the private session
+
+Import individual functions or `session` from `#unauth/server`. For example, `session.require(event)` is `sessionRequire(event)`. Never return the private session to a browser.
+
+| Operation | Effect |
+| --- | --- |
+| `sessionRead(event)` | Read the current session or return `undefined`. Reuse the request's lookup. |
+| `sessionRequire(event)` | Read it or throw an HTTP `401` if no one is signed in. |
+| `sessionCreate(event, { user, data?, grants? })` | Establish a fresh session. Doesn't revoke an earlier one. |
+| `sessionUpdate(event, { data?, grants? }, { renew? })` | Replace the supplied fields, not the user. Omitted fields survive. |
+| `sessionRotateToken(event, { renew? })` | Issue a new credential for the same session. |
+| `sessionReplace(event, { id }, { user, data?, grants? })` | After reauthentication, check the initiating session ID and establish a fresh session. No implicit data or grant carryover. |
+| `sessionClear(event)` | Clear the cookie. With an opaque store, revoke the presented credential too. |
+
+`session.maxAge` limits the whole authenticated interaction. `token.maxAge` limits each credential. Omit `token` for one deadline and no automatic renewal. Updates and rotation preserve expiry unless you pass `{ renew: true }`. Rolling renews on the first eligible cookie read per request. `true` checks every request. A duration checks the age of the **current credential**. Sealed edits issue a new credential and restart this clock. Ordinary opaque edits don't. Renewal never moves the absolute deadline.
+
+A sealed read needs no store. Its cookie grows with the data, including grants. An opaque read normally needs one store lookup. An edit adds a conditional write. Rolling can add a credential change and a response cookie on either carrier.
+
+Clearing or rotating a sealed cookie **does not invalidate retained copies**. The application owns revocation checks. For sealed replacement, `beforeReplace(event, { previous, next })` can record succession or throw before delivery. Don't call the same session utilities inside this hook. For opaque replacement, the store must implement atomic `replace`. A plain key-value store cannot provide this guarantee. No server write proves the browser received the new cookie.

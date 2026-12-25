@@ -51,6 +51,10 @@
 
   "overrides": [
     {
+      "files": ["src/nitro/index.ts", "src/nitro/_internal/**"],
+      "rules": { "import/no-nodejs-modules": "off" }
+    },
+    {
       "files": ["test/**", "playgrounds/**", "*.config.ts"],
       "rules": {
         "import/no-nodejs-modules": "off",

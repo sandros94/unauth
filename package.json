@@ -18,6 +18,18 @@
       "types": "./dist/n/index.d.mts",
       "default": "./dist/n/index.mjs"
     },
+    "./nitro": {
+      "types": "./dist/nitro/index.d.mts",
+      "default": "./dist/nitro/index.mjs"
+    },
+    "./nitro/config": {
+      "types": "./dist/nitro/config.d.mts",
+      "default": "./dist/nitro/config.mjs"
+    },
+    "./nitro/runtime": {
+      "types": "./dist/nitro/runtime/index.d.mts",
+      "default": "./dist/nitro/runtime/index.mjs"
+    },
     "./n/providers/*": {
       "types": "./dist/n/providers/*.d.mts",
       "default": "./dist/n/providers/*.mjs"
@@ -79,6 +91,7 @@
     "fmt": "automd && oxlint --fix . && oxfmt .",
     "prepack": "pnpm build",
     "test": "vitest run",
+    "test:nitro": "node test/nitro/consumer.mjs",
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit",
     "bench": "vitest bench --run",
@@ -93,6 +106,7 @@
     "@vitest/coverage-v8": "^5.0.4",
     "automd": "^0.4.3",
     "h3": "^2.0.5",
+    "nitro": "3.0.26122300",
     "obuild": "^0.4.45",
     "oxfmt": "^0.73.0",
     "oxlint": "^1.88.0",
@@ -101,6 +115,18 @@
     "simple-git-hooks": "^2.14.0",
     "typescript": "^7.0.2",
     "vitest": "^5.0.4"
+  },
+  "peerDependencies": {
+    "nitro": "^3.0.26122300",
+    "rolldown": "^1.2.14"
+  },
+  "peerDependenciesMeta": {
+    "nitro": {
+      "optional": true
+    },
+    "rolldown": {
+      "optional": true
+    }
   },
   "resolutions": {
     "unauth": "link:."

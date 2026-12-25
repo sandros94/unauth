@@ -30,7 +30,9 @@ npx nypm install unauth
 
 ### Session
 
-unauth never reads or writes the application's session. `onSuccess(event, result)` gets the request event and the proven `result.identity`, and the application saves whatever session it wants. Two ways to write the `createSession` and `useAuthSession` the examples below call:
+For [managed sessions in Nitro 3](docs/session/nitro.md), configure `unauth/nitro` and import `sessionCreate` and `sessionRequire` from `#unauth/server`.
+
+The standalone `unauth/n` sign-in handler doesn't read or write the application's session. `onSuccess(event, result)` gets the request event and the proven `result.identity`. The application saves whatever session it wants. Here are two ways to write the `createSession` and `useAuthSession` the examples below call:
 
 A JWE cookie session with `unauth/session` (unjwt's `defineJWESession`, re-exported):
 

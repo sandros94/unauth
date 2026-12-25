@@ -1,0 +1,20 @@
+import { session, sessionRequire, sessionUpdate, sessionPublic } from '#unauth/server';
+import type { H3Event } from 'nitro';
+
+declare const event: H3Event;
+const current = await sessionRequire(event);
+const id: string = current.user.id;
+const tenant: string | undefined = current.data?.tenant;
+await session.update(event, { data: { tenant: 'new' } });
+// @ts-expect-error Identity changes require a fresh session.
+await sessionUpdate(event, { user: { id, name: 'other' } });
+// @ts-expect-error The configured tenant is a string.
+await sessionUpdate(event, { data: { tenant: 3 } });
+const view = await sessionPublic(event);
+if (view.signedIn && view.user) {
+  const name: string = view.user.name;
+  // @ts-expect-error The public response doesn't include the account ID.
+  view.user.id;
+}
+// @ts-expect-error The public response never includes grants.
+view.grants;

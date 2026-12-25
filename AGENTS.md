@@ -4,6 +4,7 @@ unauth provides authentication and authorization tools for the web. It targets N
 
 - `unauth/n`: sign-in flows and provider presets (`unauth/n/providers/<name>`).
 - `unauth/session`: sealed (JWE) and opaque sessions. See `docs/session/opaque.md` for deadlines, conditional storage, transaction boundaries and migration.
+- `unauth/nitro`: Nitro 3 module. `unauth/nitro/config` defines `server/unauth.config.ts`. The module generates `#unauth/server` and its declarations. See `docs/session/nitro.md`.
 - `unauth/token`: opaque tokens.
 - `unauth/z`: the authorization engine under development. Read `spec/UNAUTHZ.md` before working on it. Grants transport selected evidence, not decisions. Preserve covered answers across JSON, including scheduled rules, contributing routes and policy boundaries. Keep evidence routing and cache fallback in the application.
 - `unauth/z/digest`: optional catalog comparison. Keep hashing out of `unauth/z` and migration policy in the application.
@@ -34,6 +35,7 @@ Before merging authorization changes, verify realistic examples and playgrounds 
 
 - `pnpm install`, then `pnpm dev:prepare`: stub the build, prepare the Nuxt playgrounds and install the pre-commit hook (stub, lint, typecheck). Repeat `dev:prepare` after adding or renaming a Nuxt server util, before running type-aware lint.
 - `pnpm test` or `pnpm vitest run <path>`: run tests. This does not run lint or typechecking.
+- `pnpm test:nitro`: pack the library and install it in a temporary Nitro app. Build both carriers, typecheck generated utilities and run HTTP tests. `test/nitro/fixture/*.template` files become consumer sources only in the isolated app.
 - `pnpm --dir playgrounds/nuxt-4-opaque test:sessions`: check opaque sessions over HTTP against in-memory PGlite.
 - `pnpm --dir playgrounds/nuxt-4 test:drafts`: build a Nuxt test listener and check draft sharing over HTTP with in-memory SQLite.
 - `pnpm typecheck`: check the library and tests. `pnpm typecheck:playgrounds`: check each playground.

@@ -32,6 +32,9 @@ export default defineBuildConfig({
       type: "bundle",
       input: [
         "./src/n/index.ts",
+        "./src/nitro/index.ts",
+        "./src/nitro/config.ts",
+        "./src/nitro/runtime/index.ts",
         "./src/jwk.ts",
         "./src/jws.ts",
         "./src/jwe.ts",

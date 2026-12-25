@@ -48,22 +48,28 @@ export interface OpaqueOptions<E, U, D> extends SessionLifetime {
 }
 
 export interface SessionActions<E, U, D> {
-  sessionCreate(event: E, contents: SessionContents<U, D>): Promise<AuthSession<U, D>>;
-  sessionRead(event: E): Promise<AuthSession<U, D> | undefined>;
-  sessionRequire(event: E): Promise<AuthSession<U, D>>;
+  sessionCreate(this: void, event: E, contents: SessionContents<U, D>): Promise<AuthSession<U, D>>;
+  sessionRead(this: void, event: E): Promise<AuthSession<U, D> | undefined>;
+  sessionRequire(this: void, event: E): Promise<AuthSession<U, D>>;
   sessionUpdate(
+    this: void,
     event: E,
     edit: SessionEdit<D>,
     options?: { renew?: boolean },
   ): Promise<AuthSession<U, D>>;
-  sessionRotateToken(event: E, options?: { renew?: boolean }): Promise<AuthSession<U, D>>;
+  sessionRotateToken(
+    this: void,
+    event: E,
+    options?: { renew?: boolean },
+  ): Promise<AuthSession<U, D>>;
   sessionReplace(
+    this: void,
     event: E,
     previous: Pick<AuthSession<U, D>, "id">,
     contents: SessionContents<U, D>,
   ): Promise<AuthSession<U, D>>;
   /** Remove the cookie. Only an opaque store revokes the presented token. */
-  sessionClear(event: E): Promise<void>;
+  sessionClear(this: void, event: E): Promise<void>;
 }
 
 export type SessionKey<E extends WebRequestEvent> = (

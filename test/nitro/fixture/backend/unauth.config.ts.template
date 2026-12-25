@@ -1,0 +1,14 @@
+import { defineUnauthConfig } from "unauth/nitro/config";
+
+interface User { id: string; name: string }
+interface Data { tenant: string }
+
+export default defineUnauthConfig({
+  session: {
+    maxAge: "1h",
+    token: { maxAge: "10m", rolling: "5m" },
+    public({ user }: { user: User; data?: Data }) {
+      return { name: user.name };
+    },
+  },
+});
