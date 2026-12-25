@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import type { NitroModule } from "nitro/types";
 import { configError } from "../_internal/shared.ts";
-import { inspectConfig } from "./_internal/config.ts";
+import { inspectConfig, type SessionPlan } from "./_internal/config.ts";
 
 /** Register `#unauth/server` from the configuration in Nitro's server directory. */
 const unauth: NitroModule = {
@@ -14,44 +14,66 @@ const unauth: NitroModule = {
         prefix: "[unauth/nitro]",
       });
     const file = join(serverDir, "unauth.config.ts");
-    const source = await readFile(file, "utf8");
-    const { opaque } = inspectConfig(source, file);
-    if (!opaque) runtimeConfig.unauth = { secret: "", ...runtimeConfig.unauth };
-    virtual["#unauth/server"] = serverModule(file, opaque);
+    const plan = inspectConfig(await readFile(file, "utf8"), file);
+    if ("opaque" in plan && !plan.opaque)
+      runtimeConfig.unauth = { secret: "", ...runtimeConfig.unauth };
+    const names = sessionNames(plan);
+    virtual["#unauth/server"] = serverModule(file, { plan, names });
     const dir = join(buildDir, "types");
     await mkdir(dir, { recursive: true });
     await writeFile(
       join(dir, "unauth.d.ts"),
-      declarations(relative(dir, file).replaceAll("\\", "/")),
+      declarations(relative(dir, file).replaceAll("\\", "/"), names),
     );
   },
 };
 export default unauth;
 
-const names = [
-  "session",
-  "sessionRead",
-  "sessionRequire",
-  "sessionCreate",
-  "sessionUpdate",
-  "sessionRotateToken",
-  "sessionReplace",
-  "sessionClear",
-  "sessionPublic",
-];
+function sessionNames(plan: SessionPlan) {
+  if ("external" in plan) {
+    const names = ["session"];
+    if (plan.external.includes("read")) names.push("sessionRead", "sessionRequire");
+    if (plan.external.includes("create")) names.push("sessionCreate");
+    if (plan.external.includes("replace")) names.push("sessionReplace");
+    return names;
+  }
+  return [
+    "session",
+    "sessionRead",
+    "sessionRequire",
+    "sessionCreate",
+    "sessionUpdate",
+    "sessionRotateToken",
+    "sessionReplace",
+    "sessionClear",
+    "sessionPublic",
+  ];
+}
 
-function serverModule(file: string, opaque: boolean) {
-  const carrier = opaque
-    ? `import { opaqueSessions } from 'unauth/nitro/runtime'
-const actions = opaqueSessions(config.session)`
-    : `import { sealedSessions, deriveJWK } from 'unauth/nitro/runtime'
-import { useRuntimeConfig } from 'nitro/runtime-config'
-const actions = sealedSessions(config.session, () => deriveJWK(useRuntimeConfig().unauth.secret, { info: 'unauth:session' }))`;
-  return `import config from ${JSON.stringify(file)}
-import { managedServer } from 'unauth/nitro/runtime'
-import { HTTPError } from 'nitro'
+function serverModule(file: string, { plan, names }: { plan: SessionPlan; names: string[] }) {
+  const lines = [`import config from ${JSON.stringify(file)}`];
+  if ("external" in plan) {
+    lines.push(
+      `import { externalSessions } from 'unauth/nitro/runtime'`,
+      `const actions = externalSessions(config.session.external)`,
+    );
+  } else {
+    lines.push(`import { managedServer } from 'unauth/nitro/runtime'`);
+    if (plan.opaque)
+      lines.push(
+        `import { opaqueSessions } from 'unauth/nitro/runtime'`,
+        `const actions = opaqueSessions(config.session)`,
+      );
+    else
+      lines.push(
+        `import { sealedSessions, deriveJWK } from 'unauth/nitro/runtime'`,
+        `import { useRuntimeConfig } from 'nitro/runtime-config'`,
+        `const actions = sealedSessions(config.session, () => deriveJWK(useRuntimeConfig().unauth.secret, { info: 'unauth:session' }))`,
+      );
+  }
+  if (names.includes("sessionRequire"))
+    lines.push(`import { HTTPError } from 'nitro'
 import { isUnauthError } from 'unauth/error'
-${carrier}
 const requireSignedIn = actions.sessionRequire
 actions.sessionRequire = async (event) => {
   try { return await requireSignedIn(event) }
@@ -59,12 +81,19 @@ actions.sessionRequire = async (event) => {
     if (!isUnauthError(cause, 'ERR_AUTHN_UNAUTHENTICATED')) throw cause
     throw new HTTPError({ status: 401, message: 'Sign in before continuing.', cause })
   }
-}
-export const { ${names.join(", ")} } = managedServer(actions, config.session)
-`;
+}`);
+  if ("external" in plan) {
+    const methods = names.slice(1);
+    lines.push(
+      `export const { ${methods.join(", ")} } = actions`,
+      `export const session = { ${methods.map((name) => `${name.charAt(7).toLowerCase()}${name.slice(8)}: ${name}`).join(", ")} }`,
+    );
+  } else
+    lines.push(`export const { ${names.join(", ")} } = managedServer(actions, config.session)`);
+  return lines.join("\n");
 }
 
-function declarations(file: string) {
+function declarations(file: string, names: string[]) {
   return `declare module '#unauth/server' {
   type Config = typeof import(${JSON.stringify(file)}).default
   type Server = import('unauth/nitro/config').ServerFor<Config>

@@ -1,0 +1,8 @@
+import { defineHandler } from "nitro";
+import { session, sessionRequire } from "#unauth/server";
+
+export default defineHandler(async (event) => {
+  if (event.req.method === 'POST') await session.create(event, { user: { id: 'irene' } });
+  const current = await sessionRequire(event);
+  return { id: current.user.id, methods: Object.keys(session).sort() };
+});

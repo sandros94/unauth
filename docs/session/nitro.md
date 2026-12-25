@@ -1,4 +1,4 @@
-# Managed sessions in Nitro 3
+# Sessions in Nitro 3
 
 Use `unauth/nitro` when the application authenticates a user and wants Nitro to manage a cookie. A sealed cookie holds the encrypted session. An opaque cookie holds a random credential for your store. Neither choice makes the application’s access decisions.
 
@@ -46,6 +46,32 @@ Run Nitro once to generate the types for `#unauth/server`. Include `node_modules
 For sealed sessions, set `NITRO_UNAUTH_SECRET` **at runtime** to a random deployment secret, for example the output of `openssl rand -base64 32`. Share it across instances. Changing it invalidates existing cookies. Don't put its value in your build configuration. Missing or short secrets fail closed.
 
 For opaque sessions, add `store` to `session`. Use an `OpaqueSessionStore<SessionContents<User, Data>>` or a store factory. Import `OpaqueSessionStore` from `unauth/session` and `SessionContents` from `unauth/nitro/runtime`. See [conditional storage and transaction boundaries](opaque.md) before implementing the store. Opaque sessions don't use the sealing secret.
+
+## Keep an existing session owner
+
+If another library manages your sessions, use `session.external` **instead of** the managed settings. A read-only integration can be as small as:
+
+```ts
+import { defineUnauthConfig } from "unauth/nitro/config";
+
+export default defineUnauthConfig({
+  session: {
+    external: {
+      async read(event) {
+        const current = await readExistingSession(event);
+        if (!current?.user) return;
+        return { user: current.user, id: current.authenticatedInstanceId };
+      },
+    },
+  },
+});
+```
+
+`readExistingSession` is your adapter. If the owner creates anonymous sessions on lookup, check for its cookie first. Concurrent `sessionRead(event)` and `sessionRequire(event)` calls share a pending lookup. A subsequent call asks the owner again because it can change the session outside unauth. Return `null` or `undefined` for a guest. Throw on storage failure.
+
+Add `create(event, contents)` to expose `sessionCreate`. For a sign-in-only integration you can supply `create` alone. Add `replace(event, previous, contents)` alongside `read` for `sessionReplace`. Type the contents to match your application, for example `{ user: User; data?: Data }`.
+
+For replacement, `read` must return an `id` that distinguishes authenticated instances. An account ID or a guest ID that survives a new sign-in isn't enough. unauth checks the initiating ID before calling `replace` with the current session. The owner must check again atomically when it writes. It controls expiry, cookies, revocation, sign-out and disclosure. No managed `sessionPublic` or `sessionClear` is generated.
 
 ## Sign in and disclose only the public view
 

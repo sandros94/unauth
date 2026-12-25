@@ -11,7 +11,14 @@ const url = `http://127.0.0.1:${server.address().port}/account`;
 try {
   const login = await fetch(url, { method: "POST" });
   const opaque = process.env.TEST_CARRIER === "opaque";
-  if (!opaque && !process.env.NITRO_UNAUTH_SECRET) {
+  if (process.env.TEST_CARRIER === "external") {
+    assert.equal(login.status, 200);
+    assert.deepEqual(await login.json(), { id: "irene", methods: ["create", "read", "require"] });
+    assert.equal(login.headers.get("set-cookie"), null);
+    const guest = await fetch(url);
+    assert.equal(guest.status, 401);
+    assert.equal(guest.headers.get("set-cookie"), null);
+  } else if (!opaque && !process.env.NITRO_UNAUTH_SECRET) {
     assert.equal(login.status, 500);
     assert.equal(login.headers.get("set-cookie"), null);
   } else {

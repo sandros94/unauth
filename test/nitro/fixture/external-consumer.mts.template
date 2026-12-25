@@ -1,0 +1,14 @@
+import { session, sessionRead, sessionRequire } from '#unauth/server';
+// @ts-expect-error The owner did not supply replacement.
+import { sessionReplace } from '#unauth/server';
+import type { H3Event } from 'nitro';
+
+declare const event: H3Event;
+const current = await sessionRequire(event);
+const id: string = current.user.id;
+const instance: string | undefined = (await sessionRead(event))?.id;
+await session.create(event, { user: { id } });
+// @ts-expect-error The owner requires a string user ID.
+await session.create(event, { user: { id: 2 } });
+// @ts-expect-error Disclosure belongs to the owner.
+await session.public(event);

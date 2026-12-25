@@ -1,8 +1,10 @@
 import { parseSync } from "rolldown/experimental";
 import { configError } from "../../_internal/shared.ts";
 
+export type SessionPlan = { opaque: boolean } | { external: ("read" | "create" | "replace")[] };
+
 /** Read only the fields needed to choose runtime imports. Never run the application's server code here. */
-export function inspectConfig(source: string, filename: string): { opaque: boolean } {
+export function inspectConfig(source: string, filename: string): SessionPlan {
   const { program, errors } = parseSync(filename, source);
   function invalid(message: string): never {
     throw configError(`${filename}: ${message}`, { prefix: "[unauth/nitro]" });
@@ -42,6 +44,17 @@ export function inspectConfig(source: string, filename: string): { opaque: boole
   const root = fields(expression.arguments[0], "the configuration");
   for (const name of root.keys()) if (name !== "session") invalid(`Unknown section "${name}".`);
   const session = fields(root.get("session"), "session");
+  if (session.has("external")) {
+    if (session.size !== 1)
+      invalid("Don't combine session.external with managed session settings.");
+    const owner = fields(session.get("external"), "session.external");
+    const external = (["read", "create", "replace"] as const).filter((name) => owner.has(name));
+    if (owner.size !== external.length)
+      invalid("Use only read, create or replace in session.external.");
+    if (!owner.has("read") && (!owner.has("create") || owner.has("replace")))
+      invalid("Provide external.read for replacement or external.create for sign-in.");
+    return { external };
+  }
   for (const name of session.keys()) {
     if (!["maxAge", "token", "name", "cookie", "store", "beforeReplace", "public"].includes(name))
       invalid(`Unknown session field "${name}". Set renewal under session.token.rolling.`);

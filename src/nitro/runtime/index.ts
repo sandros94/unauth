@@ -1,6 +1,7 @@
 import type { Disclosure, ManagedServer, PublicSession } from "../config.ts";
 import type { SessionActions } from "./session.ts";
 
+export { externalSessions } from "./external.ts";
 export { opaqueSessions } from "./managed.ts";
 export { sealedSessions } from "./sealed.ts";
 export { deriveJWK } from "../../n/derive-jwk.ts";

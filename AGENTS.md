@@ -35,7 +35,7 @@ Before merging authorization changes, verify realistic examples and playgrounds 
 
 - `pnpm install`, then `pnpm dev:prepare`: stub the build, prepare the Nuxt playgrounds and install the pre-commit hook (stub, lint, typecheck). Repeat `dev:prepare` after adding or renaming a Nuxt server util, before running type-aware lint.
 - `pnpm test` or `pnpm vitest run <path>`: run tests. This does not run lint or typechecking.
-- `pnpm test:nitro`: pack the library and install it in a temporary Nitro app. Build both carriers, typecheck generated utilities and run HTTP tests. `test/nitro/fixture/*.template` files become consumer sources only in the isolated app.
+- `pnpm test:nitro`: pack the library and install it in a temporary Nitro app. Build sealed, opaque and external sessions, typecheck generated utilities and run HTTP tests. `test/nitro/fixture/*.template` files become consumer sources only in the isolated app.
 - `pnpm --dir playgrounds/nuxt-4-opaque test:sessions`: check opaque sessions over HTTP against in-memory PGlite.
 - `pnpm --dir playgrounds/nuxt-4 test:drafts`: build a Nuxt test listener and check draft sharing over HTTP with in-memory SQLite.
 - `pnpm typecheck`: check the library and tests. `pnpm typecheck:playgrounds`: check each playground.

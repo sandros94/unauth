@@ -1,0 +1,16 @@
+import { defineUnauthConfig } from "unauth/nitro/config";
+import type { H3Event } from "nitro";
+
+interface Account { user: { id: string } }
+const authenticated = new WeakMap<H3Event, Account & { id: string }>();
+
+export default defineUnauthConfig({
+  session: {
+    external: {
+      read(event) { return authenticated.get(event); },
+      create(event, input: Account) {
+        authenticated.set(event, { ...input, id: crypto.randomUUID() });
+      },
+    },
+  },
+});
