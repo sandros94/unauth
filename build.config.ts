@@ -38,6 +38,8 @@ export default defineBuildConfig({
         "./src/utils.ts",
         "./src/session/index.ts",
         "./src/token/index.ts",
+        "./src/z/index.ts",
+        "./src/z/digest.ts",
         "./src/dpop.ts",
         "./src/error.ts",
         "./src/argon2.ts",
