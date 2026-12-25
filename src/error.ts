@@ -13,7 +13,7 @@ export type KnownUnauthErrorCode =
   | "ERR_SESSION_CONFLICT" // the expected session no longer matches
   | "ERR_SESSION_DELIVERY" // storage changed but the response could not be updated
   // authn (`unauth/n`)
-  | "ERR_AUTHN_UNAUTHENTICATED" // no signed-in session; for the application's own guards, never thrown by unauth
+  | "ERR_AUTHN_UNAUTHENTICATED" // no signed-in session for sessionRequire or an application guard
   | "ERR_AUTHN_LOGIN_HINT_REQUIRED" // the provider needs to know which account signs in (`loginHint`)
   | "ERR_AUTHN_LOGIN_HINT_INVALID" // `loginHint` names no usable account at the provider
   | "ERR_AUTHN_FLOW_EXPIRED" // no sign-in flow to complete: never started, expired or already used

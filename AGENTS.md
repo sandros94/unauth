@@ -42,6 +42,7 @@ Before merging authorization changes, verify realistic examples and playgrounds 
 
 ## Repository
 
+- `src/nitro/runtime/` contains the shared server integration. Managed sessions require a fixed lifetime on both carriers. Keep user, session data and grants private unless the application explicitly projects a public view. Never pass grants to that projection.
 - Each entry lives in `src/<entry>`. Put its internals in `_internal/` beside the modules they serve. Shared code such as `isRecord`, `configError`, `CacheDriver` and the `unjwt` error mapping lives in `src/_internal/`.
 - Import internals and dependency subpaths from their defining modules, never through barrels. Only public entry points re-export.
 - Tests mirror `src/` under `test/`. Update types and JSDoc with the public API. Change `package.json` exports and `build.config.ts` together.
