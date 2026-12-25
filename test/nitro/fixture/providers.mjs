@@ -1,0 +1,63 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer } from "node:http";
+
+const server = createServer();
+server.listen(0, "127.0.0.1");
+await once(server, "listening");
+const origin = `http://127.0.0.1:${server.address().port}`;
+process.env.NITRO_UNAUTH_ORIGIN = origin;
+process.env.NITRO_UNAUTH_PROVIDERS_GITHUB_CLIENT_ID = "github-client";
+process.env.NITRO_UNAUTH_PROVIDERS_GITHUB_CLIENT_SECRET = "private-secret";
+const jar = new Map();
+async function request(path, method = "GET") {
+  const cookie = [...jar.values()].join("; ");
+  const response = await fetch(new URL(path, origin), {
+    method,
+    headers: { cookie, origin },
+    redirect: "manual",
+  });
+  for (const entry of response.headers.getSetCookie()) {
+    const pair = entry.split(";")[0];
+    const name = pair.split("=")[0];
+    if (/Max-Age=0/i.test(entry)) jar.delete(name);
+    else jar.set(name, pair);
+  }
+  return response;
+}
+async function complete(name, intent) {
+  const path = `/auth/${name}`;
+  const start = await request(intent ? `${path}?intent=${intent}` : path, intent ? "POST" : "GET");
+  assert.equal(start.status, 302);
+  const target = new URL(start.headers.get("location"));
+  assert.equal(target.hostname, name === "github" ? "github.com" : "company.test");
+  assert.equal(target.searchParams.get("client_id"), `${name}-client`);
+  assert.equal(target.searchParams.get("redirect_uri"), origin + path);
+  const state = target.searchParams.get("state");
+  assert.ok(state);
+  const done = await request(`${path}?code=mock&state=${encodeURIComponent(state)}`);
+  assert.equal(done.status, 302);
+  assert.equal(done.headers.get("location"), "/");
+  return jar.get("__Host-unauth");
+}
+try {
+  const { middleware } = await import("./.output/server/index.mjs");
+  server.on("request", middleware);
+  assert.equal((await request("/auth/github", "PUT")).status, 405);
+  const first = await complete("github");
+  assert.ok(first);
+  assert.deepEqual(await (await request("/account")).json(), {
+    signedIn: true,
+    user: { name: "Irene" },
+  });
+  assert.equal(await complete("company", "link"), first);
+  assert.notEqual(await complete("github", "reauthenticate"), first);
+  await complete("company");
+  assert.deepEqual(await (await request("/account")).json(), {
+    signedIn: true,
+    user: { name: "Nina" },
+  });
+  console.log("provider consumer passed");
+} finally {
+  server.close();
+}

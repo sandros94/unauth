@@ -1,0 +1,41 @@
+import { defineOAuth2Provider } from 'unauth/n';
+import { defineUnauthConfig } from 'unauth/nitro/config';
+
+const company = defineOAuth2Provider({
+  id: 'company', clientId: 'company-client',
+  authorization: 'https://company.test/start', token: 'https://company.test/token',
+  userinfo: 'https://company.test/user',
+  profile({ userinfo }) {
+    if (typeof userinfo?.employee !== 'string') throw new Error('Missing employee ID');
+    return { subject: userinfo.employee, profile: { employee: userinfo.employee } };
+  },
+});
+
+export default defineUnauthConfig({
+  signIn: {
+    providers: { github: true, company },
+    async fetch(input, init) {
+      const request = new Request(input, init);
+      switch (request.url) {
+        case 'https://github.com/login/oauth/access_token':
+          if (new URLSearchParams(await request.text()).get('client_secret') !== 'private-secret') throw new Error('Missing runtime secret');
+          return Response.json({ access_token: 'provider-only', token_type: 'Bearer' });
+        case 'https://api.github.com/user': return Response.json({ id: 1, login: 'Irene' });
+        case 'https://company.test/token': return Response.json({ access_token: 'company-only', token_type: 'Bearer' });
+        case 'https://company.test/user': return Response.json({ employee: 'Nina' });
+        default: throw new Error('Unexpected provider request');
+      }
+    },
+    account(_event, identity) {
+      const name = identity.provider === 'github' ? identity.profile.login : identity.profile.employee;
+      return { user: { id: identity.subject, name }, data: { tenant: 'PRIVATE' } };
+    },
+    reauthenticate(_event, { user, identity }) {
+      return identity.provider === 'github' && user.id === String(identity.profile.id);
+    },
+    link(_event, { user, identity }) {
+      return user.id === '1' && identity.provider === 'company';
+    },
+  },
+  session: { maxAge: '1h', public({ user }) { return { name: user.name }; } },
+});

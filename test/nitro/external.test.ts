@@ -43,7 +43,9 @@ describe("application-owned sessions", () => {
 
   it("selects only the external capabilities, without loading a managed carrier", () => {
     const source = "export default defineUnauthConfig({session:{external:{read,create}}})";
-    expect(inspectConfig(source, "app/unauth.config.ts")).toEqual({ external: ["read", "create"] });
+    expect(inspectConfig(source, "app/unauth.config.ts")).toEqual({
+      session: { external: ["read", "create"] },
+    });
   });
 
   it.each([

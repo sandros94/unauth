@@ -1,4 +1,5 @@
 import type { H3Event } from "nitro";
+import type { AccountSignIn, IndependentSignIn } from "./providers.ts";
 import type { ExternalActions, ExternalOwner } from "./runtime/external.ts";
 import type {
   OpaqueOptions,
@@ -45,6 +46,26 @@ export interface ExternalConfig<O extends Capabilities> {
   };
 }
 
+/** Resolve accounts through a provider and establish managed sessions. */
+export function defineUnauthConfig<const P extends Record<string, unknown>, U, D, V>(
+  config: { signIn: AccountSignIn<P, U, D> } & UnauthConfig<U, D, V>,
+): { signIn: AccountSignIn<P, U, D> } & UnauthConfig<U, D, V>;
+/** Resolve accounts for an existing session owner. */
+export function defineUnauthConfig<
+  const P extends Record<string, unknown>,
+  U,
+  D,
+  O extends Capabilities & {
+    create(event: H3Event, contents: SessionContents<NoInfer<U>, NoInfer<D>>): void;
+  },
+>(
+  config: { signIn: AccountSignIn<P, U, D> } & ExternalConfig<O>,
+): { signIn: AccountSignIn<P, U, D> } & ExternalConfig<O>;
+/** Complete provider sign-in without a session owner. */
+export function defineUnauthConfig<const P extends Record<string, unknown>>(config: {
+  signIn: IndependentSignIn<P>;
+  session?: never;
+}): { signIn: IndependentSignIn<P>; session?: never };
 /** Use only the capabilities supplied by the application's session owner. */
 export function defineUnauthConfig<O extends Capabilities>(
   config: ExternalConfig<O>,

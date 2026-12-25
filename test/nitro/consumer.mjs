@@ -31,7 +31,7 @@ try {
   build("pnpm", ["install", "--prefer-offline"]);
   const env = { ...process.env, NODE_ENV: "production" };
   delete env.NITRO_UNAUTH_SECRET;
-  for (const carrier of ["sealed", "opaque", "external"]) {
+  for (const carrier of ["sealed", "opaque", "providers", "external"]) {
     if (carrier !== "sealed")
       await cp(join(root, `${carrier}.ts.template`), join(root, "backend/unauth.config.ts"));
     if (carrier === "external") {
@@ -41,6 +41,10 @@ try {
     build(process.execPath, ["build.mjs"], { env });
     build("pnpm", ["exec", "tsc", "--noEmit"]);
     const first = "a".repeat(48);
+    if (carrier === "providers") {
+      build(process.execPath, ["providers.mjs"], { env: { ...env, NITRO_UNAUTH_SECRET: first } });
+      continue;
+    }
     const runs = carrier === "sealed" ? [undefined, first, first, "b".repeat(48)] : [undefined];
     for (const [index, secret] of runs.entries()) {
       const runtime = {

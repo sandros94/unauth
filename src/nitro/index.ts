@@ -3,6 +3,7 @@ import { join, relative } from "node:path";
 import type { NitroModule } from "nitro/types";
 import { configError } from "../_internal/shared.ts";
 import { inspectConfig, type SessionPlan } from "./_internal/config.ts";
+import { registerProviders } from "./_internal/routes.ts";
 
 /** Register `#unauth/server` from the configuration in Nitro's server directory. */
 const unauth: NitroModule = {
@@ -14,11 +15,12 @@ const unauth: NitroModule = {
         prefix: "[unauth/nitro]",
       });
     const file = join(serverDir, "unauth.config.ts");
-    const plan = inspectConfig(await readFile(file, "utf8"), file);
-    if ("opaque" in plan && !plan.opaque)
+    const { session: plan, signIn } = inspectConfig(await readFile(file, "utf8"), file);
+    if (signIn || (plan && "opaque" in plan && !plan.opaque))
       runtimeConfig.unauth = { secret: "", ...runtimeConfig.unauth };
-    const names = sessionNames(plan);
-    virtual["#unauth/server"] = serverModule(file, { plan, names });
+    if (signIn) registerProviders(nitro, { file, signIn });
+    const names = plan ? sessionNames(plan) : [];
+    virtual["#unauth/server"] = plan ? serverModule(file, { plan, names }) : "export {}";
     const dir = join(buildDir, "types");
     await mkdir(dir, { recursive: true });
     await writeFile(

@@ -12,9 +12,9 @@ const inspect = (fields: string) =>
 describe("server configuration", () => {
   it("selects the carrier without evaluating application code or requiring deployment credentials", () => {
     expect(inspect("maxAge: runtime(), public({user}) { return { ...user } }")).toEqual({
-      opaque: false,
+      session: { opaque: false },
     });
-    expect(inspect("store, maxAge: ages.max")).toEqual({ opaque: true });
+    expect(inspect("store, maxAge: ages.max")).toEqual({ session: { opaque: true } });
   });
 
   it.each([

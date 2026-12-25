@@ -1,10 +1,16 @@
 import { parseSync } from "rolldown/experimental";
 import { configError } from "../../_internal/shared.ts";
+import { presetFactories } from "../providers.ts";
 
 export type SessionPlan = { opaque: boolean } | { external: ("read" | "create" | "replace")[] };
 
+export interface ConfigPlan {
+  session?: SessionPlan;
+  signIn?: { providers: string[]; account: boolean };
+}
+
 /** Read only the fields needed to choose runtime imports. Never run the application's server code here. */
-export function inspectConfig(source: string, filename: string): SessionPlan {
+export function inspectConfig(source: string, filename: string): ConfigPlan {
   const { program, errors } = parseSync(filename, source);
   function invalid(message: string): never {
     throw configError(`${filename}: ${message}`, { prefix: "[unauth/nitro]" });
@@ -42,25 +48,94 @@ export function inspectConfig(source: string, filename: string): SessionPlan {
     return result;
   }
   const root = fields(expression.arguments[0], "the configuration");
-  for (const name of root.keys()) if (name !== "session") invalid(`Unknown section "${name}".`);
-  const session = fields(root.get("session"), "session");
-  if (session.has("external")) {
-    if (session.size !== 1)
-      invalid("Don't combine session.external with managed session settings.");
-    const owner = fields(session.get("external"), "session.external");
-    const external = (["read", "create", "replace"] as const).filter((name) => owner.has(name));
-    if (owner.size !== external.length)
-      invalid("Use only read, create or replace in session.external.");
-    if (!owner.has("read") && (!owner.has("create") || owner.has("replace")))
-      invalid("Provide external.read for replacement or external.create for sign-in.");
-    return { external };
+  if (!root.size) invalid("Configure signIn or session.");
+  for (const name of root.keys())
+    if (name !== "session" && name !== "signIn") invalid(`Unknown section "${name}".`);
+  const plan: ConfigPlan = {};
+  if (root.has("session")) plan.session = sessionPlan();
+  if (root.has("signIn")) {
+    const signIn = fields(root.get("signIn"), "signIn");
+    const registrations = fields(signIn.get("providers"), "signIn.providers");
+    for (const [name, value] of registrations) {
+      if (
+        value.type === "Literal" &&
+        !(value.value === true && Object.hasOwn(presetFactories, name))
+      )
+        invalid(`Provide a concrete provider for "${name}" or use true for a built-in preset.`);
+    }
+    plan.signIn = providerPlan([...registrations.keys()], {
+      signIn,
+      session: plan.session,
+      invalid,
+    });
   }
-  for (const name of session.keys()) {
-    if (!["maxAge", "token", "name", "cookie", "store", "beforeReplace", "public"].includes(name))
-      invalid(`Unknown session field "${name}". Set renewal under session.token.rolling.`);
+  return plan;
+
+  function sessionPlan(): SessionPlan {
+    const session = fields(root.get("session"), "session");
+    if (session.has("external")) {
+      if (session.size !== 1)
+        invalid("Don't combine session.external with managed session settings.");
+      const owner = fields(session.get("external"), "session.external");
+      const external = (["read", "create", "replace"] as const).filter((name) => owner.has(name));
+      if (owner.size !== external.length)
+        invalid("Use only read, create or replace in session.external.");
+      if (!owner.has("read") && (!owner.has("create") || owner.has("replace")))
+        invalid("Provide external.read for replacement or external.create for sign-in.");
+      return { external };
+    }
+    for (const name of session.keys()) {
+      if (!["maxAge", "token", "name", "cookie", "store", "beforeReplace", "public"].includes(name))
+        invalid(`Unknown session field "${name}". Set renewal under session.token.rolling.`);
+    }
+    if (!session.has("maxAge")) invalid("Provide session.maxAge for a managed session.");
+    if (session.has("store") && session.has("beforeReplace"))
+      invalid("Coordinate opaque replacement in the store, not beforeReplace.");
+    return { opaque: session.has("store") };
   }
-  if (!session.has("maxAge")) invalid("Provide session.maxAge for a managed session.");
-  if (session.has("store") && session.has("beforeReplace"))
-    invalid("Coordinate opaque replacement in the store, not beforeReplace.");
-  return { opaque: session.has("store") };
+}
+
+function providerPlan(
+  providers: string[],
+  input: {
+    signIn: Map<string, unknown>;
+    session?: SessionPlan;
+    invalid: (message: string) => never;
+  },
+) {
+  const { signIn, session, invalid } = input;
+  for (const name of signIn.keys())
+    if (
+      ![
+        "origin",
+        "redirect",
+        "fetch",
+        "providers",
+        "account",
+        "onSuccess",
+        "link",
+        "reauthenticate",
+      ].includes(name)
+    )
+      invalid(`Unknown signIn field "${name}".`);
+  if (!providers.length) invalid("Register at least one sign-in provider.");
+  for (const name of providers) {
+    if (!/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(name) || Object.hasOwn(Object.prototype, name))
+      invalid(`Invalid provider route name "${name}".`);
+  }
+  const account = signIn.has("account");
+  if (account === signIn.has("onSuccess"))
+    invalid("Use either signIn.account or signIn.onSuccess.");
+  if (account && !session) invalid("Configure a session to receive the account.");
+  if (!account && (signIn.has("link") || signIn.has("reauthenticate")))
+    invalid("Session-bound operations require signIn.account.");
+  if (session && "external" in session && account) {
+    const { external } = session;
+    if (!external.includes("create")) invalid("Provide session.external.create for sign-in.");
+    if (signIn.has("link") && !external.includes("read"))
+      invalid("Provide session.external.read for linking.");
+    if (signIn.has("reauthenticate") && !external.includes("replace"))
+      invalid("Provide session.external.replace for reauthentication.");
+  }
+  return { providers, account };
 }

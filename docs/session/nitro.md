@@ -75,6 +75,8 @@ For replacement, `read` must return an `id` that distinguishes authenticated ins
 
 ## Sign in and disclose only the public view
 
+For [provider sign-in, linking and reauthentication](providers.md), use `signIn` in the same file. For your own authentication method, call `sessionCreate` directly:
+
 ```ts
 import { sessionCreate, sessionPublic } from "#unauth/server";
 import { defineHandler } from "nitro";
