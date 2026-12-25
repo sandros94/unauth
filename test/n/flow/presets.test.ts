@@ -2,6 +2,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 
 import {
   type OidcProfile,
+  type ProfileContext,
   type OAuthProvider,
   defineOAuth2Provider,
   defineOidcProvider,
@@ -36,6 +37,34 @@ describe("oauth2 / oidc typing", () => {
 
     expectTypeOf(custom).toEqualTypeOf<OAuthProvider<Custom>>();
     expect(custom.id).toBe("p");
+  });
+
+  it("infers destructured mapper inputs and their custom profiles", () => {
+    const oidc = defineOidcProvider({
+      id: "employees",
+      issuer: "https://idp.test",
+      clientId: "c",
+      profile({ claims }) {
+        expectTypeOf(claims).toEqualTypeOf<ProfileContext["claims"]>();
+        if (!claims) throw new Error("Missing ID token");
+        return { subject: claims.sub, profile: { employeeId: claims.sub } };
+      },
+    });
+    const oauth = defineOAuth2Provider({
+      id: "partners",
+      clientId: "c",
+      authorization: "https://idp.test/a",
+      token: "https://idp.test/t",
+      userinfo: "https://idp.test/u",
+      profile({ userinfo }) {
+        expectTypeOf(userinfo).toEqualTypeOf<ProfileContext["userinfo"]>();
+        if (typeof userinfo?.id !== "number") throw new Error("Missing partner ID");
+        return { subject: String(userinfo.id), profile: { partnerId: userinfo.id } };
+      },
+    });
+
+    expectTypeOf(oidc).toEqualTypeOf<OAuthProvider<{ employeeId: string }>>();
+    expectTypeOf(oauth).toEqualTypeOf<OAuthProvider<{ partnerId: number }>>();
   });
 
   it("maps OIDC claims merged with userinfo into OidcProfile", async () => {
