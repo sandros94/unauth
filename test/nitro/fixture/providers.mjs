@@ -8,6 +8,8 @@ await once(server, "listening");
 const origin = `http://127.0.0.1:${server.address().port}`;
 process.env.NITRO_UNAUTH_ORIGIN = origin;
 const missing = process.argv.includes("--missing-github");
+const external = process.argv.includes("--external");
+const sessionName = external ? "owner" : "__Host-unauth";
 process.env.NITRO_UNAUTH_PROVIDERS_GITHUB_CLIENT_ID = missing ? "" : "github-client";
 process.env.NITRO_UNAUTH_PROVIDERS_GITHUB_CLIENT_SECRET = missing ? "" : "private-secret";
 const jar = new Map();
@@ -39,14 +41,31 @@ async function complete(name, intent) {
   const done = await request(`${path}?code=mock&state=${encodeURIComponent(state)}`);
   assert.equal(done.status, 302);
   assert.equal(done.headers.get("location"), "/");
-  const issued = done.headers.getSetCookie().filter((value) => value.startsWith("__Host-unauth="));
+  const issued = done.headers.getSetCookie().filter((value) => value.startsWith(`${sessionName}=`));
   assert.equal(issued.length, intent === "link" ? 0 : 1);
-  return jar.get("__Host-unauth");
+  return jar.get(sessionName);
 }
 try {
   const { middleware } = await import("./.output/server/index.mjs");
   server.on("request", middleware);
-  if (missing) {
+  if (external) {
+    const first = await complete("github");
+    assert.ok(first);
+    assert.deepEqual(await (await request("/account")).json(), {
+      name: "Irene",
+      tenant: true,
+      read: true,
+    });
+    assert.notEqual(await complete("github", "reauthenticate"), first);
+    assert.deepEqual(await (await request("/account")).json(), {
+      name: "Irene",
+      tenant: false,
+      read: null,
+    });
+    assert.deepEqual([...jar.keys()], ["owner"]);
+    jar.set("owner", first);
+    assert.equal((await request("/account")).status, 401);
+  } else if (missing) {
     assert.deepEqual(await (await request("/account")).json(), { signedIn: false });
     const unavailable = await request("/auth/github");
     assert.equal(unavailable.status, 500);

@@ -116,6 +116,49 @@ describe("Nitro provider configuration", () => {
       Promise<string>
     >();
   });
+  it("checks what each provider operation actually passes to an external owner", () => {
+    const user = { id: 1 };
+    const current = { user, id: "instance" };
+    const signIn = { providers: { company }, account: () => ({ user, data: { team: 1 } }) };
+    const create = (_event: H3Event, contents: ReturnType<typeof signIn.account>) =>
+      contents.data.team;
+    const link = { ...signIn, link() {} };
+    const confirm = { ...link, reauthenticate: () => true };
+    const read = () => current;
+    const replace = (_event: H3Event, previous: typeof current, next: { user: typeof user }) =>
+      previous.user.id === next.user.id;
+    const config = defineUnauthConfig({
+      signIn: confirm,
+      session: { external: { read, create, replace } },
+    });
+    type Api = ServerFor<typeof config>;
+    expectTypeOf<Api["sessionCreate"]>().returns.toEqualTypeOf<Promise<number>>();
+    expectTypeOf<Api["sessionReplace"]>().returns.toEqualTypeOf<Promise<boolean>>();
+
+    const missingData = { ...signIn, account: () => ({ user }) };
+    // @ts-expect-error The account callback doesn't supply the data required by create.
+    defineUnauthConfig({ signIn: missingData, session: { external: { create } } });
+    // @ts-expect-error A create-only owner cannot verify the initiating session.
+    defineUnauthConfig({ signIn: link, session: { external: { create } } });
+    const unidentified = { create, read: () => ({ user }) };
+    // @ts-expect-error Linking requires an authenticated-instance ID.
+    defineUnauthConfig({ signIn: link, session: { external: unidentified } });
+    const other = { create, read: () => ({ id: "another", user: { id: "different" } }) };
+    // @ts-expect-error The link hook expects the account's user type.
+    defineUnauthConfig({ signIn: link, session: { external: other } });
+    // @ts-expect-error Reauthentication requires replacement.
+    defineUnauthConfig({ signIn: confirm, session: { external: { read, create } } });
+    const needsData = {
+      read,
+      create,
+      replace(_event: H3Event, _previous: typeof current, next: ReturnType<typeof signIn.account>) {
+        return next.data.team;
+      },
+    };
+    const invalid = { signIn: confirm, session: { external: needsData } };
+    // @ts-expect-error Reauthentication supplies only the user, even for a named config.
+    defineUnauthConfig(invalid);
+  });
   it("allows independent sign-in with no managed session", () => {
     const config = defineUnauthConfig({
       signIn: {

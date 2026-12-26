@@ -31,12 +31,20 @@ try {
   build("pnpm", ["install", "--prefer-offline"]);
   const env = { ...process.env, NODE_ENV: "production" };
   delete env.NITRO_UNAUTH_SECRET;
-  for (const carrier of ["sealed", "opaque", "providers", "external", "authz", "requests"]) {
+  for (const carrier of [
+    "sealed",
+    "opaque",
+    "providers",
+    "owner",
+    "external",
+    "authz",
+    "requests",
+  ]) {
     if (carrier !== "sealed")
       await cp(join(root, `${carrier}.ts.template`), join(root, "backend/unauth.config.ts"));
     if (carrier === "providers")
       await cp(join(root, "providers-route.ts.template"), join(root, "backend/routes/account.ts"));
-    if (carrier === "external" || carrier === "authz" || carrier === "requests") {
+    if (["owner", "external", "authz", "requests"].includes(carrier)) {
       await cp(join(root, `${carrier}-route.ts.template`), join(root, "backend/routes/account.ts"));
       await cp(join(root, `${carrier}-consumer.mts.template`), join(root, "consumer.mts"));
     }
@@ -44,7 +52,7 @@ try {
     // Check explicit grant removal in application code. Keep the full declaration check below.
     if (carrier === "requests")
       build("pnpm", ["exec", "tsc", "--noEmit", "--exactOptionalPropertyTypes", "--skipLibCheck"]);
-    if (["authz", "sealed", "requests", "providers"].includes(carrier)) {
+    if (["authz", "sealed", "requests", "providers", "owner"].includes(carrier)) {
       build("pnpm", [
         "exec",
         "tsc",
@@ -57,7 +65,8 @@ try {
         "--outDir",
         "types",
       ]);
-      await cp(join(root, `${carrier}-downstream.mts.template`), join(root, "downstream.mts"));
+      const downstream = carrier === "owner" ? "providers" : carrier;
+      await cp(join(root, `${downstream}-downstream.mts.template`), join(root, "downstream.mts"));
       build("pnpm", [
         "exec",
         "tsc",
@@ -72,6 +81,12 @@ try {
       ]);
     } else build("pnpm", ["exec", "tsc", "--noEmit"]);
     const first = "a".repeat(48);
+    if (carrier === "owner") {
+      build(process.execPath, ["providers.mjs", "--external"], {
+        env: { ...env, NITRO_UNAUTH_SECRET: first },
+      });
+      continue;
+    }
     if (carrier === "providers") {
       const options = { env: { ...env, NITRO_UNAUTH_SECRET: first } };
       build(process.execPath, ["providers.mjs"], options);

@@ -29,18 +29,21 @@ export interface UnauthConfig<User, Data, View> {
 }
 
 type Owner = ExternalOwner<H3Event>;
-type Identified = SessionContents<unknown, unknown> & { id: string };
-type Capabilities = Owner &
-  (
-    | { read: NonNullable<Owner["read"]>; replace?: never }
-    | { create: NonNullable<Owner["create"]>; replace?: never }
-    | {
-        read(
-          event: H3Event,
-        ): Identified | null | undefined | Promise<Identified | null | undefined>;
-        replace: NonNullable<Owner["replace"]>;
-      }
-  );
+type Capabilities = Owner & (Required<Pick<Owner, "read">> | Required<Pick<Owner, "create">>);
+type Identified<U> = { id: string; user: U };
+type InstanceReader<U> = {
+  read(
+    event: H3Event,
+  ): Identified<U> | null | undefined | Promise<Identified<U> | null | undefined>;
+};
+type Replacement<O, Contents> = {
+  replace: (event: H3Event, previous: ExternalSession<O>, contents: Contents) => unknown;
+};
+// For application calls the owner chooses the new contents. The previous session
+// always comes from read, even when no provider is configured.
+type WithInstance<O> = O extends { replace: unknown }
+  ? { session: { external: InstanceReader<unknown> & Replacement<O, never> } }
+  : unknown;
 
 export interface ExternalConfig<O extends Capabilities> {
   session: {
@@ -69,6 +72,17 @@ type WithAuthz<T, C, R> = [C] extends [never]
 type ExternalSession<O> = O extends { read(event: H3Event): infer S }
   ? NonNullable<Awaited<S>>
   : never;
+
+// Infer the account result before checking the owner. Function properties prevent an
+// owner from requiring fields that sign-in or reauthentication doesn't supply.
+type SignInOwner<S, U, O> = S extends { account: (...args: never[]) => infer Result }
+  ? { create: (event: H3Event, contents: Awaited<Result>) => unknown } & (S extends
+      | { link: unknown }
+      | { reauthenticate: unknown }
+      ? InstanceReader<U>
+      : unknown) &
+      (S extends { reauthenticate: unknown } ? Replacement<O, { user: U }> : unknown)
+  : unknown;
 
 /** Bind private session types first. Infer the projection, providers and catalog from the object. */
 export interface ManagedConfigBuilder<User, Data> {
@@ -112,16 +126,16 @@ export function defineUnauthConfig<
   const P extends Record<string, unknown>,
   U,
   D,
-  O extends Capabilities & {
-    create(event: H3Event, contents: SessionContents<NoInfer<U>, NoInfer<D>>): void;
-  },
+  S,
+  O extends Capabilities & SignInOwner<NoInfer<S>, NoInfer<U>, NoInfer<O>>,
   const C extends CatalogData = never,
   const R = unknown,
 >(
   config: {
-    signIn: AccountSignIn<P, U, D, C>;
+    signIn: AccountSignIn<P, U, D, C> & S;
     authz?: AuthzConfig<C, ExternalSession<O>, R>;
-  } & ExternalConfig<O>,
+  } & ExternalConfig<O> &
+    WithInstance<O>,
 ): WithAuthz<{ signIn: AccountSignIn<P, U, D, C> } & ExternalConfig<O>, C, R>;
 /** Complete provider sign-in without a session owner. */
 export function defineUnauthConfig<
@@ -145,7 +159,8 @@ export function defineUnauthConfig<
   const C extends CatalogData = never,
   const R = unknown,
 >(
-  config: ExternalConfig<O> & { authz?: AuthzConfig<C, ExternalSession<O>, R> },
+  config: ExternalConfig<O> &
+    WithInstance<O> & { signIn?: never; authz?: AuthzConfig<C, ExternalSession<O>, R> },
 ): WithAuthz<ExternalConfig<O>, C, R>;
 /** Define `server/unauth.config.ts`. Omit `public` to expose only signed-in status. */
 export function defineUnauthConfig<
@@ -155,7 +170,10 @@ export function defineUnauthConfig<
   const C extends CatalogData = never,
   const R = unknown,
 >(
-  config: UnauthConfig<User, Data, View> & { authz?: AuthzConfig<C, AuthSession<User, Data>, R> },
+  config: UnauthConfig<User, Data, View> & {
+    signIn?: never;
+    authz?: AuthzConfig<C, AuthSession<User, Data>, R>;
+  },
 ): WithAuthz<UnauthConfig<User, Data, View>, C, R>;
 export function defineUnauthConfig<T>(config?: T): T | typeof defineUnauthConfig {
   return config === undefined ? defineUnauthConfig : config;

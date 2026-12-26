@@ -41,7 +41,7 @@ export default defineUnauthConfig<User, Data>()({
 });
 ```
 
-Use a default `defineUnauthConfig` call with named fields at the top level and inside `session`. The module selects its imports without running server code at build time. You can import the store or reuse a token policy. Don't spread fields across these two boundaries. Restart the dev server after changing the carrier.
+Use a default `defineUnauthConfig` call with named fields at the top level and inside `session`. The module selects its imports without running server code at build time. You can import the store or reuse a token policy. Don't spread fields across these two boundaries. Restart the dev server after changing the carrier, external session methods, provider registrations or resolver hooks. Nitro generates the routes, exports and declarations at startup. Editing a callback body doesn't require a restart.
 
 Run Nitro once to generate the types for `#unauth/server`. Include `node_modules/.nitro/types/unauth.d.ts` in `tsconfig.json` alongside your server files. If you changed `buildDir`, use its `types/unauth.d.ts` instead.
 
@@ -88,6 +88,8 @@ export default defineUnauthConfig({
 `readExistingSession` is your adapter. If the owner creates anonymous sessions on lookup, check for its cookie first. Concurrent `sessionRead(event)` and `sessionRequire(event)` calls share a pending lookup. A subsequent call asks the owner again because it can change the session outside unauth. Return `null` or `undefined` for a guest. Throw on storage failure.
 
 Add `create(event, contents)` to expose `sessionCreate`. For a sign-in-only integration you can supply `create` alone. Add `replace(event, previous, contents)` alongside `read` for `sessionReplace`. Type the contents to match your application, for example `{ user: User; data?: Data }`.
+
+With [provider sign-in](providers.md), `create` receives what `signIn.account` returns. Linking and reauthentication also need `read` to return the authenticated instance and a compatible user. Reauthentication calls `replace(event, previous, { user })`, **not** `account`. Don't require `data` or `grants` in the new contents. Throw if the owner can't complete either write. The provider route doesn't interpret return values such as `false` as failures.
 
 For replacement, `read` must return an `id` that distinguishes authenticated instances. An account ID or a guest ID that survives a new sign-in isn't enough. unauth checks the initiating ID before calling `replace` with the current session. The owner must check again atomically when it writes. It controls expiry, cookies, revocation, sign-out and disclosure. No managed `sessionPublic` or `sessionClear` is generated.
 

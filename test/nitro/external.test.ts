@@ -37,6 +37,14 @@ describe("application-owned sessions", () => {
     const noInstance = { read: () => ({ user: caller.user }), replace() {} };
     // @ts-expect-error Replacement requires a distinct authenticated-instance ID.
     defineUnauthConfig({ session: { external: noInstance } });
+    const mismatched = {
+      read: () => caller,
+      replace(_event: H3Event, previous: typeof caller & { revision: number }) {
+        return previous.revision;
+      },
+    };
+    // @ts-expect-error The reader doesn't supply the revision needed for replacement.
+    defineUnauthConfig({ session: { external: mismatched } });
     // @ts-expect-error External and managed session ownership cannot be combined.
     defineUnauthConfig({ session: { maxAge: 60, external: { read: () => caller } } });
   });
