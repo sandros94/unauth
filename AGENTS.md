@@ -34,7 +34,7 @@ Before merging authorization changes, verify realistic examples and playgrounds 
 
 ## Commands
 
-- `pnpm install`, then `pnpm dev:prepare`: stub the build, generate the Nitro playground's server declarations, prepare the Nuxt playgrounds and install the pre-commit hook (stub, lint, typecheck). Repeat `dev:prepare` after adding or renaming a Nuxt server util, before running type-aware lint.
+- `pnpm install`, then `pnpm dev:prepare`: stub the build, generate the Nitro playground's server declarations, prepare the Nuxt playgrounds and install the pre-commit hook (stub, lint, typecheck). Keep Nuxt preparation out of install hooks. The playgrounds need `unauth/nuxt` stubs first. Repeat `dev:prepare` after adding or renaming a Nuxt server util, before running type-aware lint.
 - `pnpm test` or `pnpm vitest run <path>`: run tests. This does not run lint or typechecking.
 - `pnpm test:nitro`: pack the library and install it in a temporary Nitro app. Requires `tar` to read dependency versions from the packed manifest because the app has no workspace catalog. Build sealed, opaque and external sessions, simulated provider flows, a standalone catalog and request authorization. Check generated utilities, downstream declaration use and HTTP behavior. `test/nitro/fixture/*.template` files become consumer sources only in the isolated app.
 - `pnpm test:nuxt`: use `test/pack.mjs` as in `test:nitro`. Test isolated Nuxt 4.7.0 consumers on both builders and Nuxt 5.0.0-alpha.1 on Nitro 3. Check types, declaration consumers, production HTTP, credentials, projection and rejected Vue imports. Keep the final HTTP success assertion. Nitro 2 can log an uncaught startup error and still exit with code 0.

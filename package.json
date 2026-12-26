@@ -94,7 +94,7 @@
     "dev:nuxt": "pnpm --dir playgrounds/nuxt-4 dev",
     "dev:nuxt-opaque": "pnpm --dir playgrounds/nuxt-4-opaque dev",
     "dev:nitro": "pnpm --dir playgrounds/nitro dev",
-    "dev:prepare": "obuild --stub && pnpm --dir playgrounds/nitro dev:prepare && pnpm --dir playgrounds/nuxt-4 prepare && pnpm --dir playgrounds/nuxt-4-opaque prepare && pnpm simple-git-hooks",
+    "dev:prepare": "obuild --stub && pnpm --dir playgrounds/nitro dev:prepare && pnpm --dir playgrounds/nuxt-4 dev:prepare && pnpm --dir playgrounds/nuxt-4-opaque dev:prepare && pnpm simple-git-hooks",
     "lint": "oxlint --deny-warnings . && oxfmt --check .",
     "fmt": "automd && oxlint --fix . && oxfmt .",
     "prepack": "pnpm build",

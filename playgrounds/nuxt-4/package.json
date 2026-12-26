@@ -6,8 +6,7 @@
     "dev": "nuxt dev",
     "build": "nuxt build",
     "start": "node .output/server/index.mjs",
-    "prepare": "nuxt prepare",
-    "postinstall": "pnpm prepare",
+    "dev:prepare": "nuxt prepare",
     "typecheck": "nuxt typecheck",
     "test:drafts": "nuxt build --envName test && node --test test/drafts.mjs"
   },
@@ -19,6 +18,7 @@
     "vue": "catalog:"
   },
   "devDependencies": {
+    "rolldown": "catalog:",
     "typescript": "npm:typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2",
     "vue-tsc": "catalog:"
   }

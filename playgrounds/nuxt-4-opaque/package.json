@@ -6,8 +6,7 @@
     "dev": "nuxt dev",
     "build": "nuxt build",
     "start": "node .output/server/index.mjs",
-    "prepare": "nuxt prepare",
-    "postinstall": "pnpm prepare",
+    "dev:prepare": "nuxt prepare",
     "typecheck": "nuxt typecheck",
     "test:sessions": "UNAUTH_TEST_SESSIONS=1 nuxt build --preset node-middleware && node test/sessions.mjs",
     "db:generate": "drizzle-kit generate"
@@ -22,6 +21,7 @@
   },
   "devDependencies": {
     "drizzle-kit": "1.0.0-rc.5",
+    "rolldown": "catalog:",
     "typescript": "npm:typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2",
     "vue-tsc": "catalog:"
   }
