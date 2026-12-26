@@ -129,6 +129,34 @@ describe.each(["sealed", "opaque"])("%s managed sessions", (kind) => {
     expect(!!retained).toBe(kind === "sealed");
   });
 
+  it("removes grants on an explicit undefined without replacing or renewing the session", async () => {
+    const { sessions, find } = setup(kind);
+    const login = event();
+    const initial = await sessions.sessionCreate(login, { user, data, grants });
+    const original = cookieOf(login);
+    const request = event(original);
+    vi.setSystemTime(at(10));
+
+    const workspace = { workspace: "other" };
+    const updated = await sessions.sessionUpdate(request, { data: workspace, grants: undefined });
+    expect(updated).toMatchObject({
+      id: initial.id,
+      user,
+      data: workspace,
+      expiresAt: initial.expiresAt,
+      credential: { expiresAt: initial.credential.expiresAt },
+    });
+    expect(updated).not.toHaveProperty("grants");
+    expect(await sessions.sessionRequire(request)).toEqual(updated);
+    expect(find).toHaveBeenCalledTimes(kind === "opaque" ? 1 : 0);
+
+    expect(request.res.headers.getSetCookie()).toHaveLength(kind === "sealed" ? 1 : 0);
+    const cookie = kind === "sealed" ? cookieOf(request) : original;
+    expect(await sessions.sessionRequire(event(cookie))).toEqual(updated);
+    const retained = await sessions.sessionRequire(event(original));
+    expect(retained.grants).toEqual(kind === "sealed" ? grants : undefined);
+  });
+
   it("keeps account identity independent of edits to the returned user or sign-in input", async () => {
     const { sessions } = setup(kind);
     const e = event();

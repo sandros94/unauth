@@ -41,6 +41,9 @@ try {
       await cp(join(root, `${carrier}-consumer.mts.template`), join(root, "consumer.mts"));
     }
     build(process.execPath, ["build.mjs"], { env });
+    // Check explicit grant removal in application code. Keep the full declaration check below.
+    if (carrier === "requests")
+      build("pnpm", ["exec", "tsc", "--noEmit", "--exactOptionalPropertyTypes", "--skipLibCheck"]);
     if (["authz", "sealed", "requests", "providers"].includes(carrier)) {
       build("pnpm", [
         "exec",

@@ -121,7 +121,7 @@ Import individual functions or `session` from `#unauth/server`. For example, `se
 | `sessionRead(event)` | Read the current session or return `undefined`. Reuse the request's lookup. |
 | `sessionRequire(event)` | Read it or throw an HTTP `401` if no one is signed in. |
 | `sessionCreate(event, { user, data?, grants? })` | Establish a fresh session. Doesn't revoke an earlier one. |
-| `sessionUpdate(event, { data?, grants? }, { renew? })` | Replace the supplied fields, not the user. Omitted fields survive. |
+| `sessionUpdate(event, { data?, grants? }, { renew? })` | Replace the supplied fields, not the user. Omit `grants` to keep the snapshot. Pass `grants: undefined` to remove it. |
 | `sessionRotateToken(event, { renew? })` | Issue a new credential for the same session. |
 | `sessionReplace(event, { id }, { user, data?, grants? })` | After reauthentication, check the initiating session ID and establish a fresh session. No implicit data or grant carryover. |
 | `sessionClear(event)` | Clear the cookie. With an opaque store, revoke the presented credential too. |
@@ -131,3 +131,18 @@ Import individual functions or `session` from `#unauth/server`. For example, `se
 A sealed read needs no store. Its cookie grows with the data, including grants. An opaque read normally needs one store lookup. An edit adds a conditional write. Rolling can add a credential change and a response cookie on either carrier.
 
 Clearing or rotating a sealed cookie **does not invalidate retained copies**. The application owns revocation checks. For sealed replacement, `beforeReplace(event, { previous, next })` can record succession or throw before delivery. Don't call the same session utilities inside this hook. For opaque replacement, the store must implement atomic `replace`. A plain key-value store cannot provide this guarantee. No server write proves the browser received the new cookie.
+
+## Change tenants without carrying over access
+
+If grants depend on the active tenant, changing `data` alone leaves the old tenant's grants in place. After verifying that the user can switch, replace or remove the snapshot in the **same update**:
+
+```ts
+// The next authorization check must get evidence for the new tenant.
+await sessionUpdate(event, { data: { tenant }, grants: undefined });
+```
+
+This keeps the user, session ID and expiry. It costs the same session write as changing `data` alone. Construct the edit on the server. JSON drops `undefined`, which would turn removal into omission.
+
+If you already have the new tenant's evidence, pass fresh `grants` instead. You can share an application function that calls `authz.issue` between [provider sign-in](providers.md#include-grants-in-the-first-session-write), your own sign-in routes and tenant changes. Pass the catalog reader into the function so it doesn't import `#unauth/server` back into the config.
+
+Removing the snapshot doesn't revoke permissions or invalidate earlier sealed cookies. A [request resolver](../z/nitro.md#resolve-access-for-a-request) must obtain sufficient evidence or stop. If each tab needs a different tenant, verify the selection on each request instead of changing a shared session.

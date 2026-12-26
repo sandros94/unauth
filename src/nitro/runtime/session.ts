@@ -7,7 +7,7 @@ import type { Grants } from "../../z/grants.ts";
 export interface SessionContents<User, Data> {
   user: User;
   data?: Data;
-  grants?: Grants;
+  grants?: Grants | undefined;
 }
 
 /** Server-only state. All timestamps are epoch milliseconds. The ID is not a credential. */
@@ -22,7 +22,8 @@ export interface AuthSession<User, Data> extends SessionContents<User, Data> {
 /** Only session-specific state can change without authenticating a new account. */
 export interface SessionEdit<Data> {
   data?: Data;
-  grants?: Grants;
+  /** Omit to keep the current snapshot. Pass `undefined` to remove it. */
+  grants?: Grants | undefined;
   user?: never;
 }
 
