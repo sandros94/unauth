@@ -1,6 +1,6 @@
 # Nuxt 4 playground: opaque sessions
 
-The browser holds a random token. Postgres holds the session and a hash of the token. This example uses Drizzle with embedded PGlite. Run from the repository root:
+The browser holds a random token. Postgres holds the session and a hash of the token. This example runs on Nuxt 4.7 with Nitro 3 and uses Drizzle with embedded PGlite. Run from the repository root:
 
 ```sh
 pnpm install
@@ -10,7 +10,7 @@ pnpm dev:nuxt-opaque
 
 Register with a username and password. Sign in from another browser and list the two sessions. Sign out of one and check that the other still works. Deleting the account revokes both.
 
-`pnpm --dir playgrounds/nuxt-4-opaque test:sessions` builds a Node listener and exercises the HTTP routes against in-memory Postgres. It does not need GitHub credentials or the development database.
+`pnpm --dir playgrounds/nuxt-4-opaque test:sessions` builds Nitro's Node middleware and exercises the HTTP routes against in-memory Postgres. It does not need GitHub credentials or the development database.
 
 ## What the store guarantees
 

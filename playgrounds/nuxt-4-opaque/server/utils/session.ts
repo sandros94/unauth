@@ -8,6 +8,7 @@ import {
   defineOpaqueSession,
 } from "unauth/session";
 import { hashOpaqueToken } from "unauth/token";
+import type { SessionData } from "#shared/types/session";
 import { sessions } from "../db/schema";
 
 interface SessionEvent {

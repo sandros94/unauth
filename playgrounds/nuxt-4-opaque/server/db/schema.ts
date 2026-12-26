@@ -1,4 +1,5 @@
 import { bigint, index, jsonb, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
+import type { SessionData } from "#shared/types/session";
 
 export const users = pgTable("users", {
   id: text().primaryKey(),

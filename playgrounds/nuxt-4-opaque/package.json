@@ -9,19 +9,20 @@
     "prepare": "nuxt prepare",
     "postinstall": "pnpm prepare",
     "typecheck": "nuxt typecheck",
-    "test:sessions": "UNAUTH_TEST_SESSIONS=1 nuxt build --preset node-listener && node test/sessions.mjs",
+    "test:sessions": "UNAUTH_TEST_SESSIONS=1 nuxt build --preset node-middleware && node test/sessions.mjs",
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.14",
     "drizzle-orm": "1.0.0-rc.5",
-    "nuxt": "^4.6.2",
+    "nitro": "catalog:",
+    "nuxt": "catalog:",
     "unauth": "workspace:*",
-    "vue": "^3.5.0"
+    "vue": "catalog:"
   },
   "devDependencies": {
     "drizzle-kit": "1.0.0-rc.5",
-    "typescript": "^6.0.3",
-    "vue-tsc": "^3.3.13"
+    "typescript": "npm:typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2",
+    "vue-tsc": "catalog:"
   }
 }

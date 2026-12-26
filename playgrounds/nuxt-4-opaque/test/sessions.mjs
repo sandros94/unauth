@@ -7,8 +7,8 @@ import { fileURLToPath } from "node:url";
 process.env.NUXT_DB_DATA_DIR = "memory://";
 process.env.NUXT_DB_MIGRATIONS = fileURLToPath(new URL("../server/db/migrations", import.meta.url));
 process.env.NUXT_APP_SECRET = crypto.randomUUID();
-const { listener } = await import("../.output/server/index.mjs");
-const server = createServer(listener).listen(0, "127.0.0.1");
+const { middleware } = await import("../.output/server/index.mjs");
+const server = createServer(middleware).listen(0, "127.0.0.1");
 await once(server, "listening");
 const origin = `http://127.0.0.1:${server.address().port}`;
 

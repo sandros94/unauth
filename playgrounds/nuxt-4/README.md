@@ -1,5 +1,7 @@
 # Nuxt 4 playground
 
+This playground runs on Nuxt 4.7 with Nitro 2 and sealed sessions. For Nitro 3, see the [opaque session playground](../nuxt-4-opaque/README.md).
+
 Run from the repository root:
 
 ```sh
