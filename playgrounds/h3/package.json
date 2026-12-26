@@ -7,7 +7,7 @@
     "start": "node main.ts"
   },
   "dependencies": {
-    "h3": "^2.0.5",
+    "h3": "catalog:",
     "unauth": "workspace:*"
   },
   "devDependencies": {
