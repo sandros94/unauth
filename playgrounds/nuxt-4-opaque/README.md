@@ -10,7 +10,11 @@ pnpm dev:nuxt-opaque
 
 Register with a username and password. Sign in from another browser and list the two sessions. Sign out of one and check that the other still works. Deleting the account revokes both.
 
-`pnpm --dir playgrounds/nuxt-4-opaque test:sessions` builds Nitro's Node middleware and exercises the HTTP routes against in-memory Postgres. It does not need GitHub credentials or the development database.
+[The Nuxt module configuration](./server/unauth.config.ts) registers GitHub and connects the app's existing opaque session through `session.external`. Password and provider sign-ins both use `sessionCreate`. The app keeps its inactivity policy, transaction handling and profile query. It also controls what appears in the page.
+
+For GitHub, set `NUXT_UNAUTH_ORIGIN` to the exact origin you open. Replace the old `NUXT_PUBLIC_ORIGIN` and `NUXT_GITHUB_*` settings with the names in [`.env.example`](./.env.example). Signing in starts a new session. To connect an identity to the current account, use the button that posts `intent=link`.
+
+`pnpm --dir playgrounds/nuxt-4-opaque test:sessions` builds Nitro's Node middleware and exercises the HTTP routes against in-memory Postgres. It simulates GitHub's token and profile responses and checks rotation on link and unlink. It does not need GitHub credentials or the development database.
 
 ## What the store guarantees
 
@@ -20,7 +24,7 @@ Register with a username and password. Sign in from another browser and list the
 
 `useAuthSession(event)` binds a handle without a lookup. Reading `record` retrieves the session. Routes that already query account data can instead include the credential checks in their own query. [The profile](./server/routes/me.get.ts) and [session list](./server/routes/sessions.get.ts) each take one database call, with no separate session read. They do not send the token hash to the browser.
 
-[The transaction wrapper](./server/utils/transaction.ts) gives the account and session operations the same database transaction. It isolates the provisional session handle and buffers its cookie until commit. Keep session work inside the callback and don't reuse a handle from outside it. A rollback discards the buffered cookie. After commit, delivery can still fail. GitHub linking checks the initiating session ID as well as the account and keeps the provider round trip outside the transaction.
+[The transaction wrapper](./server/utils/transaction.ts) gives the account and session operations the same database transaction. It isolates the provisional session handle and buffers its cookie until commit. Keep session work inside the callback and don't reuse a handle from outside it. A rollback discards the buffered cookie. After commit, delivery can still fail. GitHub linking keeps the provider round trip outside the transaction. The generated callback reads the session to compare it with the initiating session ID. The app reads it again inside the transaction before linking and rotating. This costs one more lookup than the old hand-written callback. It keeps the write conditional on a live session even if another request changed it after the first check.
 
 ## Existing installations
 

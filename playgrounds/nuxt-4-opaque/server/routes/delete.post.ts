@@ -1,7 +1,9 @@
+import { sessionRequire } from "#unauth/server";
+
 export default defineTransactionalHandler(async (event) => {
-  const { userId } = await requireAuthSession(event);
-  await revokeSessions(event, userId);
-  await deleteUser(event, userId);
+  const { user } = await sessionRequire(event);
+  await revokeSessions(event, user.id);
+  await deleteUser(event, user.id);
   await useAuthSession(event).clear();
 
   return { ok: true };

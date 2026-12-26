@@ -1,6 +1,7 @@
 import { createError, defineEventHandler } from "nuxt/server";
 
 export default defineEventHandler(async (event) => {
+  event.res.headers.set("Cache-Control", "no-store");
   const key = await sessionKey(event);
   const now = Date.now();
   const current = key
@@ -28,7 +29,9 @@ export default defineEventHandler(async (event) => {
 
   return {
     id: current.id,
-    ...current.data,
+    userId: current.data.userId,
+    name: current.data.name,
+    signedInAt: current.data.signedInAt,
     memberSince: current.user.createdAt,
     identities: current.user.identities,
     expiresAt: current.expiresAt,

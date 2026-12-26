@@ -1,5 +1,7 @@
 import { createError, defineEventHandler, readBody } from "nuxt/server";
 
+import { sessionCreate } from "#unauth/server";
+
 export default defineEventHandler(async (event) => {
   const body: { user?: unknown; password?: unknown } | undefined = await readBody(event);
 
@@ -14,9 +16,5 @@ export default defineEventHandler(async (event) => {
   const user = await verifyPassword(event, body.user, body.password);
   if (user === undefined) throw createError({ statusCode: 401, message: "Wrong user or password" });
 
-  const session = useAuthSession(event);
-  await session.clear();
-  const record = await session.create({ userId: user.id, signedInAt: Date.now() });
-
-  return { id: record.id, userId: record.data.userId, expiresAt: record.expiresAt };
+  return sessionCreate(event, { user });
 });

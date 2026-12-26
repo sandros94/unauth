@@ -1,4 +1,4 @@
-import { type RequestEvent, createError } from "nuxt/server";
+import type { RequestEvent } from "nuxt/server";
 import { and, eq, gt, sql } from "drizzle-orm";
 import {
   type OpaqueSession,
@@ -33,12 +33,6 @@ export function useAuthSession(event: RequestEvent): OpaqueSession<SessionData> 
     context: sessionResponse?.context ?? context,
     request: event,
   });
-}
-
-export async function requireAuthSession(event: RequestEvent): Promise<SessionData> {
-  const { data } = await useAuthSession(event).record;
-  if (!data) throw createError({ statusCode: 401, message: "Sign in first" });
-  return data;
 }
 
 export async function sessionKey(event: RequestEvent): Promise<string | undefined> {

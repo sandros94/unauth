@@ -73,6 +73,12 @@ Construct a new object for the public view. A TypeScript annotation won't remove
 
 Import handlers from `nuxt/server` so both builders supply a Nuxt request event. Nuxt needs the server declarations to type `$fetch` in Vue. This doesn't make the utilities callable in the browser. The module rejects Vite imports of the server configuration and generated server utilities in Vue code. This check isn't a sandbox for other files you import or data you serialize.
 
+## Render a signed-in page
+
+Nuxt's `useFetch` can send the incoming cookie to a local route during server rendering and reuse the result at hydration. The internal route's response isn't the page response. If the route renews a credential, forward its `Set-Cookie` to the page, or the browser keeps the old cookie. Preserve unrelated cookies already on the response. Only forward cookies from a trusted local route.
+
+The [sealed playground page](../../playgrounds/nuxt-4/app.vue) does this for `/me` on Nitro 2. Its [HTTP test](../../playgrounds/nuxt-4/test/drafts.mjs) advances the clock past the original credential deadline and checks that the renewed cookie still works. The [opaque playground](../../playgrounds/nuxt-4-opaque/README.md) instead reads the profile and session in one database call without renewing the cookie.
+
 ## Use the capabilities independently
 
 - Already authenticate in your own route? Omit `signIn`. After verifying the account, call `sessionCreate(event, { user })`. See [session operations and lifetimes](nitro.md#work-with-the-private-session).

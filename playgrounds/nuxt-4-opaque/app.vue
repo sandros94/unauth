@@ -4,6 +4,7 @@ const user = ref("");
 const password = ref("");
 const say = (line: string) => log.value.unshift(line);
 
+if (import.meta.server) useResponseHeader("cache-control").value = "no-store";
 const { data: session, refresh } = await useFetch("/me", { default: () => null });
 
 async function call(path: string, method: "GET" | "POST" = "GET", body?: Record<string, unknown>) {
@@ -41,7 +42,9 @@ async function call(path: string, method: "GET" | "POST" = "GET", body?: Record<
           <button v-else @click="call('/delete', 'POST')">delete account</button>
         </li>
       </ul>
-      <form action="/auth/github" method="post"><button type="submit">connect GitHub</button></form>
+      <form action="/auth/github?intent=link" method="post">
+        <button type="submit">connect GitHub</button>
+      </form>
       <p>
         <button @click="call('/me')">me</button>
         <button @click="call('/logout', 'POST')">logout</button>
