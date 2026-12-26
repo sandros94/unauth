@@ -12,6 +12,8 @@ import type {
   SessionContents,
 } from "./runtime/session.ts";
 
+export type { AccountSignIn, IndependentSignIn } from "./providers.ts";
+
 interface Projection<User, Data, View> {
   public: (contents: Pick<SessionContents<User, Data>, "user" | "data">) => View;
 }
@@ -77,10 +79,10 @@ export interface ManagedConfigBuilder<User, Data> {
     const R = unknown,
   >(
     config: {
-      signIn: AccountSignIn<P, User, Data>;
+      signIn: AccountSignIn<P, User, Data, C>;
       authz?: AuthzConfig<C, AuthSession<User, Data>, R>;
     } & UnauthConfig<User, Data, V>,
-  ): WithAuthz<{ signIn: AccountSignIn<P, User, Data> } & UnauthConfig<User, Data, V>, C, R>;
+  ): WithAuthz<{ signIn: AccountSignIn<P, User, Data, C> } & UnauthConfig<User, Data, V>, C, R>;
   <V = unknown, const C extends CatalogData = never, const R = unknown>(
     config: UnauthConfig<User, Data, V> & {
       signIn?: never;
@@ -101,10 +103,10 @@ export function defineUnauthConfig<
   const R = unknown,
 >(
   config: {
-    signIn: AccountSignIn<P, U, D>;
+    signIn: AccountSignIn<P, U, D, C>;
     authz?: AuthzConfig<C, AuthSession<U, D>, R>;
   } & UnauthConfig<U, D, V>,
-): WithAuthz<{ signIn: AccountSignIn<P, U, D> } & UnauthConfig<U, D, V>, C, R>;
+): WithAuthz<{ signIn: AccountSignIn<P, U, D, C> } & UnauthConfig<U, D, V>, C, R>;
 /** Resolve accounts for an existing session owner. */
 export function defineUnauthConfig<
   const P extends Record<string, unknown>,
@@ -117,10 +119,10 @@ export function defineUnauthConfig<
   const R = unknown,
 >(
   config: {
-    signIn: AccountSignIn<P, U, D>;
+    signIn: AccountSignIn<P, U, D, C>;
     authz?: AuthzConfig<C, ExternalSession<O>, R>;
   } & ExternalConfig<O>,
-): WithAuthz<{ signIn: AccountSignIn<P, U, D> } & ExternalConfig<O>, C, R>;
+): WithAuthz<{ signIn: AccountSignIn<P, U, D, C> } & ExternalConfig<O>, C, R>;
 /** Complete provider sign-in without a session owner. */
 export function defineUnauthConfig<
   const P extends Record<string, unknown>,

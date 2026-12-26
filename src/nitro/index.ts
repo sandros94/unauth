@@ -18,7 +18,7 @@ const unauth: NitroModule = {
     const { session: plan, signIn, authz } = inspectConfig(await readFile(file, "utf8"), file);
     if (signIn || (plan && "opaque" in plan && !plan.opaque))
       runtimeConfig.unauth = { secret: "", ...runtimeConfig.unauth };
-    if (signIn) registerProviders(nitro, { file, signIn });
+    if (signIn) registerProviders(nitro, { file, signIn, authz: authz !== undefined });
 
     const names: string[] = [];
     const lines = [`import config from ${JSON.stringify(file)}`];

@@ -34,12 +34,14 @@ try {
   for (const carrier of ["sealed", "opaque", "providers", "external", "authz", "requests"]) {
     if (carrier !== "sealed")
       await cp(join(root, `${carrier}.ts.template`), join(root, "backend/unauth.config.ts"));
+    if (carrier === "providers")
+      await cp(join(root, "providers-route.ts.template"), join(root, "backend/routes/account.ts"));
     if (carrier === "external" || carrier === "authz" || carrier === "requests") {
       await cp(join(root, `${carrier}-route.ts.template`), join(root, "backend/routes/account.ts"));
       await cp(join(root, `${carrier}-consumer.mts.template`), join(root, "consumer.mts"));
     }
     build(process.execPath, ["build.mjs"], { env });
-    if (carrier === "authz" || carrier === "sealed" || carrier === "requests") {
+    if (["authz", "sealed", "requests", "providers"].includes(carrier)) {
       build("pnpm", [
         "exec",
         "tsc",

@@ -45,6 +45,37 @@ Register `https://app.example/auth/github` as the callback. Use the same naming 
 
 For other providers, pass the provider itself under its own key, for example `providers: { github: true, company }` where `company` is the result of `defineOidcProvider({ id: "company", ... })`. Give each provider a unique route key matching its `id`. Preset keys are reserved. Narrow `identity.provider` to access the corresponding `identity.profile`. Keep credentials in server-only runtime settings.
 
+## Include grants in the first session write
+
+If `authz.catalog` is configured, `account` receives the [catalog reader](../z/nitro.md) as a third argument, `{ authz }`. Use that argument instead of importing `#unauth/server` into `server/unauth.config.ts`. The generated module imports the config itself.
+
+Here the application loads the local account and its profile rules together. The catalog has no places and the policy uses only personal rules.
+
+```ts
+import { defineUnauthConfig } from "unauth/nitro/config";
+import { findAccountWithRules } from "./accounts";
+
+export default defineUnauthConfig({
+  signIn: {
+    providers: { github: true },
+    async account(event, identity, { authz }) {
+      const profile = authz.related("profile:read");
+      const { user, rules } = await findAccountWithRules(event, identity, profile.values);
+      const grants = authz.issue({ subject: user.id, rules }, profile.input);
+      return { user, grants };
+    },
+  },
+  session: { maxAge: "1h" },
+  authz: { catalog: { permissions: ["profile:read", "member:manage"], places: false } },
+});
+```
+
+`findAccountWithRules` must verify the account and include every relevant rule, including denials and scheduled restrictions. Use the **new account's subject**, not the previous session. The snapshot can answer `profile:read` but not `member:manage`. [Coverage limits use, not disclosure](../z/grants.md#select-once-for-the-questions-that-travel).
+
+Issuing adds no browser request, storage read or follow-up session write. If the account query doesn't provide the evidence, your application must retrieve it separately. The snapshot increases the sealed cookie or the server-side opaque record. Nitro passes only `user` and `data` to the public projection.
+
+Omit `grants` to sign in without a snapshot. Throwing from `account` stops sign-in before session creation. For your own sign-in route, import `authz` and `sessionCreate` from `#unauth/server` and pass the same `{ user, grants }` to `sessionCreate(event, contents)`.
+
 ## Choose the operation at the start
 
 ```html

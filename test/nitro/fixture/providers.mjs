@@ -38,6 +38,8 @@ async function complete(name, intent) {
   const done = await request(`${path}?code=mock&state=${encodeURIComponent(state)}`);
   assert.equal(done.status, 302);
   assert.equal(done.headers.get("location"), "/");
+  const issued = done.headers.getSetCookie().filter((value) => value.startsWith("__Host-unauth="));
+  assert.equal(issued.length, intent === "link" ? 0 : 1);
   return jar.get("__Host-unauth");
 }
 try {
@@ -50,9 +52,15 @@ try {
     signedIn: true,
     user: { name: "Irene" },
   });
+  const access = async () => (await request("/account?access")).json();
+  const allowed = { snapshot: true, read: true, adminCovered: false };
+  assert.deepEqual(await access(), allowed);
   assert.equal(await complete("company", "link"), first);
+  assert.deepEqual(await access(), allowed);
   assert.notEqual(await complete("github", "reauthenticate"), first);
+  assert.deepEqual(await access(), { snapshot: false });
   await complete("company");
+  assert.deepEqual(await access(), { snapshot: true, read: false, adminCovered: false });
   assert.deepEqual(await (await request("/account")).json(), {
     signedIn: true,
     user: { name: "Nina" },

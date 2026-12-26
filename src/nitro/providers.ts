@@ -1,6 +1,8 @@
 import type { H3Event } from "nitro";
 import type { Provider, ProvenIdentity } from "../n/flow/types.ts";
 import type { StartFlowOptions } from "../n/flow/start-flow.ts";
+import type { CatalogData } from "../z/types.ts";
+import type { Authorization } from "./runtime/authorization.ts";
 import type { SessionContents } from "./runtime/session.ts";
 
 import type { defineGitHubProvider } from "../n/providers/github.ts";
@@ -72,8 +74,13 @@ export interface IndependentSignIn<P> extends SignIn<P> {
   reauthenticate?: never;
 }
 
-export interface AccountSignIn<P, U, D> extends SignIn<P> {
-  account(event: H3Event, identity: Identity<NoInfer<P>>): Awaitable<SessionContents<U, D>>;
+export interface AccountSignIn<P, U, D, C extends CatalogData = never> extends SignIn<P> {
+  /** With a catalog, use the third argument's `authz` to issue grants before session creation. */
+  account(
+    event: H3Event,
+    identity: Identity<NoInfer<P>>,
+    ...context: [C] extends [never] ? [] : [context: { authz: Authorization<NoInfer<C>> }]
+  ): Awaitable<SessionContents<U, D>>;
   link?(
     event: H3Event,
     proof: { user: NoInfer<U>; identity: Identity<NoInfer<P>> },

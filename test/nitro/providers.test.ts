@@ -51,8 +51,69 @@ describe("Nitro provider configuration", () => {
     });
     type Session = Awaited<ReturnType<ServerFor<typeof config>["sessionRequire"]>>;
     expectTypeOf<Session["user"]>().toEqualTypeOf<{ id: string; name: string }>();
+    expectTypeOf<Parameters<typeof config.signIn.account>["length"]>().toEqualTypeOf<2>();
     expectTypeOf<Session["data"]>().toEqualTypeOf<
       { source: "github" | "company" | "google" } | undefined
+    >();
+  });
+  it("offers the configured catalog before creating managed or external sessions", () => {
+    const config = defineUnauthConfig({
+      signIn: {
+        providers: { github: true, company },
+        async account(_, identity, { authz }) {
+          const name =
+            identity.provider === "github" ? identity.profile.login : identity.profile.employee;
+          const subject = identity.subject;
+          const target = authz.place({ tenant: "north" });
+          const question = authz.related("profile:read");
+          const grants = authz.issue({ subject, rules: [] }, [
+            { permissions: question.input, target: target.key },
+          ]);
+          // @ts-expect-error Coverage must use this catalog's permissions.
+          authz.issue({ subject, rules: [] }, "profile:write");
+          return { user: { id: subject, name }, data: { tenant: "north" }, grants };
+        },
+      },
+      session: {
+        maxAge: 60,
+        public({ user }) {
+          return user.name;
+        },
+      },
+      authz: {
+        catalog: { permissions: ["profile:read"], places: { "/": ["tenant"] } },
+        resolve: {
+          async subject(_, { session }) {
+            return (await session.require()).user.id;
+          },
+        },
+      },
+    });
+    type Session = Awaited<ReturnType<ServerFor<typeof config>["sessionRequire"]>>;
+    expectTypeOf<Session["user"]>().toEqualTypeOf<{ id: string; name: string }>();
+    expectTypeOf<Session["data"]>().toEqualTypeOf<{ tenant: string } | undefined>();
+    const external = defineUnauthConfig({
+      signIn: {
+        providers: { company },
+        account(_, identity, { authz }) {
+          const subject = identity.profile.employee;
+          return {
+            user: { id: subject },
+            grants: authz.issue({ subject, rules: [] }, "profile:read"),
+          };
+        },
+      },
+      session: {
+        external: {
+          create(_, contents: { user: { id: string } }) {
+            return contents.user.id;
+          },
+        },
+      },
+      authz: { catalog: { permissions: ["profile:read"] } },
+    });
+    expectTypeOf<ServerFor<typeof external>["sessionCreate"]>().returns.toEqualTypeOf<
+      Promise<string>
     >();
   });
   it("allows independent sign-in with no managed session", () => {

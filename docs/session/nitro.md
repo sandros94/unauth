@@ -108,7 +108,7 @@ export default defineHandler(async (event) => {
 });
 ```
 
-`authenticate` is your application’s sign-in check. Protect state-changing routes against cross-site requests. Never accept the user, tenant or grants directly from an unverified request.
+`authenticate` is your application’s sign-in check. Protect state-changing routes against cross-site requests. Never accept the user, tenant or grants directly from an unverified request. If the sign-in query also supplies authorization evidence, [include grants in the first session write](providers.md#include-grants-in-the-first-session-write).
 
 `sessionPublic(event)` returns `{ signedIn: false }` for a guest. Here it returns `{ signedIn: true, user: { name } }` after authentication. Without `public`, it returns only `{ signedIn: true }`. The callback receives `user` and `data`, never the credential or grants. Construct a new object with the fields you want to disclose. Returning `user` as is can disclose private fields even if its TypeScript type omits them.
 

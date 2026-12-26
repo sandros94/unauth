@@ -5,9 +5,9 @@ import type { ConfigPlan } from "./config.ts";
 /** Each provider gets one unfiltered route. Only configured preset factories enter the server bundle. */
 export function registerProviders(
   nitro: Nitro,
-  options: { file: string; signIn: NonNullable<ConfigPlan["signIn"]> },
+  options: { file: string; signIn: NonNullable<ConfigPlan["signIn"]>; authz: boolean },
 ): void {
-  const { file, signIn } = options;
+  const { file, signIn, authz } = options;
   const { handlers, virtual, runtimeConfig } = nitro.options;
   const settings = runtimeConfig.unauth;
   settings.origin ??= "";
@@ -17,7 +17,7 @@ export function registerProviders(
     const factory = preset(name);
     if (factory)
       settings.providers[name] = { clientId: "", clientSecret: "", ...settings.providers[name] };
-    virtual[handler] = providerModule(name, { factory, file, account: signIn.account });
+    virtual[handler] = providerModule(name, { factory, file, account: signIn.account, authz });
     handlers.push({ route: `/auth/${name}`, handler });
   }
 }
@@ -29,14 +29,18 @@ function preset(name: string) {
 
 function providerModule(
   name: string,
-  options: { factory?: string; file: string; account: boolean },
+  options: { factory?: string; file: string; account: boolean; authz: boolean },
 ) {
   const { factory, file, account } = options;
   const key = JSON.stringify(name);
+  // The config defines #unauth/server. Importing it back into the config would form a cycle.
+  const resolveAccount = options.authz
+    ? "(event, identity) => signIn.account(event, identity, { authz: server.authz })"
+    : "signIn.account";
   return `import config from ${JSON.stringify(file)}
 import { useRuntimeConfig } from 'nitro/runtime-config'
 import { providerRoute, deriveJWK } from 'unauth/nitro/runtime'
-${account ? `import * as sessions from '#unauth/server'` : ""}
+${account ? `import * as server from '#unauth/server'` : ""}
 ${factory ? `import { ${factory} as preset } from 'unauth/n/providers/${name}'` : ""}
 const {signIn} = config
 const settings = useRuntimeConfig().unauth
@@ -46,7 +50,7 @@ export default providerRoute(provider, {
   name: ${key}, origin: signIn.origin ?? settings.origin,
   key: () => deriveJWK(settings.secret, { info: 'unauth:flow' }),
   redirect: signIn.redirect, fetch: signIn.fetch,
-  ${account ? `sessions, account: signIn.account, link: signIn.link, reauthenticate: signIn.reauthenticate` : `onSuccess: signIn.onSuccess`}
+  ${account ? `sessions: server, account: ${resolveAccount}, link: signIn.link, reauthenticate: signIn.reauthenticate` : `onSuccess: signIn.onSuccess`}
 })
 `;
 }
