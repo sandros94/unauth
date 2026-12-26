@@ -57,7 +57,7 @@ async function github(link = false) {
 try {
   const { listener, middleware } = await import("./.output/server/index.mjs");
   server.on("request", process.argv[2] === "2" ? listener : middleware);
-  await request("/", 200);
+  assert.match((await request("/", 200)).text, /My account/);
   assert.deepEqual(JSON.parse((await request("/account", 200)).text), { signedIn: false });
   await request("/account?access", 401);
   await request("/auth/github", 405, "PUT");

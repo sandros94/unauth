@@ -71,7 +71,7 @@ The application decides whether to expose this route. One browser call to `/api/
 
 Construct a new object for the public view. A TypeScript annotation won't remove extra properties. Never put the private session, evidence or grants in a page payload. Keep personalized responses out of shared caches, including error responses and any pages that embed them.
 
-Import handlers from `nuxt/server` so both builders supply a Nuxt request event. Nuxt needs the server declarations to type `$fetch` in Vue. This doesn't make the utilities callable in the browser. The module rejects Vite imports of the server configuration and generated server utilities in Vue code. This check isn't a sandbox for other files you import or data you serialize.
+Import handlers from `nuxt/server` so both builders supply a Nuxt request event. Nuxt needs the server declarations to type `$fetch` in Vue. This doesn't make the utilities callable in the browser. Keep `serverDir` separate from your Vue app. The module rejects Vite imports of files in that directory and the generated server utilities from Vue code. Put code both sides need in `shared/`. The check doesn't protect private files outside `serverDir` or filter the data you serialize.
 
 ## Render a signed-in page
 

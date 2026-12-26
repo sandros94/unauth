@@ -35,7 +35,8 @@ const unauth: NuxtModule = defineNuxtModule({
       throw configError("Select Nuxt's Nitro 2 or Nitro 3 server builder.", {
         prefix: "[unauth/nuxt]",
       });
-    const file = resolve(nuxt.options.serverDir, "unauth.config.ts").replaceAll("\\", "/");
+    const serverDir = resolve(nuxt.options.serverDir).replaceAll("\\", "/");
+    const file = `${serverDir}/unauth.config.ts`;
     const source = await readFile(file, "utf8").catch((cause: unknown) => {
       throw configError(
         `Cannot read ${file}. Define the configuration in Nuxt's server directory.`,
@@ -91,7 +92,8 @@ const unauth: NuxtModule = defineNuxtModule({
           if (/^#unauth\/(?:server|host|sign-in)(?:[/?#]|$)/.test(id)) refuseImport();
         },
         load(id) {
-          if (id.split("?", 1)[0] === file) refuseImport();
+          // Vite has resolved aliases here, including source imports with a ?raw suffix.
+          if (id.startsWith(`${serverDir}/`)) refuseImport();
         },
       },
       { prepend: true },
@@ -102,7 +104,7 @@ export default unauth;
 
 function refuseImport(): never {
   throw configError(
-    "The unauth configuration and generated utilities are server-only. Call a server route from your Vue app.",
+    "The server directory and generated utilities are server-only. Call a server route or move shared code to shared/.",
     { prefix: "[unauth/nuxt]" },
   );
 }

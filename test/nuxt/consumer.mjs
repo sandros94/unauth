@@ -81,6 +81,7 @@ try {
     assert.match(output, /Nuxt HTTP checks passed/);
 
     for (const source of [
+      "#private/account.ts?raw",
       "#private/unauth.config.ts?raw",
       "../backend/unauth.config",
       "#unauth/server",

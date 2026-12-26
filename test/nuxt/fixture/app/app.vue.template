@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { accountLabel } from '#shared/labels';
 async function profile() {
   const result = await $fetch('/account');
   if ('signedIn' in result && result.signedIn) {
@@ -9,4 +10,4 @@ async function profile() {
   }
 }
 </script>
-<template><button @click="profile">Account</button></template>
+<template><button @click="profile">{{ accountLabel }}</button></template>
