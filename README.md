@@ -30,7 +30,7 @@ npx nypm install unauth
 
 ### Session
 
-For [managed sessions in Nitro 3](docs/session/nitro.md), configure `unauth/nitro` and import `sessionCreate` and `sessionRequire` from `#unauth/server`.
+For [managed sessions in Nitro 3](docs/session/nitro.md), configure `unauth/nitro` and import `sessionCreate` and `sessionRequire` from `#unauth/server`. Try [switching between personal and read-only notebooks](playgrounds/nitro/README.md) with a local password account.
 
 The standalone `unauth/n` sign-in handler doesn't read or write the application's session. `onSuccess(event, result)` gets the request event and the proven `result.identity`. The application saves whatever session it wants. Here are two ways to write the `createSession` and `useAuthSession` the examples below call:
 
@@ -374,7 +374,7 @@ The [playgrounds](./playgrounds) include sign-in apps for h3, Nitro 3 and Nuxt 4
 - Install latest LTS version of [Node.js](https://nodejs.org/en/)
 - Enable [Corepack](https://github.com/nodejs/corepack) using `corepack enable`
 - Install dependencies using `pnpm install`
-- Run `pnpm dev:prepare` once, then `pnpm dev` (h3), `pnpm dev:nitro` or `pnpm dev:nuxt`
+- Run `pnpm dev:prepare` once, then `pnpm dev` (h3), [`pnpm dev:nitro` with a local secret](playgrounds/nitro/README.md#run-locally) or `pnpm dev:nuxt`
 
 </details>
 

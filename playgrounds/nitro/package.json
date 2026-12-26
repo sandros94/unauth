@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "nitro dev",
+    "dev:prepare": "node prepare.mjs",
+    "test:access": "node test/access.mjs",
     "build": "nitro build",
     "start": "node .output/server/index.mjs"
   },

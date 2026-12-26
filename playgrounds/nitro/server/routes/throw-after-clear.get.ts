@@ -1,13 +1,8 @@
 import { HTTPError, defineHandler } from "nitro";
-
-import { requireAuthSession } from "../utils/session.ts";
+import { session } from "#unauth/server";
 
 export default defineHandler(async (event) => {
-  const session = await requireAuthSession(event);
-  await session.clear();
-
-  throw new HTTPError({
-    status: 401,
-    message: "Session cleared; this response should drop the cookie",
-  });
+  await session.require(event);
+  await session.clear(event);
+  throw new HTTPError({ status: 401, message: "Session cleared. Sign in again." });
 });
