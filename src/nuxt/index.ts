@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import type { NitroConfig, NitroModule } from "nitro/types";
+import type { NitroModule } from "nitro/types";
 import type { NuxtModule } from "nuxt/schema";
 import {
   addServerHandler,
@@ -50,7 +50,9 @@ const unauth: NuxtModule = defineNuxtModule({
     nuxt.options.watch.push(file);
     const files = serverFiles(file, plan, host);
     if (plan.signIn) {
-      const settings = (nuxt.options.runtimeConfig.unauth ??= {});
+      // The app's generated runtime types describe the result, not these initial defaults.
+      const runtime: Record<string, unknown> = nuxt.options.runtimeConfig;
+      const settings = (runtime.unauth ??= {});
       if (!isRecord(settings))
         throw configError("Use an object for runtimeConfig.unauth.", { prefix: "[unauth/nuxt]" });
       providerDefaults(settings, plan.signIn.providers);
@@ -61,8 +63,12 @@ const unauth: NuxtModule = defineNuxtModule({
         name: "unauth",
         setup: (nitro) => installServer(nitro, files),
       };
-      const options: typeof nuxt.options.nitro & Pick<NitroConfig, "modules"> = nuxt.options.nitro;
-      options.modules = [...(options.modules ?? []), integration];
+      // getNitroVersion narrows the builder at runtime, not Nuxt's ambient Nitro types.
+      const options = nuxt.options.nitro;
+      const modules = "modules" in options ? options.modules : undefined;
+      if (modules !== undefined && !Array.isArray(modules))
+        throw configError("Use an array for nitro.modules.", { prefix: "[unauth/nuxt]" });
+      Object.assign(options, { modules: [...(modules ?? []), integration] });
     } else {
       for (const [filename, code] of Object.entries(files.virtual))
         addServerTemplate({ filename, getContents: () => code });
