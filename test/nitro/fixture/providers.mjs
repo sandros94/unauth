@@ -7,8 +7,9 @@ server.listen(0, "127.0.0.1");
 await once(server, "listening");
 const origin = `http://127.0.0.1:${server.address().port}`;
 process.env.NITRO_UNAUTH_ORIGIN = origin;
-process.env.NITRO_UNAUTH_PROVIDERS_GITHUB_CLIENT_ID = "github-client";
-process.env.NITRO_UNAUTH_PROVIDERS_GITHUB_CLIENT_SECRET = "private-secret";
+const missing = process.argv.includes("--missing-github");
+process.env.NITRO_UNAUTH_PROVIDERS_GITHUB_CLIENT_ID = missing ? "" : "github-client";
+process.env.NITRO_UNAUTH_PROVIDERS_GITHUB_CLIENT_SECRET = missing ? "" : "private-secret";
 const jar = new Map();
 async function request(path, method = "GET") {
   const cookie = [...jar.values()].join("; ");
@@ -45,26 +46,35 @@ async function complete(name, intent) {
 try {
   const { middleware } = await import("./.output/server/index.mjs");
   server.on("request", middleware);
-  assert.equal((await request("/auth/github", "PUT")).status, 405);
-  const first = await complete("github");
-  assert.ok(first);
-  assert.deepEqual(await (await request("/account")).json(), {
-    signedIn: true,
-    user: { name: "Irene" },
-  });
-  const access = async () => (await request("/account?access")).json();
-  const allowed = { snapshot: true, read: true, adminCovered: false };
-  assert.deepEqual(await access(), allowed);
-  assert.equal(await complete("company", "link"), first);
-  assert.deepEqual(await access(), allowed);
-  assert.notEqual(await complete("github", "reauthenticate"), first);
-  assert.deepEqual(await access(), { snapshot: false });
-  await complete("company");
-  assert.deepEqual(await access(), { snapshot: true, read: false, adminCovered: false });
-  assert.deepEqual(await (await request("/account")).json(), {
-    signedIn: true,
-    user: { name: "Nina" },
-  });
+  if (missing) {
+    assert.deepEqual(await (await request("/account")).json(), { signedIn: false });
+    const unavailable = await request("/auth/github");
+    assert.equal(unavailable.status, 500);
+    assert.doesNotMatch(await unavailable.text(), /client\.id|ERR_UNAUTH_CONFIG_INVALID/);
+    assert.equal(jar.size, 0);
+    assert.ok(await complete("company"));
+  } else {
+    assert.equal((await request("/auth/github", "PUT")).status, 405);
+    const first = await complete("github");
+    assert.ok(first);
+    assert.deepEqual(await (await request("/account")).json(), {
+      signedIn: true,
+      user: { name: "Irene" },
+    });
+    const access = async () => (await request("/account?access")).json();
+    const allowed = { snapshot: true, read: true, adminCovered: false };
+    assert.deepEqual(await access(), allowed);
+    assert.equal(await complete("company", "link"), first);
+    assert.deepEqual(await access(), allowed);
+    assert.notEqual(await complete("github", "reauthenticate"), first);
+    assert.deepEqual(await access(), { snapshot: false });
+    await complete("company");
+    assert.deepEqual(await access(), { snapshot: true, read: false, adminCovered: false });
+    assert.deepEqual(await (await request("/account")).json(), {
+      signedIn: true,
+      user: { name: "Nina" },
+    });
+  }
   console.log("provider consumer passed");
 } finally {
   server.close();

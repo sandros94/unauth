@@ -43,6 +43,8 @@ For GitHub, set these values **at runtime**:
 
 Register `https://app.example/auth/github` as the callback. Use the same naming pattern for the other configured presets. The shorthand accepts `github`, `google`, `discord`, `facebook`, `gitlab`, `linkedin`, `microsoft`, `netlify` and `twitch`. It uses runtime credentials and accepts provider options such as `scopes`.
 
+Nitro loads each generated route on demand. A missing GitHub client ID stops that route, not password login or another configured preset. Exercise every sign-in route when checking a deployment. Code you run at the top level of `server/unauth.config.ts` still runs wherever that configuration loads.
+
 For other providers, pass the provider itself under its own key, for example `providers: { github: true, company }` where `company` is the result of `defineOidcProvider({ id: "company", ... })`. Give each provider a unique route key matching its `id`. Preset keys are reserved. Narrow `identity.provider` to access the corresponding `identity.profile`. Keep credentials in server-only runtime settings.
 
 ## Include grants in the first session write

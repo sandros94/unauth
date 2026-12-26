@@ -73,7 +73,9 @@ try {
     } else build("pnpm", ["exec", "tsc", "--noEmit"]);
     const first = "a".repeat(48);
     if (carrier === "providers") {
-      build(process.execPath, ["providers.mjs"], { env: { ...env, NITRO_UNAUTH_SECRET: first } });
+      const options = { env: { ...env, NITRO_UNAUTH_SECRET: first } };
+      build(process.execPath, ["providers.mjs"], options);
+      build(process.execPath, ["providers.mjs", "--missing-github"], options);
       continue;
     }
     const runs =

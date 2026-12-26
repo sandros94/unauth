@@ -18,7 +18,8 @@ export function registerProviders(
     if (factory)
       settings.providers[name] = { clientId: "", clientSecret: "", ...settings.providers[name] };
     virtual[handler] = providerModule(name, { factory, file, account: signIn.account, authz });
-    handlers.push({ route: `/auth/${name}`, handler });
+    // A missing preset credential must not prevent unrelated routes from starting.
+    handlers.push({ route: `/auth/${name}`, handler, lazy: true });
   }
 }
 
