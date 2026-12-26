@@ -1,22 +1,30 @@
-import type { Nitro } from "nitro/types";
+import type { ServerFiles } from "./server.ts";
 import { presetFactories } from "../providers.ts";
 import type { ConfigPlan } from "./config.ts";
 
+interface Settings {
+  origin?: string;
+  providers?: Record<string, { clientId?: string; clientSecret?: string }>;
+}
+
+export function providerDefaults(settings: Settings, providers: string[]): void {
+  settings.origin ??= "";
+  settings.providers ??= {};
+  for (const name of providers) {
+    if (preset(name))
+      settings.providers[name] = { clientId: "", clientSecret: "", ...settings.providers[name] };
+  }
+}
+
 /** Each provider gets one unfiltered route. Only configured preset factories enter the server bundle. */
-export function registerProviders(
-  nitro: Nitro,
+export function providerRoutes(
+  { handlers, virtual }: ServerFiles,
   options: { file: string; signIn: NonNullable<ConfigPlan["signIn"]>; authz: boolean },
 ): void {
   const { file, signIn, authz } = options;
-  const { handlers, virtual, runtimeConfig } = nitro.options;
-  const settings = runtimeConfig.unauth;
-  settings.origin ??= "";
-  settings.providers ??= {};
   for (const name of signIn.providers) {
     const handler = `#unauth/sign-in/${name}`;
     const factory = preset(name);
-    if (factory)
-      settings.providers[name] = { clientId: "", clientSecret: "", ...settings.providers[name] };
     virtual[handler] = providerModule(name, { factory, file, account: signIn.account, authz });
     // A missing preset credential must not prevent unrelated routes from starting.
     handlers.push({ route: `/auth/${name}`, handler, lazy: true });
