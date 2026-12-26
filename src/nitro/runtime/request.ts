@@ -1,4 +1,4 @@
-import type { H3Event } from "nitro";
+import type { WebRequestEvent } from "../../n/request-event.ts";
 import { configError, isRecord } from "../../_internal/shared.ts";
 import { defineCatalog } from "../../z/catalog.ts";
 import type { GrantEvidence, MixedEvidence } from "../../z/grants.ts";
@@ -29,17 +29,17 @@ type SessionContext<S> = [S] extends [never]
     };
 
 /** Each hook supplies only the information the caller has not established. */
-export interface Resolvers<P extends Permission, S = never> {
+export interface Resolvers<P extends Permission, S = never, E = WebRequestEvent> {
   /** Establish the default subject without selecting evidence. */
-  subject?: (event: H3Event, context: SessionContext<S>) => Awaitable<Subject>;
+  subject?: (event: E, context: SessionContext<S>) => Awaitable<Subject>;
   /** Select evidence for an established subject. Never infer a different subject from the event. */
   evidence?: (
-    event: H3Event,
+    event: E,
     query: Selection<P> & { readonly subject: Subject },
   ) => Awaitable<Facts & { subject?: never; at?: never }>;
   /** Resolve both together instead of calling subject and evidence in sequence. */
   subjectWithEvidence?: (
-    event: H3Event,
+    event: E,
     query: Selection<P> & SessionContext<S>,
   ) => Awaitable<Facts & { subject: Subject; at?: never }>;
 }
@@ -78,32 +78,41 @@ type Current<P extends Permission, R> = (R extends { subject: unknown }
       : unknown);
 
 /** Bind a request only for the subject and evidence capabilities the application configured. */
-export type RequestAuthorization<C extends CatalogData, R> = Authorization<C> & {
+export type RequestAuthorization<
+  C extends CatalogData,
+  R,
+  E = WebRequestEvent,
+> = Authorization<C> & {
   /** Discard this event's selections. The application still chooses where to read next. */
-  reset(event: H3Event): void;
+  reset(event: E): void;
   /** Ask as the current subject, or bind an explicit subject without reading the session. */
   for: (R extends { subject: unknown } | { subjectWithEvidence: unknown }
-    ? (event: H3Event) => Current<Name<C>, R>
+    ? (event: E) => Current<Name<C>, R>
     : unknown) &
     (R extends { evidence: infer H }
-      ? (event: H3Event, options: { subject: Subject }) => RequestAccess<Name<C>, Missing<H>>
+      ? (event: E, options: { subject: Subject }) => RequestAccess<Name<C>, Missing<H>>
       : unknown);
 };
 
-interface SessionReader<S> {
-  read(event: H3Event): Promise<S | undefined>;
-  require(event: H3Event): Promise<S>;
+interface SessionReader<S, E = WebRequestEvent> {
+  read(event: E): Promise<S | undefined>;
+  require(event: E): Promise<S>;
 }
 type Answer = Decision | undefined;
 type Answers = Answer | Answer[];
 type State = { checks: Map<string, Promise<Answers>>; subject?: Promise<Subject> };
 
 /** Bind the application's hooks once. Creating a request handle performs no I/O. */
-export function requestAuthorization<const C extends CatalogData, const R, S = never>(
+export function requestAuthorization<
+  const C extends CatalogData,
+  const R,
+  S = never,
+  E extends WebRequestEvent = WebRequestEvent,
+>(
   data: C,
-  resolve: Resolvers<Name<NoInfer<C>>, NoInfer<S>> & R,
-  session?: SessionReader<S>,
-): RequestAuthorization<C, R>;
+  resolve: Resolvers<Name<NoInfer<C>>, NoInfer<S>, E> & R,
+  session?: SessionReader<S, E>,
+): RequestAuthorization<C, R, E>;
 export function requestAuthorization(
   data: CatalogData,
   resolve: unknown,
@@ -113,7 +122,7 @@ export function requestAuthorization(
   const { subject, evidence, subjectWithEvidence } = resolve;
   const catalog = defineCatalog(data);
   const reader = catalogReader(catalog);
-  const states = new WeakMap<H3Event, State>();
+  const states = new WeakMap<WebRequestEvent, State>();
 
   function prepare(input: QuestionInput | PreparedQuestion) {
     if (typeof input !== "object" || input === null || isPermissionList(input))
@@ -122,7 +131,7 @@ export function requestAuthorization(
     return targetsFor(catalog, input) ? input : reader.related(input.input);
   }
 
-  function stateFor(event: H3Event) {
+  function stateFor(event: WebRequestEvent) {
     let state = states.get(event);
     if (!state) {
       state = { checks: new Map() };
@@ -131,20 +140,20 @@ export function requestAuthorization(
     return state;
   }
 
-  function context(event: H3Event) {
+  function context(event: WebRequestEvent) {
     return session
       ? { session: { read: () => session.read(event), require: () => session.require(event) } }
       : {};
   }
 
-  async function current(event: H3Event) {
+  async function current(event: WebRequestEvent) {
     if (!subject) invalid("Configure authz.resolve.subject to resolve a subject alone.");
     const id = await subject(event, context(event));
     subjectKey(id);
     return id;
   }
 
-  function bind(event: H3Event, options?: { subject: Subject }) {
+  function bind(event: WebRequestEvent, options?: { subject: Subject }) {
     const explicit = options === undefined ? undefined : identity(options?.subject);
     if (explicit && !evidence)
       invalid("Configure authz.resolve.evidence to check an explicit subject.");
@@ -218,7 +227,7 @@ export function requestAuthorization(
   return {
     ...reader,
     for: bind,
-    reset(event: H3Event) {
+    reset(event: WebRequestEvent) {
       states.delete(event);
     },
   };

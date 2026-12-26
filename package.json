@@ -30,6 +30,10 @@
       "types": "./dist/nitro/runtime/index.d.mts",
       "default": "./dist/nitro/runtime/index.mjs"
     },
+    "./nuxt/config": {
+      "types": "./dist/nuxt/config.d.mts",
+      "default": "./dist/nuxt/config.mjs"
+    },
     "./n/providers/*": {
       "types": "./dist/n/providers/*.d.mts",
       "default": "./dist/n/providers/*.mjs"
@@ -107,6 +111,7 @@
     "automd": "^0.4.3",
     "h3": "catalog:",
     "nitro": "catalog:",
+    "nuxt": "catalog:",
     "obuild": "^0.4.45",
     "oxfmt": "^0.73.0",
     "oxlint": "^1.88.0",
@@ -118,10 +123,14 @@
   },
   "peerDependencies": {
     "nitro": "^3.0.26122300",
+    "nuxt": "^4.7.0 || ^5.0.0-alpha.1",
     "rolldown": "^1.2.14"
   },
   "peerDependenciesMeta": {
     "nitro": {
+      "optional": true
+    },
+    "nuxt": {
       "optional": true
     },
     "rolldown": {

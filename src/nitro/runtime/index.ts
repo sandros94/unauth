@@ -1,4 +1,4 @@
-import type { Disclosure, ManagedServer } from "../config.ts";
+import type { Disclosure, ManagedServer } from "../_internal/definition.ts";
 import type { SessionActions } from "./session.ts";
 
 export { authorization, type Authorization, type CheckedPermission } from "./authorization.ts";
