@@ -20,14 +20,15 @@ export function inspectConfig(source: string, filename: string): ConfigPlan {
   const expression = program.body.find(
     (node) => node.type === "ExportDefaultDeclaration",
   )?.declaration;
-  if (
-    expression?.type !== "CallExpression" ||
-    expression.callee.type !== "Identifier" ||
-    expression.callee.name !== "defineUnauthConfig" ||
-    expression.arguments.length !== 1
-  ) {
-    return invalid("Export default defineUnauthConfig({ session: { ... } }).");
-  }
+  if (expression?.type !== "CallExpression" || expression.arguments.length !== 1)
+    return invalid("Export default defineUnauthConfig({ ... }).");
+  const { callee } = expression;
+  const factory =
+    callee.type === "CallExpression" && !callee.arguments.length ? callee.callee : callee;
+  if (factory.type !== "Identifier" || factory.name !== "defineUnauthConfig")
+    return invalid(
+      "Export default defineUnauthConfig({ ... }) or defineUnauthConfig<User, Data>()({ ... }).",
+    );
   type Argument = (typeof expression.arguments)[number];
   function fields(value: Argument | undefined, section: string) {
     if (value?.type !== "ObjectExpression")

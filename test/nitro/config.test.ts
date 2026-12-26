@@ -55,9 +55,87 @@ describe("server configuration", () => {
     type Private = Awaited<ReturnType<Server["sessionRequire"]>>;
     expectTypeOf<Private["user"]>().toEqualTypeOf<User>();
     expectTypeOf<Private["data"]>().toEqualTypeOf<Data | undefined>();
-    expectTypeOf<Extract<View, { signedIn: true }>["user"]>().toEqualTypeOf<
-      { name: string } | undefined
+    expectTypeOf<Extract<View, { signedIn: true }>["user"]>().toEqualTypeOf<{ name: string }>();
+  });
+
+  it("accepts explicit session types without giving up catalog or projection inference", () => {
+    interface User {
+      id: number;
+      name: string;
+    }
+    interface Data {
+      tenant: string;
+    }
+    const config = defineUnauthConfig<User, Data>()({
+      session: {
+        maxAge: 60,
+        async public({ user, data }) {
+          expectTypeOf(user).toEqualTypeOf<User>();
+          expectTypeOf(data).toEqualTypeOf<Data | undefined>();
+          return { name: user.name };
+        },
+      },
+      authz: { catalog: { permissions: ["draft:read"] } },
+    });
+    type Server = ServerFor<typeof config>;
+    type View = Awaited<ReturnType<Server["sessionPublic"]>>;
+    expectTypeOf<Extract<View, { signedIn: true }>["user"]>().toEqualTypeOf<{ name: string }>();
+    expectTypeOf<Parameters<Server["authz"]["related"]>[0]>().toEqualTypeOf<
+      "draft:read" | readonly "draft:read"[]
     >();
+    expect(config.session.maxAge).toBe(60);
+
+    const privateOnly = defineUnauthConfig<User, Data>()({ session: { maxAge: 60 } });
+    type Private = ServerFor<typeof privateOnly>;
+    type Status = Awaited<ReturnType<Private["sessionPublic"]>>;
+    expectTypeOf<keyof Extract<Status, { signedIn: true }>>().toEqualTypeOf<"signedIn">();
+    expectTypeOf<Awaited<ReturnType<Private["sessionRequire"]>>["user"]>().toEqualTypeOf<User>();
+    expectTypeOf<Parameters<Private["sessionUpdate"]>[1]["data"]>().toEqualTypeOf<
+      Data | undefined
+    >();
+  });
+
+  it("requires a projection when the signed-in view promises a user", () => {
+    const define = defineUnauthConfig<{ id: number }>();
+    const conditional = (enabled: boolean) => ({
+      maxAge: 60,
+      public: enabled ? () => ({ name: "Alex" }) : undefined,
+    });
+    expect(define({ session: { maxAge: 60 } }).session.public).toBeUndefined();
+    // @ts-expect-error A possibly absent projection cannot guarantee a public user.
+    define({ session: conditional(false) });
+  });
+
+  it("checks explicit account contents while inferring the provider identity", () => {
+    const define = defineUnauthConfig<{ id: string }, { source: string }>();
+    const config = define({
+      signIn: {
+        providers: { github: true },
+        account(_event, identity) {
+          expectTypeOf(identity.profile.login).toEqualTypeOf<string>();
+          return { user: { id: identity.subject }, data: { source: identity.provider } };
+        },
+      },
+      session: { maxAge: 60 },
+    });
+    expect(config.signIn.providers.github).toBe(true);
+    const wrong = { providers: { github: true }, account: () => ({ user: { id: 2 } }) } as const;
+    // @ts-expect-error The configured account ID is a string.
+    define({ signIn: wrong, session: { maxAge: 60 } });
+  });
+
+  it("inspects only the configuration object in the explicit form", () => {
+    const source = "export default defineUnauthConfig<User, Data>()({session:{maxAge:60}})";
+    expect(inspectConfig(source, file)).toEqual({ session: { opaque: false } });
+    for (const invalid of [
+      "another<User>()",
+      "defineUnauthConfig(opts)",
+      "defineUnauthConfig()()",
+    ]) {
+      expect(() => inspectConfig(`export default ${invalid}({session:{maxAge:60}})`, file)).toThrow(
+        expect.objectContaining({ code: "ERR_UNAUTH_CONFIG_INVALID" }),
+      );
+    }
   });
 
   it("returns status by default and passes only user and data to the projection", async () => {

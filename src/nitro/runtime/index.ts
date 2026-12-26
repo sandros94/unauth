@@ -1,4 +1,4 @@
-import type { Disclosure, ManagedServer, PublicSession } from "../config.ts";
+import type { Disclosure, ManagedServer } from "../config.ts";
 import type { SessionActions } from "./session.ts";
 
 export { authorization, type Authorization, type CheckedPermission } from "./authorization.ts";
@@ -10,16 +10,20 @@ export { deriveJWK } from "../../n/derive-jwk.ts";
 export type { AuthSession, SessionContents, SessionEdit } from "./session.ts";
 
 /** Bind the application's disclosure function without handing it the private session object. */
-export function managedServer<E, U, D, V>(
+export function managedServer<E, U, D, V = unknown>(
   actions: SessionActions<E, U, D>,
   config: Disclosure<U, D, V>,
-): ManagedServer<E, U, D, V> {
-  async function sessionPublic(event: E): Promise<PublicSession<V>> {
+): ManagedServer<E, U, D, V>;
+export function managedServer<E, U, D>(
+  actions: SessionActions<E, U, D>,
+  config: Disclosure<U, D, unknown>,
+) {
+  async function sessionPublic(event: E) {
     const current = await actions.sessionRead(event);
-    if (!current) return { signedIn: false };
-    if (!config.public) return { signedIn: true };
+    if (!current) return { signedIn: false } as const;
+    if (!config.public) return { signedIn: true } as const;
     const { user, data } = current;
-    return { signedIn: true, user: await config.public({ user, data }) };
+    return { signedIn: true, user: await config.public({ user, data }) } as const;
   }
   return {
     ...actions,

@@ -1,14 +1,15 @@
 import { defineUnauthConfig } from "unauth/nitro/config";
 
-interface User { id: string; name: string }
-interface Data { tenant: string }
+export interface AccountUser { id: string; name: string }
+export interface TenantData { tenant: string }
 
-export default defineUnauthConfig({
+export default defineUnauthConfig<AccountUser, TenantData>()({
   session: {
     maxAge: "1h",
     token: { maxAge: "10m", rolling: "5m" },
-    public({ user }: { user: User; data?: Data }) {
+    async public({ user }) {
       return { name: user.name };
     },
   },
+  authz: { catalog: { permissions: ["draft:read"], places: { "/": ["draft"] } } },
 });

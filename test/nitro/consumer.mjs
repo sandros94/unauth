@@ -39,7 +39,7 @@ try {
       await cp(join(root, `${carrier}-consumer.mts.template`), join(root, "consumer.mts"));
     }
     build(process.execPath, ["build.mjs"], { env });
-    if (carrier === "authz") {
+    if (carrier === "authz" || carrier === "sealed") {
       build("pnpm", [
         "exec",
         "tsc",
@@ -52,7 +52,7 @@ try {
         "--outDir",
         "types",
       ]);
-      await cp(join(root, "authz-downstream.mts.template"), join(root, "downstream.mts"));
+      await cp(join(root, `${carrier}-downstream.mts.template`), join(root, "downstream.mts"));
       build("pnpm", [
         "exec",
         "tsc",

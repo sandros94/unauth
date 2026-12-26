@@ -21,7 +21,7 @@ export default defineUnauthConfig({
   session: {
     store,
     maxAge: "1h",
-    public({ user }: { user: User; data?: Data }) {
+    public({ user }) {
       return { name: user.name };
     },
   },

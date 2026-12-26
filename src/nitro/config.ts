@@ -10,10 +10,13 @@ import type {
   SessionContents,
 } from "./runtime/session.ts";
 
-/** A public view is built from an allowlist. Neither grants nor credentials are passed in. */
-export interface Disclosure<User, Data, View> {
-  public?: (contents: Pick<SessionContents<User, Data>, "user" | "data">) => View;
+interface Projection<User, Data, View> {
+  public: (contents: Pick<SessionContents<User, Data>, "user" | "data">) => View;
 }
+
+/** Infer the view from the callback. A typed public user requires that callback to be present. */
+export type Disclosure<User, Data, View> = Partial<Projection<User, Data, View>> &
+  (unknown extends NoInfer<View> ? unknown : Projection<User, Data, View>);
 
 /** The server owns the full session. Only the result of `public` can reach a client. */
 export interface UnauthConfig<User, Data, View> {
@@ -55,12 +58,28 @@ export interface AuthzConfig {
 
 type WithAuthz<T, A> = A extends AuthzConfig ? T & { authz: A } : T;
 
+/** Bind private session types first. Infer the projection, providers and catalog from the object. */
+export interface ManagedConfigBuilder<User, Data> {
+  <
+    const P extends Record<string, unknown>,
+    V = unknown,
+    const A extends AuthzConfig | undefined = undefined,
+  >(
+    config: { signIn: AccountSignIn<P, User, Data>; authz?: A } & UnauthConfig<User, Data, V>,
+  ): WithAuthz<{ signIn: AccountSignIn<P, User, Data> } & UnauthConfig<User, Data, V>, A>;
+  <V = unknown, const A extends AuthzConfig | undefined = undefined>(
+    config: UnauthConfig<User, Data, V> & { signIn?: never; authz?: A },
+  ): WithAuthz<UnauthConfig<User, Data, V>, A>;
+}
+
+/** For application-owned authentication: `defineUnauthConfig<User, Data>()({ session: ... })`. */
+export function defineUnauthConfig<User, Data = unknown>(): ManagedConfigBuilder<User, Data>;
 /** Resolve accounts through a provider and establish managed sessions. */
 export function defineUnauthConfig<
   const P extends Record<string, unknown>,
   U,
   D,
-  V,
+  V = unknown,
   const A extends AuthzConfig | undefined = undefined,
 >(
   config: { signIn: AccountSignIn<P, U, D>; authz?: A } & UnauthConfig<U, D, V>,
@@ -106,8 +125,8 @@ export function defineUnauthConfig<
 >(
   config: UnauthConfig<User, Data, View> & { authz?: A },
 ): WithAuthz<UnauthConfig<User, Data, View>, A>;
-export function defineUnauthConfig<T>(config: T): T {
-  return config;
+export function defineUnauthConfig<T>(config?: T): T | typeof defineUnauthConfig {
+  return config === undefined ? defineUnauthConfig : config;
 }
 
 /** The named and namespaced utilities generated for the application's configuration. */
@@ -122,7 +141,10 @@ type SessionsFor<C> =
       ? ManagedServer<H3Event, U, D, V>
       : never;
 
-export type PublicSession<View> = { signedIn: false } | { signedIn: true; user?: View };
+/** Without a projection, the public response reveals only whether the user signed in. */
+export type PublicSession<View> =
+  | { signedIn: false }
+  | (unknown extends View ? { signedIn: true } : { signedIn: true; user: Awaited<View> });
 
 export type ManagedServer<E, U, D, V> = WithNamespace<
   SessionActions<E, U, D> & {

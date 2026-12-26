@@ -1,8 +1,18 @@
 import { session, sessionRequire, sessionUpdate, sessionPublic } from '#unauth/server';
+import type { User, UserSession, SessionData, PublicSession } from '#unauth/server';
 import type { H3Event } from 'nitro';
 
+export const requireAccount = (event: H3Event) => sessionRequire(event);
+export const publicView = (event: H3Event) => sessionPublic(event);
+
 declare const event: H3Event;
-const current = await sessionRequire(event);
+const current: UserSession = await sessionRequire(event);
+const user: User = current.user;
+const data: SessionData = { tenant: 'new' };
+// @ts-expect-error The account ID is not a number.
+const wrongUser: User = { id: 1, name: 'other' };
+// @ts-expect-error A tenant is required when data is provided.
+const wrongData: SessionData = {};
 const id: string = current.user.id;
 const tenant: string | undefined = current.data?.tenant;
 await session.update(event, { data: { tenant: 'new' } });
@@ -10,8 +20,8 @@ await session.update(event, { data: { tenant: 'new' } });
 await sessionUpdate(event, { user: { id, name: 'other' } });
 // @ts-expect-error The configured tenant is a string.
 await sessionUpdate(event, { data: { tenant: 3 } });
-const view = await sessionPublic(event);
-if (view.signedIn && view.user) {
+const view: PublicSession = await sessionPublic(event);
+if (view.signedIn) {
   const name: string = view.user.name;
   // @ts-expect-error The public response doesn't include the account ID.
   view.user.id;

@@ -1,10 +1,19 @@
 import { session, sessionRead, sessionRequire } from '#unauth/server';
 // @ts-expect-error The owner did not supply replacement.
 import { sessionReplace } from '#unauth/server';
+import type { User, UserSession, SessionData } from '#unauth/server';
+// @ts-expect-error An external owner does not provide a public projection.
+import type { PublicSession } from '#unauth/server';
 import type { H3Event } from 'nitro';
 
 declare const event: H3Event;
-const current = await sessionRequire(event);
+const current: UserSession = await sessionRequire(event);
+const user: User = current.user;
+const team: SessionData = { team: 'news' };
+// @ts-expect-error Only the owner's team sessions have data.
+const other: SessionData = { tenant: 'news' };
+// @ts-expect-error External sessions do not invent managed lifetimes.
+current.credential;
 const id: string = current.user.id;
 const instance: string | undefined = (await sessionRead(event))?.id;
 await session.create(event, { user: { id } });

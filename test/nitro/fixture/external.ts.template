@@ -2,7 +2,9 @@ import { defineUnauthConfig } from "unauth/nitro/config";
 import type { H3Event } from "nitro";
 
 interface Account { user: { id: string } }
-const authenticated = new WeakMap<H3Event, Account & { id: string }>();
+type Current = Account & { id: string };
+interface TeamSession extends Current { data: { team: string } }
+const authenticated = new WeakMap<H3Event, Current | TeamSession>();
 
 export default defineUnauthConfig({
   session: {

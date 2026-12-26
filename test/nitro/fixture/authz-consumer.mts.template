@@ -1,6 +1,8 @@
 import { authz } from "#unauth/server";
 // @ts-expect-error A catalog does not enable sessions.
 import { sessionRead } from "#unauth/server";
+// @ts-expect-error No session owner means no application session type.
+import type { UserSession } from "#unauth/server";
 
 import type { AuthzConfig, ServerFor } from "unauth/nitro/config";
 

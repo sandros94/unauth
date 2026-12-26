@@ -28,11 +28,13 @@ interface Data {
   tenant: string;
 }
 
-export default defineUnauthConfig({
+export type { User, Data };
+
+export default defineUnauthConfig<User, Data>()({
   session: {
     maxAge: "30D",
     token: { maxAge: "1h", rolling: "30m" },
-    public({ user }: { user: User; data?: Data }) {
+    public({ user }) {
       return { name: user.name };
     },
   },
@@ -46,6 +48,22 @@ Run Nitro once to generate the types for `#unauth/server`. Include `node_modules
 For sealed sessions, set `NITRO_UNAUTH_SECRET` **at runtime** to a random deployment secret, for example the output of `openssl rand -base64 32`. Share it across instances. Changing it invalidates existing cookies. Don't put its value in your build configuration. Missing or short secrets fail closed.
 
 For opaque sessions, add `store` to `session`. Use an `OpaqueSessionStore<SessionContents<User, Data>>` or a store factory. Import `OpaqueSessionStore` from `unauth/session` and `SessionContents` from `unauth/nitro/runtime`. See [conditional storage and transaction boundaries](opaque.md) before implementing the store. Opaque sessions don't use the sealing secret.
+
+## Type the session once
+
+With [provider sign-in](providers.md), use `defineUnauthConfig({ ... })`. TypeScript infers the private `user` and `data` from `signIn.account`. You can also supply these types through a typed store or a parameter annotation on `public`.
+
+If you authenticate in your own route, use `defineUnauthConfig<User, Data>()({ ... })` as above. The first call sets the private types. The second infers the public view and any provider or catalog names. You can omit `public` entirely. A lifetime alone tells TypeScript nothing about the user.
+
+In server code, import the types Nitro generates for your application:
+
+```ts
+import type { User, SessionData, UserSession, PublicSession } from "#unauth/server";
+```
+
+`UserSession` is the signed-in result of `sessionRequire(event)`. It contains a `User` and optional `data` of type `SessionData`. `PublicSession` is the result of `sessionPublic(event)`. Check `signedIn` before accessing a projected `user`. Without a projection, the public type has no `user` field.
+
+These types don't validate stored data or send anything to the browser. If you emit declarations for server functions that return private sessions, export the named interfaces they use so TypeScript can refer to them.
 
 ## Keep an existing session owner
 
@@ -72,6 +90,8 @@ export default defineUnauthConfig({
 Add `create(event, contents)` to expose `sessionCreate`. For a sign-in-only integration you can supply `create` alone. Add `replace(event, previous, contents)` alongside `read` for `sessionReplace`. Type the contents to match your application, for example `{ user: User; data?: Data }`.
 
 For replacement, `read` must return an `id` that distinguishes authenticated instances. An account ID or a guest ID that survives a new sign-in isn't enough. unauth checks the initiating ID before calling `replace` with the current session. The owner must check again atomically when it writes. It controls expiry, cookies, revocation, sign-out and disclosure. No managed `sessionPublic` or `sessionClear` is generated.
+
+With `read`, Nitro derives `UserSession`, `User` and `SessionData` from the owner’s signed-in result. `SessionData` is `never` if the result has no `data` field. A create-only owner gets no read types. External owners control disclosure, so Nitro doesn't generate `PublicSession` for them.
 
 ## Sign in and disclose only the public view
 

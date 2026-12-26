@@ -111,14 +111,26 @@ actions.sessionRequire = async (event) => {
 }
 
 function declarations(file: string, names: string[]) {
-  // Declaration emit needs the public entry points to name inferred reader results.
-  const references = names.includes("authz")
-    ? `/// <reference types="unauth/z" />\n/// <reference types="unauth/nitro/runtime" />\n`
-    : "";
+  // Declaration emit needs the public entry points to name inferred results.
+  const references = [
+    ...(names.includes("authz") ? ["unauth/z"] : []),
+    ...(names.length ? ["unauth/nitro/runtime"] : []),
+  ]
+    .map((entry) => `/// <reference types="${entry}" />\n`)
+    .join("");
+  const aliases: Record<string, string> = {};
+  if (names.includes("sessionRequire")) {
+    aliases.UserSession = "Awaited<ReturnType<Server['sessionRequire']>>";
+    aliases.User = "UserSession['user']";
+    aliases.SessionData = "Required<Extract<UserSession, { data?: unknown }>>['data']";
+  }
+  if (names.includes("sessionPublic"))
+    aliases.PublicSession = "Awaited<ReturnType<Server['sessionPublic']>>";
+  const types = Object.entries(aliases).map(([name, value]) => `  export type ${name} = ${value}`);
   return `${references}declare module '#unauth/server' {
   type Config = typeof import(${JSON.stringify(file)}).default
   type Server = import('unauth/nitro/config').ServerFor<Config>
-${names.map((name) => `  export const ${name}: Server['${name}']`).join("\n")}
+${[...types, ...names.map((name) => `  export const ${name}: Server['${name}']`)].join("\n")}
 }
 `;
 }
