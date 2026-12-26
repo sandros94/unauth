@@ -1,0 +1,38 @@
+import { defineUnauthConfig } from 'unauth/nuxt/config';
+import { tenant } from '#server/account';
+
+export default defineUnauthConfig({
+  signIn: {
+    providers: { github: true, gitlab: true },
+    async fetch(input, init) {
+      const request = new Request(input, init);
+      if (request.url === 'https://github.com/login/oauth/access_token') {
+        if (new URLSearchParams(await request.text()).get('client_secret') !== 'private-secret') throw new Error('Missing client secret');
+        return Response.json({ access_token: 'provider-only', token_type: 'Bearer' });
+      }
+      if (request.url === 'https://api.github.com/user') return Response.json({ id: 1, login: 'Irene' });
+      throw new Error('Unexpected provider request');
+    },
+    account(event, identity, { authz }) {
+      const subject = identity.subject;
+      const name = identity.provider === 'github' ? identity.profile.login : identity.profile.username;
+      const user = { id: subject, name, private: 'private-account' };
+      const grants = authz.issue({ subject, rules: [{ subject, kind: 'assign', value: 'reader' }] }, 'draft:read');
+      return { user, grants, data: { tenant: tenant(event) } };
+    },
+    link(_event, { user, identity }) { return identity.subject === user.id; },
+  },
+  session: { maxAge: '1h', public({ user }) { return { name: user.name }; } },
+  authz: {
+    catalog: { permissions: ['draft:read', 'draft:edit'], roles: { reader: ['draft:read'] } },
+    resolve: {
+      async subjectWithEvidence(event, { session }) {
+        // @ts-expect-error The event must not degrade to any without a direct Nitro 3 installation.
+        if (event.noSuchField) throw new Error();
+        const { user, data, grants } = await session.require();
+        if (!grants || data?.tenant !== tenant(event)) throw new Error('Missing session state');
+        return { subject: user.id, grants };
+      },
+    },
+  },
+});

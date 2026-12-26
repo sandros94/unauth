@@ -1,0 +1,12 @@
+<script setup lang="ts">
+async function profile() {
+  const result = await $fetch('/account');
+  if ('signedIn' in result && result.signedIn) {
+    const name: string = result.user.name;
+    // @ts-expect-error $fetch must retain the public projection.
+    const secret = result.user.private;
+    return name;
+  }
+}
+</script>
+<template><button @click="profile">Account</button></template>

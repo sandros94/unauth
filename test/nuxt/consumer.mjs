@@ -1,0 +1,104 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { cp, mkdtemp, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pack } from "../pack.mjs";
+
+const root = await mkdtemp(join(tmpdir(), "unauth-nuxt-"));
+try {
+  const { devDependencies } = pack(root);
+  for (const [nuxt, builder] of [
+    ["4.7.0", 2],
+    ["4.7.0", 3],
+    ["5.0.0-alpha.1", 3],
+  ]) {
+    const cwd = join(root, `${nuxt}-${builder}`);
+    await cp(new URL("./fixture/", import.meta.url), cwd, { recursive: true });
+    for (const file of await readdir(cwd, { recursive: true })) {
+      if (file.endsWith(".template")) await rename(join(cwd, file), join(cwd, file.slice(0, -9)));
+    }
+    const dependencies = {
+      nuxt,
+      // Nuxt emits @nuxt/schema references. The second consumer doesn't use .nuxt's path aliases.
+      "@nuxt/schema": nuxt,
+      ...(builder === 2 ? { nitropack: "2.14.0" } : { nitro: devDependencies.nitro }),
+      "unauth": "file:../unauth.tgz",
+      "vue": "^3.5.46",
+      "vue-tsc": "^3.4.1",
+      "typescript": "npm:typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2",
+      "rolldown": devDependencies.rolldown,
+      "@types/node": devDependencies["@types/node"],
+    };
+    await writeFile(
+      join(cwd, "package.json"),
+      JSON.stringify({ private: true, type: "module", dependencies }),
+    );
+    const env = { ...process.env, UNAUTH_TEST_BUILD: "1", NUXT_TELEMETRY_DISABLED: "1" };
+    delete env.NUXT_APP_SECRET;
+    const run = (...args) => execFileSync("pnpm", args, { cwd, env, stdio: "inherit" });
+    run("install", "--prefer-offline");
+    run("exec", "nuxt", "prepare");
+    run("exec", "vue-tsc", "--build", "--force");
+    run(
+      "exec",
+      "vue-tsc",
+      "-p",
+      ".nuxt/tsconfig.server.json",
+      "--noEmit",
+      "false",
+      "--declaration",
+      "--emitDeclarationOnly",
+      "--rootDir",
+      ".",
+      "--outDir",
+      "emitted",
+      "--tsBuildInfoFile",
+      "emitted/build.tsbuildinfo",
+      "--incremental",
+    );
+    await cp(new URL("./downstream.mts.template", import.meta.url), join(cwd, "downstream.mts"));
+    run(
+      "exec",
+      "vue-tsc",
+      "--ignoreConfig",
+      "--strict",
+      "--module",
+      "preserve",
+      "--target",
+      "esnext",
+      "--skipLibCheck",
+      "--noEmit",
+      "downstream.mts",
+    );
+    const preset = builder === 2 ? "node-listener" : "node-middleware";
+    run("exec", "nuxt", "build", "--preset", preset);
+    const output = execFileSync(process.execPath, ["run.mjs", String(builder)], {
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "inherit"],
+    });
+    assert.match(output, /Nuxt HTTP checks passed/);
+
+    for (const source of [
+      "#private/unauth.config.ts?raw",
+      "../backend/unauth.config",
+      "#unauth/server",
+    ]) {
+      await writeFile(
+        join(cwd, "app/app.vue"),
+        `<script setup>import * as config from '${source}'; console.log(config)</script><template>Blocked</template>`,
+      );
+      const denied = spawnSync("pnpm", ["exec", "nuxt", "build", "--preset", preset], {
+        cwd,
+        env,
+        encoding: "utf8",
+      });
+      assert.notEqual(denied.status, 0, `Unexpected browser import of ${source}`);
+      assert.match(denied.stdout + denied.stderr, /unauth.*server.only/i);
+    }
+    console.log(`Nuxt ${nuxt} with Nitro ${builder} consumer passed`);
+  }
+} finally {
+  await rm(root, { recursive: true, force: true });
+}

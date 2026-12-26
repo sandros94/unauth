@@ -51,7 +51,12 @@
 
   "overrides": [
     {
-      "files": ["src/nitro/index.ts", "src/nitro/_internal/**"],
+      "files": [
+        "src/nitro/index.ts",
+        "src/nitro/_internal/**",
+        "src/nuxt/index.ts",
+        "src/nuxt/_internal/**"
+      ],
       "rules": { "import/no-nodejs-modules": "off" }
     },
     {

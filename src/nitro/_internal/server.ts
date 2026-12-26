@@ -9,7 +9,7 @@ export interface ServerFiles {
 }
 
 /** Generate the runtime and its exported names from the same configuration. */
-export function serverFiles(file: string, plan: ConfigPlan): ServerFiles {
+export function serverFiles(file: string, plan: ConfigPlan, host: string): ServerFiles {
   const { session, authz, signIn } = plan;
   const names: string[] = [];
   const lines = [`import config from ${JSON.stringify(file)}`];
@@ -34,7 +34,10 @@ export function serverFiles(file: string, plan: ConfigPlan): ServerFiles {
   }
   const files: ServerFiles = {
     names,
-    virtual: { "#unauth/server": names.length ? lines.join("\n") : "export {}" },
+    virtual: {
+      "#unauth/host": host,
+      "#unauth/server": names.length ? lines.join("\n") : "export {}",
+    },
     handlers: [],
   };
   if (signIn) providerRoutes(files, { file, signIn, authz: authz !== undefined });
@@ -83,20 +86,20 @@ function sessionModule(plan: SessionPlan, { names, reset }: { names: string[]; r
       );
     else
       lines.push(
-        `import { sealedSessions, deriveJWK } from 'unauth/nitro/runtime'`,
-        `import { useRuntimeConfig } from 'nitro/runtime-config'`,
-        `const actions = sealedSessions(config.session, () => deriveJWK(useRuntimeConfig().unauth.secret, { info: 'unauth:session' }))`,
+        `import { sealedSessions } from 'unauth/nitro/runtime'`,
+        `import { key } from '#unauth/host'`,
+        `const actions = sealedSessions(config.session, () => key('unauth:session'))`,
       );
   }
   if (names.includes("sessionRequire"))
-    lines.push(`import { HTTPError } from 'nitro'
+    lines.push(`import { unauthenticated } from '#unauth/host'
 import { isUnauthError } from 'unauth/error'
 const requireSignedIn = actions.sessionRequire
 actions.sessionRequire = async (event) => {
   try { return await requireSignedIn(event) }
   catch (cause) {
     if (!isUnauthError(cause, 'ERR_AUTHN_UNAUTHENTICATED')) throw cause
-    throw new HTTPError({ status: 401, message: 'Sign in before continuing.', cause })
+    throw unauthenticated(cause)
   }
 }`);
   // Isolate both checks already pending and checks started before a mutation finished.
@@ -125,7 +128,7 @@ actions.sessionRequire = async (event) => {
   return lines.join("\n");
 }
 
-export function declarations(file: string, names: string[]): string {
+export function declarations(file: string, names: string[], host: "nitro" | "nuxt"): string {
   // Declaration emit needs the public entry points to name inferred results.
   const references = [
     ...(names.includes("authz") ? ["unauth/z"] : []),
@@ -144,7 +147,7 @@ export function declarations(file: string, names: string[]): string {
   const types = Object.entries(aliases).map(([name, value]) => `  export type ${name} = ${value}`);
   return `${references}declare module '#unauth/server' {
   type Config = typeof import(${JSON.stringify(file)}).default
-  type Server = import('unauth/nitro/config').ServerFor<Config>
+  type Server = import('unauth/${host}/config').ServerFor<Config>
 ${[...types, ...names.map((name) => `  export const ${name}: Server['${name}']`)].join("\n")}
 }
 `;

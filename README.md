@@ -30,6 +30,8 @@ npx nypm install unauth
 
 ### Session
 
+For [sessions in Nuxt](docs/session/nuxt.md), add `unauth/nuxt` to `modules` and define `server/unauth.config.ts` with `unauth/nuxt/config`. Use `#unauth/server` in your server routes.
+
 For [managed sessions in Nitro 3](docs/session/nitro.md), configure `unauth/nitro` and import `sessionCreate` and `sessionRequire` from `#unauth/server`. Try [switching between personal and read-only notebooks](playgrounds/nitro/README.md) with a local password account.
 
 The standalone `unauth/n` sign-in handler doesn't read or write the application's session. `onSuccess(event, result)` gets the request event and the proven `result.identity`. The application saves whatever session it wants. Here are two ways to write the `createSession` and `useAuthSession` the examples below call:

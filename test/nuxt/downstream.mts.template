@@ -1,0 +1,18 @@
+import type { RequestEvent } from 'nuxt/server';
+import type { ServerFor } from 'unauth/nuxt/config';
+import type config from './emitted/backend/unauth.config.js';
+
+declare const server: ServerFor<typeof config>;
+declare const event: RequestEvent;
+const answer: boolean | undefined = await server.authz.for(event).can('draft:read');
+// @ts-expect-error Permissions must stay narrow across declaration emit.
+await server.authz.for(event).can('draft:raed');
+const view = await server.session.public(event);
+if (view.signedIn) {
+  const name: string = view.user.name;
+  // @ts-expect-error Only the projected user is public.
+  view.user.private;
+}
+type Event = Parameters<typeof config.signIn.account>[0];
+// @ts-expect-error A downstream consumer still needs an event.
+const invalid: Event = 0;

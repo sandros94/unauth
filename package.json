@@ -30,6 +30,10 @@
       "types": "./dist/nitro/runtime/index.d.mts",
       "default": "./dist/nitro/runtime/index.mjs"
     },
+    "./nuxt": {
+      "types": "./dist/nuxt/index.d.mts",
+      "default": "./dist/nuxt/index.mjs"
+    },
     "./nuxt/config": {
       "types": "./dist/nuxt/config.d.mts",
       "default": "./dist/nuxt/config.mjs"
@@ -96,6 +100,7 @@
     "prepack": "pnpm build",
     "test": "vitest run",
     "test:nitro": "node test/nitro/consumer.mjs",
+    "test:nuxt": "node test/nuxt/consumer.mjs",
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit",
     "bench": "vitest bench --run",

@@ -6,6 +6,15 @@ import { inspectConfig } from "./_internal/config.ts";
 import { providerDefaults } from "./_internal/routes.ts";
 import { declarations, installServer, serverFiles } from "./_internal/server.ts";
 
+const host = `import { HTTPError } from 'nitro'
+import { useRuntimeConfig } from 'nitro/runtime-config'
+import { deriveJWK } from 'unauth/nitro/runtime'
+export { defineHandler } from 'nitro'
+export { useRuntimeConfig }
+export const key = info => deriveJWK(useRuntimeConfig().unauth.secret, { info })
+export const unauthenticated = cause => new HTTPError({ status: 401, message: 'Sign in before continuing.', cause })
+`;
+
 /** Register `#unauth/server` from the configuration in Nitro's server directory. */
 const unauth: NitroModule = {
   name: "unauth",
@@ -22,13 +31,13 @@ const unauth: NitroModule = {
       runtimeConfig.unauth = { secret: "", ...runtimeConfig.unauth };
     if (signIn) providerDefaults(runtimeConfig.unauth, signIn.providers);
 
-    const files = serverFiles(file, plan);
+    const files = serverFiles(file, plan, host);
     installServer(nitro, files);
     const dir = join(buildDir, "types");
     await mkdir(dir, { recursive: true });
     await writeFile(
       join(dir, "unauth.d.ts"),
-      declarations(relative(dir, file).replaceAll("\\", "/"), files.names),
+      declarations(relative(dir, file).replaceAll("\\", "/"), files.names, "nitro"),
     );
   },
 };

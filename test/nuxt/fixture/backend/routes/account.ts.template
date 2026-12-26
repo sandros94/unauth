@@ -1,0 +1,20 @@
+import { defineEventHandler } from 'nuxt/server';
+import { authz, session, type PublicSession } from '#unauth/server';
+
+export default defineEventHandler(async event => {
+  event.res.headers.set('cache-control', 'no-store');
+  if (event.req.method === 'DELETE') await session.clear(event);
+  if (new URL(event.req.url).searchParams.has('access')) {
+    const access = authz.for(event);
+    // @ts-expect-error Permissions must match the declared vocabulary.
+    if (false) await access.can('draft:raed');
+    const [read, edit] = await access.can(['draft:read', 'draft:edit']);
+    return { read, editCovered: edit !== undefined };
+  }
+  const view: PublicSession = await session.public(event);
+  if (view.signedIn) {
+    // @ts-expect-error The private field isn't part of the public user.
+    if (view.user.private) throw new Error('Unexpected disclosure');
+  }
+  return view;
+});
