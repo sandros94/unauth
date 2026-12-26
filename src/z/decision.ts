@@ -32,32 +32,33 @@ import {
 import { instant, subjectKey } from "./rules.ts";
 import type { Decision, Evidence, Permission, Rule } from "./types.ts";
 
+/** A bound reader. Integrations can narrow questions to their declared permissions. */
+export interface Reader<C extends Catalog = Catalog, P extends Permission = Permission> {
+  /** Prepare a target from ordered named segments, a tagged template or a stored key. */
+  place: PlaceBuilder<C>;
+  /** Prepare a permission or ordered list for selection and reuse with `can` or `could`. */
+  related<const TInput extends QuestionInput<P>>(input: TInput): PreparedQuestion<TInput>;
+  /** Snapshot every supplied fact. Coverage limits questions, not what the snapshot discloses. */
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- accept applications' additional fields without transporting them
+  issue<const T extends Evidence>(evidence: T, coverage?: GrantCoverage<P>): Grants;
+  /** Include all applicable restrictions, even from groups that supply no assignments. */
+  with<const T extends MixedEvidence | GrantEvidence>(
+    evidence: T,
+  ): {
+    /** Returns `undefined` if any snapshot lacks coverage. Lists keep one result per item. */
+    can: Check<T extends Evidence ? boolean : boolean | undefined, P>;
+    /** A direct witness is the original rule. A grant witness contains reconstructed model fields only. */
+    could: Check<T extends Evidence<infer TRule> ? Decision<TRule> : Decision | undefined, P>;
+  };
+}
+
 /**
  * Bind a catalog, then supply evidence for one or more questions. No storage or membership lookup.
  * Each call reads the bound evidence at one instant and place. Keep it stable during the call.
  * Lists preserve order and duplicates. A refusal interrupts the call instead of returning partial results.
  * @throws `ERR_AUTHZ_CATALOG_INVALID` for an unprepared catalog.
  */
-export function createReader<C extends Catalog>(
-  catalog: C,
-): {
-  /** Prepare a target from ordered named segments, a tagged template or a stored key. */
-  place: PlaceBuilder<C>;
-  /** Prepare a permission or ordered list for selection and reuse with `can` or `could`. */
-  related<const TInput extends QuestionInput>(input: TInput): PreparedQuestion<TInput>;
-  /** Snapshot every supplied fact. Coverage limits questions, not what the snapshot discloses. */
-  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- accept applications' additional fields without transporting them
-  issue<const T extends Evidence>(evidence: T, coverage?: GrantCoverage): Grants;
-  /** Include all applicable restrictions, even from groups that supply no assignments. */
-  with<const T extends MixedEvidence | GrantEvidence>(
-    evidence: T,
-  ): {
-    /** Returns `undefined` if any snapshot lacks coverage. Lists keep one result per item. */
-    can: Check<T extends Evidence ? boolean : boolean | undefined>;
-    /** A direct witness is the original rule. A grant witness contains reconstructed model fields only. */
-    could: Check<T extends Evidence<infer TRule> ? Decision<TRule> : Decision | undefined>;
-  };
-};
+export function createReader<C extends Catalog>(catalog: C): Reader<C>;
 export function createReader(catalog: Catalog) {
   return {
     place: bindPlace(catalog),
@@ -84,13 +85,13 @@ export function createReader(catalog: Catalog) {
  * A bound `can` or `could` call. `T` is the result for one permission, including `undefined` when coverage can be missing.
  * @throws `ERR_AUTHZ_QUESTION_INVALID`, `ERR_AUTHZ_PERMISSION_UNKNOWN`, `ERR_AUTHZ_PLACE_OUTSIDE`, `ERR_AUTHZ_ROLE_INVALID`, `ERR_AUTHZ_GRANTS_INACTIVE` or `ERR_AUTHZ_MALFORMED`.
  */
-export interface Check<T> {
-  (permission: Permission | PreparedQuestion<Permission>, place?: string | PreparedPlace): T;
+export interface Check<T, P extends Permission = Permission> {
+  (permission: P | PreparedQuestion<P>, place?: string | PreparedPlace): T;
+  (permissions: readonly P[] | PreparedQuestion<readonly P[]>, place?: string | PreparedPlace): T[];
   (
-    permissions: readonly Permission[] | PreparedQuestion<readonly Permission[]>,
+    request: QuestionInput<P> | PreparedQuestion<QuestionInput<P>>,
     place?: string | PreparedPlace,
-  ): T[];
-  (request: QuestionInput | PreparedQuestion, place?: string | PreparedPlace): T | T[];
+  ): T | T[];
 }
 
 function ask<T>(

@@ -1,0 +1,7 @@
+import { access, preview, reader } from "./types/consumer.mjs";
+
+const target = reader.place({ draft: "notes" });
+const answers: boolean[] = access.can(preview, target);
+const shared: boolean = access.could("draft:share", target).allowed;
+// @ts-expect-error Emitted declarations still reject unknown permissions.
+access.can("draft:shrae");

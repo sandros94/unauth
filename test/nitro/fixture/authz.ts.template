@@ -1,0 +1,10 @@
+import { defineUnauthConfig } from "unauth/nitro/config";
+
+export default defineUnauthConfig({
+  authz: {
+    catalog: {
+      permissions: ["draft:read", "draft:share"],
+      places: { "/": ["draft"] },
+    },
+  },
+});

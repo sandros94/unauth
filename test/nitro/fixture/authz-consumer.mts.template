@@ -1,0 +1,27 @@
+import { authz } from "#unauth/server";
+// @ts-expect-error A catalog does not enable sessions.
+import { sessionRead } from "#unauth/server";
+
+import type { AuthzConfig, ServerFor } from "unauth/nitro/config";
+
+declare const dynamic: ServerFor<{ authz: AuthzConfig }>["authz"];
+export const checked = ["draft:read"].filter(dynamic.isPermission);
+export const question = dynamic.related(checked);
+export const reader = authz;
+declare const name: string;
+const target = authz.place({ draft: "notes" });
+export const access = authz.with({ subject: "guest", rules: [] });
+export const preview = authz.related(["draft:read", "draft:share"]);
+const allowed: boolean[] = access.can(preview, target);
+if (authz.isPermission(name)) {
+  const declared: "draft:read" | "draft:share" = name;
+  const decision: boolean = access.can(name, target);
+}
+// @ts-expect-error An unchecked string is not a permission.
+access.can(name);
+// @ts-expect-error Typos must not match a broad resource:action overload.
+access.can("draft:shrae");
+// @ts-expect-error Prepared questions use the same permission names.
+authz.related(["draft:read", "draft:delete"]);
+// @ts-expect-error A comment is not a root level.
+authz.place({ comment: "notes" });

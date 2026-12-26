@@ -216,6 +216,8 @@ const magic = defineProvider<{ email: string }>({
 
 ### Authorization (unreleased)
 
+In [Nitro 3](./docs/z/nitro.md), declare `authz.catalog` in `server/unauth.config.ts` and import `authz` from `#unauth/server`. No session is required.
+
 `unauth/z` checks permissions against evidence your application supplies. Keep statements in whatever form suits your store. Pass the relevant rules to the reader. A role and one assignment are enough to start.
 
 ```ts

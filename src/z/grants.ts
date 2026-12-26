@@ -11,9 +11,9 @@ import type { Branch, Evidence, Permission, PlaceKey, Rule, Subject, Time } from
 const kinds = ["assign", "exclude", "deny"] as const;
 
 /** A permission request at any place, or a list of permission requests paired with places. */
-export type GrantCoverage =
-  | QuestionInput
-  | readonly ({ permissions: QuestionInput } & (
+export type GrantCoverage<P extends Permission = Permission> =
+  | QuestionInput<P>
+  | readonly ({ permissions: QuestionInput<P> } & (
       | { target: PlaceKey; subtree?: never }
       | { subtree: PlaceKey; target?: never }
     ))[];

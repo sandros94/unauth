@@ -31,15 +31,41 @@ try {
   build("pnpm", ["install", "--prefer-offline"]);
   const env = { ...process.env, NODE_ENV: "production" };
   delete env.NITRO_UNAUTH_SECRET;
-  for (const carrier of ["sealed", "opaque", "providers", "external"]) {
+  for (const carrier of ["sealed", "opaque", "providers", "external", "authz"]) {
     if (carrier !== "sealed")
       await cp(join(root, `${carrier}.ts.template`), join(root, "backend/unauth.config.ts"));
-    if (carrier === "external") {
-      await cp(join(root, "external-route.ts.template"), join(root, "backend/routes/account.ts"));
-      await cp(join(root, "external-consumer.mts.template"), join(root, "consumer.mts"));
+    if (carrier === "external" || carrier === "authz") {
+      await cp(join(root, `${carrier}-route.ts.template`), join(root, "backend/routes/account.ts"));
+      await cp(join(root, `${carrier}-consumer.mts.template`), join(root, "consumer.mts"));
     }
     build(process.execPath, ["build.mjs"], { env });
-    build("pnpm", ["exec", "tsc", "--noEmit"]);
+    if (carrier === "authz") {
+      build("pnpm", [
+        "exec",
+        "tsc",
+        "--noEmit",
+        "false",
+        "--declaration",
+        "--emitDeclarationOnly",
+        "--rootDir",
+        ".",
+        "--outDir",
+        "types",
+      ]);
+      await cp(join(root, "authz-downstream.mts.template"), join(root, "downstream.mts"));
+      build("pnpm", [
+        "exec",
+        "tsc",
+        "--ignoreConfig",
+        "--strict",
+        "--module",
+        "preserve",
+        "--target",
+        "esnext",
+        "--noEmit",
+        "downstream.mts",
+      ]);
+    } else build("pnpm", ["exec", "tsc", "--noEmit"]);
     const first = "a".repeat(48);
     if (carrier === "providers") {
       build(process.execPath, ["providers.mjs"], { env: { ...env, NITRO_UNAUTH_SECRET: first } });

@@ -63,6 +63,12 @@ export function prepareCatalog(data: unknown): Catalog {
   return prepare(data, false);
 }
 
+export function hasPermission(catalog: Catalog, value: unknown): value is Permission {
+  return (
+    typeof value === "string" && isPermission(value) && indexOfCatalog(catalog).patterns.has(value)
+  );
+}
+
 export function indexOfCatalog(catalog: Catalog): Index {
   if (!catalog?.[prepared]) invalidDeclaration("catalog", "shape");
   return catalog[prepared];

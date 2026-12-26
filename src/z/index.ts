@@ -1,5 +1,5 @@
 export { type Catalog, defineCatalog, prepareCatalog } from "./catalog.ts";
-export { type Check, createReader as read } from "./decision.ts";
+export { type Check, type Reader, createReader as read } from "./decision.ts";
 export {
   type GrantCoverage,
   type GrantEvidence,

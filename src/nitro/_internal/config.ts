@@ -5,6 +5,7 @@ import { presetFactories } from "../providers.ts";
 export type SessionPlan = { opaque: boolean } | { external: ("read" | "create" | "replace")[] };
 
 export interface ConfigPlan {
+  authz?: true;
   session?: SessionPlan;
   signIn?: { providers: string[]; account: boolean };
 }
@@ -48,10 +49,17 @@ export function inspectConfig(source: string, filename: string): ConfigPlan {
     return result;
   }
   const root = fields(expression.arguments[0], "the configuration");
-  if (!root.size) invalid("Configure signIn or session.");
+  if (!root.size) invalid("Configure signIn, session or authz.");
   for (const name of root.keys())
-    if (name !== "session" && name !== "signIn") invalid(`Unknown section "${name}".`);
+    if (!["session", "signIn", "authz"].includes(name)) invalid(`Unknown section "${name}".`);
   const plan: ConfigPlan = {};
+  if (root.has("authz")) {
+    const authz = fields(root.get("authz"), "authz");
+    if (!authz.has("catalog")) invalid("Declare permissions in authz.catalog.");
+    for (const name of authz.keys())
+      if (name !== "catalog") invalid(`Unknown authz field "${name}".`);
+    plan.authz = true;
+  }
   if (root.has("session")) plan.session = sessionPlan();
   if (root.has("signIn")) {
     const signIn = fields(root.get("signIn"), "signIn");

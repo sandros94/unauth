@@ -11,7 +11,7 @@ const prepared = new WeakMap<
 >();
 
 /** A scalar requests one result. A list requests one result per item, in order. */
-export type QuestionInput = Permission | readonly Permission[];
+export type QuestionInput<P extends Permission = Permission> = P | readonly P[];
 
 /** A permission request prepared for selection and evaluation. No subject, place, time or decision is bound. */
 export interface PreparedQuestion<TInput extends QuestionInput = QuestionInput> {

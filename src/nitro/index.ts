@@ -15,12 +15,27 @@ const unauth: NitroModule = {
         prefix: "[unauth/nitro]",
       });
     const file = join(serverDir, "unauth.config.ts");
-    const { session: plan, signIn } = inspectConfig(await readFile(file, "utf8"), file);
+    const { session: plan, signIn, authz } = inspectConfig(await readFile(file, "utf8"), file);
     if (signIn || (plan && "opaque" in plan && !plan.opaque))
       runtimeConfig.unauth = { secret: "", ...runtimeConfig.unauth };
     if (signIn) registerProviders(nitro, { file, signIn });
-    const names = plan ? sessionNames(plan) : [];
-    virtual["#unauth/server"] = plan ? serverModule(file, { plan, names }) : "export {}";
+
+    const names: string[] = [];
+    const lines = [`import config from ${JSON.stringify(file)}`];
+    if (plan) {
+      const methods = sessionNames(plan);
+      names.push(...methods);
+      lines.push(sessionModule(plan, { names: methods }));
+    }
+    if (authz) {
+      names.push("authz");
+      lines.push(
+        `import { authorization } from 'unauth/nitro/runtime'`,
+        `export const authz = authorization(config.authz.catalog)`,
+      );
+    }
+    virtual["#unauth/server"] = names.length ? lines.join("\n") : "export {}";
+
     const dir = join(buildDir, "types");
     await mkdir(dir, { recursive: true });
     await writeFile(
@@ -52,8 +67,8 @@ function sessionNames(plan: SessionPlan) {
   ];
 }
 
-function serverModule(file: string, { plan, names }: { plan: SessionPlan; names: string[] }) {
-  const lines = [`import config from ${JSON.stringify(file)}`];
+function sessionModule(plan: SessionPlan, { names }: { names: string[] }) {
+  const lines: string[] = [];
   if ("external" in plan) {
     lines.push(
       `import { externalSessions } from 'unauth/nitro/runtime'`,
@@ -96,7 +111,11 @@ actions.sessionRequire = async (event) => {
 }
 
 function declarations(file: string, names: string[]) {
-  return `declare module '#unauth/server' {
+  // Declaration emit needs the public entry points to name inferred reader results.
+  const references = names.includes("authz")
+    ? `/// <reference types="unauth/z" />\n/// <reference types="unauth/nitro/runtime" />\n`
+    : "";
+  return `${references}declare module '#unauth/server' {
   type Config = typeof import(${JSON.stringify(file)}).default
   type Server = import('unauth/nitro/config').ServerFor<Config>
 ${names.map((name) => `  export const ${name}: Server['${name}']`).join("\n")}

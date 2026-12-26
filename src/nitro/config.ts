@@ -1,4 +1,6 @@
 import type { H3Event } from "nitro";
+import type { CatalogData } from "../z/types.ts";
+import type { Authorization } from "./runtime/authorization.ts";
 import type { AccountSignIn, IndependentSignIn } from "./providers.ts";
 import type { ExternalActions, ExternalOwner } from "./runtime/external.ts";
 import type {
@@ -46,10 +48,23 @@ export interface ExternalConfig<O extends Capabilities> {
   };
 }
 
+/** Plain declarations. Inline arrays retain their permission names and place levels. */
+export interface AuthzConfig {
+  catalog: CatalogData;
+}
+
+type WithAuthz<T, A> = A extends AuthzConfig ? T & { authz: A } : T;
+
 /** Resolve accounts through a provider and establish managed sessions. */
-export function defineUnauthConfig<const P extends Record<string, unknown>, U, D, V>(
-  config: { signIn: AccountSignIn<P, U, D> } & UnauthConfig<U, D, V>,
-): { signIn: AccountSignIn<P, U, D> } & UnauthConfig<U, D, V>;
+export function defineUnauthConfig<
+  const P extends Record<string, unknown>,
+  U,
+  D,
+  V,
+  const A extends AuthzConfig | undefined = undefined,
+>(
+  config: { signIn: AccountSignIn<P, U, D>; authz?: A } & UnauthConfig<U, D, V>,
+): WithAuthz<{ signIn: AccountSignIn<P, U, D> } & UnauthConfig<U, D, V>, A>;
 /** Resolve accounts for an existing session owner. */
 export function defineUnauthConfig<
   const P extends Record<string, unknown>,
@@ -58,28 +73,49 @@ export function defineUnauthConfig<
   O extends Capabilities & {
     create(event: H3Event, contents: SessionContents<NoInfer<U>, NoInfer<D>>): void;
   },
+  const A extends AuthzConfig | undefined = undefined,
 >(
-  config: { signIn: AccountSignIn<P, U, D> } & ExternalConfig<O>,
-): { signIn: AccountSignIn<P, U, D> } & ExternalConfig<O>;
+  config: { signIn: AccountSignIn<P, U, D>; authz?: A } & ExternalConfig<O>,
+): WithAuthz<{ signIn: AccountSignIn<P, U, D> } & ExternalConfig<O>, A>;
 /** Complete provider sign-in without a session owner. */
-export function defineUnauthConfig<const P extends Record<string, unknown>>(config: {
+export function defineUnauthConfig<
+  const P extends Record<string, unknown>,
+  const A extends AuthzConfig | undefined = undefined,
+>(config: {
   signIn: IndependentSignIn<P>;
   session?: never;
-}): { signIn: IndependentSignIn<P>; session?: never };
+  authz?: A;
+}): WithAuthz<{ signIn: IndependentSignIn<P>; session?: never }, A>;
+/** Use authorization without authentication or sessions. */
+export function defineUnauthConfig<const A extends AuthzConfig>(config: {
+  authz: A;
+  session?: never;
+  signIn?: never;
+}): { authz: A };
 /** Use only the capabilities supplied by the application's session owner. */
-export function defineUnauthConfig<O extends Capabilities>(
-  config: ExternalConfig<O>,
-): ExternalConfig<O>;
+export function defineUnauthConfig<
+  O extends Capabilities,
+  const A extends AuthzConfig | undefined = undefined,
+>(config: ExternalConfig<O> & { authz?: A }): WithAuthz<ExternalConfig<O>, A>;
 /** Define `server/unauth.config.ts`. Omit `public` to expose only signed-in status. */
-export function defineUnauthConfig<User, Data = unknown, View = unknown>(
-  config: UnauthConfig<User, Data, View>,
-): UnauthConfig<User, Data, View>;
+export function defineUnauthConfig<
+  User,
+  Data = unknown,
+  View = unknown,
+  const A extends AuthzConfig | undefined = undefined,
+>(
+  config: UnauthConfig<User, Data, View> & { authz?: A },
+): WithAuthz<UnauthConfig<User, Data, View>, A>;
 export function defineUnauthConfig<T>(config: T): T {
   return config;
 }
 
 /** The named and namespaced utilities generated for the application's configuration. */
-export type ServerFor<C> =
+export type ServerFor<C> = C extends { authz: { catalog: infer D extends CatalogData } }
+  ? { authz: Authorization<D> } & (C extends { session: unknown } ? SessionsFor<C> : unknown)
+  : SessionsFor<C>;
+
+type SessionsFor<C> =
   C extends ExternalConfig<infer O>
     ? WithNamespace<ExternalActions<H3Event, O>>
     : C extends UnauthConfig<infer U, infer D, infer V>
