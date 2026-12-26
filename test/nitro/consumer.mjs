@@ -31,15 +31,15 @@ try {
   build("pnpm", ["install", "--prefer-offline"]);
   const env = { ...process.env, NODE_ENV: "production" };
   delete env.NITRO_UNAUTH_SECRET;
-  for (const carrier of ["sealed", "opaque", "providers", "external", "authz"]) {
+  for (const carrier of ["sealed", "opaque", "providers", "external", "authz", "requests"]) {
     if (carrier !== "sealed")
       await cp(join(root, `${carrier}.ts.template`), join(root, "backend/unauth.config.ts"));
-    if (carrier === "external" || carrier === "authz") {
+    if (carrier === "external" || carrier === "authz" || carrier === "requests") {
       await cp(join(root, `${carrier}-route.ts.template`), join(root, "backend/routes/account.ts"));
       await cp(join(root, `${carrier}-consumer.mts.template`), join(root, "consumer.mts"));
     }
     build(process.execPath, ["build.mjs"], { env });
-    if (carrier === "authz" || carrier === "sealed") {
+    if (carrier === "authz" || carrier === "sealed" || carrier === "requests") {
       build("pnpm", [
         "exec",
         "tsc",
@@ -71,7 +71,10 @@ try {
       build(process.execPath, ["providers.mjs"], { env: { ...env, NITRO_UNAUTH_SECRET: first } });
       continue;
     }
-    const runs = carrier === "sealed" ? [undefined, first, first, "b".repeat(48)] : [undefined];
+    const runs =
+      carrier === "sealed"
+        ? [undefined, first, first, "b".repeat(48)]
+        : [carrier === "requests" ? first : undefined];
     for (const [index, secret] of runs.entries()) {
       const runtime = {
         ...env,

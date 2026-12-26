@@ -1,8 +1,14 @@
 import { defineHandler } from "nitro";
-import { session, sessionRequire } from "#unauth/server";
+import { authz, session, sessionRequire } from "#unauth/server";
 
 export default defineHandler(async (event) => {
-  if (event.req.method === 'POST') await session.create(event, { user: { id: 'irene' } });
+  const access = authz.for(event);
+  if (event.req.method === 'POST') {
+    await session.create(event, { user: { id: 'guest' } });
+    if (await access.can('account:read')) throw new Error('Unexpected access');
+    await session.create(event, { user: { id: 'irene' } });
+  }
+  if (!await access.can('account:read')) throw new Error('Expected access');
   const current = await sessionRequire(event);
   return { id: current.user.id, methods: Object.keys(session).sort() };
 });

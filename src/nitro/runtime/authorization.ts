@@ -1,4 +1,4 @@
-import { defineCatalog, hasPermission } from "../../z/catalog.ts";
+import { type Catalog, defineCatalog, hasPermission } from "../../z/catalog.ts";
 import { createReader, type Reader } from "../../z/decision.ts";
 import type { CatalogData, Permission } from "../../z/types.ts";
 
@@ -14,7 +14,7 @@ type Declared<P extends Permission> = P extends Permission
     : P
   : never;
 
-type Name<C extends CatalogData> = Declared<C["permissions"][number]>;
+export type Name<C extends CatalogData> = Declared<C["permissions"][number]>;
 
 /** Server reader for the application's declared permissions and place hierarchy. */
 export type Authorization<C extends CatalogData> = Reader<
@@ -26,12 +26,17 @@ export type Authorization<C extends CatalogData> = Reader<
 };
 
 /** Prepare the server catalog once, without reading a session or loading evidence. */
-export function authorization<const C extends CatalogData>(data: C): Authorization<C> {
-  const catalog = defineCatalog(data);
+export function authorization<const C extends CatalogData>(data: C): Authorization<C>;
+export function authorization(data: CatalogData) {
+  return catalogReader(defineCatalog(data));
+}
 
+export function catalogReader(
+  catalog: Catalog,
+): Reader & { isPermission(value: unknown): boolean } {
   return {
     ...createReader(catalog),
-    isPermission(value): value is Name<C> {
+    isPermission(value) {
       return hasPermission(catalog, value);
     },
   };

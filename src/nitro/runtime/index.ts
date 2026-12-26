@@ -2,6 +2,13 @@ import type { Disclosure, ManagedServer } from "../config.ts";
 import type { SessionActions } from "./session.ts";
 
 export { authorization, type Authorization, type CheckedPermission } from "./authorization.ts";
+export {
+  requestAuthorization,
+  type RequestAuthorization,
+  type RequestAccess,
+  type RequestCheck,
+  type Resolvers,
+} from "./request.ts";
 export { providerRoute } from "./sign-in.ts";
 export { externalSessions } from "./external.ts";
 export { opaqueSessions } from "./managed.ts";

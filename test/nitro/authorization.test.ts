@@ -20,7 +20,7 @@ const config = defineUnauthConfig({
 describe("Nitro catalog", () => {
   it("generates a reader without a session or running the application at build time", () => {
     const source = "export default defineUnauthConfig({ authz: { catalog: loadCatalog() } })";
-    expect(inspectConfig(source, "app.ts")).toEqual({ authz: true });
+    expect(inspectConfig(source, "app.ts")).toEqual({ authz: { resolve: false } });
     expectTypeOf<keyof ServerFor<typeof config>>().toEqualTypeOf<"authz">();
   });
 

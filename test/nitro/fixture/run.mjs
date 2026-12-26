@@ -11,7 +11,20 @@ const url = `http://127.0.0.1:${server.address().port}/account`;
 try {
   const login = await fetch(url, { method: "POST" });
   const opaque = process.env.TEST_CARRIER === "opaque";
-  if (process.env.TEST_CARRIER === "authz") {
+  if (process.env.TEST_CARRIER === "requests") {
+    assert.equal(login.status, 200);
+    assert.deepEqual(await login.json(), {
+      initial: [true, false],
+      disabled: [false, false],
+      missing: true,
+      denied: false,
+      switched: true,
+      restored: [true, false],
+      explicit: [true, false],
+    });
+    assert.equal((await fetch(url)).status, 401);
+    assert.equal((await fetch(url, { method: "DELETE" })).status, 401);
+  } else if (process.env.TEST_CARRIER === "authz") {
     assert.equal(login.status, 200);
     assert.deepEqual(await login.json(), [true, false]);
     assert.equal(login.headers.get("set-cookie"), null);

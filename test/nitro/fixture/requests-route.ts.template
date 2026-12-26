@@ -1,0 +1,29 @@
+import { authz, session, sessionClear, sessionUpdate } from "#unauth/server";
+import { defineHandler } from "nitro";
+
+const target = authz.place({ draft: "notes" });
+const question = authz.related(["draft:read", "draft:share"]);
+
+export default defineHandler(async (event) => {
+  const access = authz.for(event);
+  if (event.req.method === "GET") return access.can(question, target);
+  if (event.req.method === "DELETE") {
+    await session.create(event, { user: { id: "lea" }, data: { active: true } });
+    await access.can(question, target);
+    await sessionClear(event);
+    return access.can(question, target);
+  }
+  const { id } = await session.create(event, { user: { id: "lea" }, data: { active: true } });
+  const initial = await access.can(question, target);
+  await sessionUpdate(event, { data: { active: false } });
+  const disabled = await access.can(question, target);
+  const grants = authz.issue({ subject: "lea", rules: [] }, "draft:share");
+  await session.update(event, { grants });
+  const [uncovered, denied] = await access.can(question, target);
+  const before = await access.subject();
+  await session.replace(event, { id }, { user: { id: "kai" }, data: { active: true } });
+  const after = await access.subject();
+  const restored = await access.can(question, target);
+  const explicit = await authz.for(event, { subject: 0 }).can(question, target);
+  return { initial, disabled, missing: uncovered === undefined, denied, switched: before !== after, restored, explicit };
+});

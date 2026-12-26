@@ -1,0 +1,11 @@
+import type { H3Event } from "nitro";
+import { access, check, preview, service, target } from "./types/consumer.mjs";
+
+declare const event: H3Event;
+const answers: (boolean | undefined)[] = await access(event).can(preview, target);
+const direct: boolean[] = await service(event).can(preview, target);
+const decision: boolean | undefined = (await check(event))[0]?.allowed;
+// @ts-expect-error No other permissions can be checked, even downstream.
+access(event).can("draft:shrae");
+// @ts-expect-error An explicit subject cannot retrieve the current account.
+service(event).subject();

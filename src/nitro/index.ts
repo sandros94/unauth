@@ -25,14 +25,21 @@ const unauth: NitroModule = {
     if (plan) {
       const methods = sessionNames(plan);
       names.push(...methods);
-      lines.push(sessionModule(plan, { names: methods }));
+      lines.push(sessionModule(plan, { names: methods, reset: authz?.resolve ?? false }));
     }
     if (authz) {
       names.push("authz");
-      lines.push(
-        `import { authorization } from 'unauth/nitro/runtime'`,
-        `export const authz = authorization(config.authz.catalog)`,
-      );
+      if (authz.resolve) {
+        const owner = names.includes("sessionRead") ? ", session" : "";
+        lines.push(
+          `import { requestAuthorization } from 'unauth/nitro/runtime'`,
+          `export const authz = requestAuthorization(config.authz.catalog, config.authz.resolve${owner})`,
+        );
+      } else
+        lines.push(
+          `import { authorization } from 'unauth/nitro/runtime'`,
+          `export const authz = authorization(config.authz.catalog)`,
+        );
     }
     virtual["#unauth/server"] = names.length ? lines.join("\n") : "export {}";
 
@@ -67,7 +74,7 @@ function sessionNames(plan: SessionPlan) {
   ];
 }
 
-function sessionModule(plan: SessionPlan, { names }: { names: string[] }) {
+function sessionModule(plan: SessionPlan, { names, reset }: { names: string[]; reset: boolean }) {
   const lines: string[] = [];
   if ("external" in plan) {
     lines.push(
@@ -99,6 +106,21 @@ actions.sessionRequire = async (event) => {
     throw new HTTPError({ status: 401, message: 'Sign in before continuing.', cause })
   }
 }`);
+  // Isolate both checks already pending and checks started before a mutation finished.
+  if (reset) {
+    const writes = names.filter(
+      (name) => !["session", "sessionRead", "sessionRequire", "sessionPublic"].includes(name),
+    );
+    if (writes.length)
+      lines.push(`for (const name of ${JSON.stringify(writes)}) {
+  const change = actions[name]
+  actions[name] = async (event, ...args) => {
+    authz.reset(event)
+    try { return await change(event, ...args) }
+    finally { authz.reset(event) }
+  }
+}`);
+  }
   if ("external" in plan) {
     const methods = names.slice(1);
     lines.push(

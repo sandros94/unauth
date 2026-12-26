@@ -15,4 +15,13 @@ export default defineUnauthConfig({
       },
     },
   },
+  authz: {
+    catalog: { permissions: ["account:read"] },
+    resolve: {
+      async subject(_event, { session }) { return (await session.require()).user.id; },
+      evidence(_event, { subject }) {
+        return { rules: subject === "irene" ? [{ subject, kind: "assign", value: "account:read" }] : [] };
+      },
+    },
+  },
 });
