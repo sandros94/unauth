@@ -4,21 +4,28 @@ import { cp, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import pkg from "../../package.json" with { type: "json" };
 
 const root = await mkdtemp(join(tmpdir(), "unauth-nitro-"));
 const build = (command, args, options = {}) =>
   execFileSync(command, args, { cwd: root, stdio: "inherit", ...options });
 try {
   const packageDir = fileURLToPath(new URL("../../", import.meta.url));
-  build("pnpm", ["pack", "--pack-destination", root], { cwd: packageDir });
-  const { nitro, rolldown, typescript } = pkg.devDependencies;
+  const archive = "unauth.tgz";
+  build("pnpm", ["pack", "--out", join(root, archive)], { cwd: packageDir });
+
+  // Only the packed manifest has version ranges the standalone app can use without our catalog.
+  const manifest = execFileSync("tar", ["-xOzf", archive, "package/package.json"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  const { devDependencies } = JSON.parse(manifest);
+  const { nitro, rolldown, typescript } = devDependencies;
   const dependencies = {
-    "unauth": `file:./unauth-${pkg.version}.tgz`,
+    "unauth": `file:./${archive}`,
     nitro,
     rolldown,
     typescript,
-    "@types/node": pkg.devDependencies["@types/node"],
+    "@types/node": devDependencies["@types/node"],
   };
   await writeFile(
     join(root, "package.json"),

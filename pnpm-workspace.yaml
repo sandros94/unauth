@@ -2,7 +2,10 @@ packages:
   - playgrounds/*
 
 catalog:
+  "@types/node": ^26.6.5
   h3: ^2.1.2
+  nitro: 3.0.26122300
+  rolldown: 1.2.14
   unjwt: ^0.9.2
 
 allowBuilds:

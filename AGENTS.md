@@ -35,7 +35,7 @@ Before merging authorization changes, verify realistic examples and playgrounds 
 
 - `pnpm install`, then `pnpm dev:prepare`: stub the build, generate the Nitro playground's server declarations, prepare the Nuxt playgrounds and install the pre-commit hook (stub, lint, typecheck). Repeat `dev:prepare` after adding or renaming a Nuxt server util, before running type-aware lint.
 - `pnpm test` or `pnpm vitest run <path>`: run tests. This does not run lint or typechecking.
-- `pnpm test:nitro`: pack the library and install it in a temporary Nitro app. Build sealed, opaque and external sessions, simulated provider flows, a standalone catalog and request authorization. Check generated utilities, downstream declaration use and HTTP behavior. `test/nitro/fixture/*.template` files become consumer sources only in the isolated app.
+- `pnpm test:nitro`: pack the library and install it in a temporary Nitro app. Requires `tar` to read dependency versions from the packed manifest because the app has no workspace catalog. Build sealed, opaque and external sessions, simulated provider flows, a standalone catalog and request authorization. Check generated utilities, downstream declaration use and HTTP behavior. `test/nitro/fixture/*.template` files become consumer sources only in the isolated app.
 - `pnpm --dir playgrounds/nitro test:access`: build the standalone Nitro playground and check password sessions, notebook access, workspace switches and conditional writes over HTTP with in-memory SQLite.
 - `pnpm --dir playgrounds/nuxt-4-opaque test:sessions`: check opaque sessions over HTTP against in-memory PGlite.
 - `pnpm --dir playgrounds/nuxt-4 test:drafts`: build a Nuxt test listener and check draft sharing over HTTP with in-memory SQLite.

@@ -102,16 +102,16 @@
     "unsecure": "^0.3.4"
   },
   "devDependencies": {
-    "@types/node": "^26.6.5",
+    "@types/node": "catalog:",
     "@vitest/coverage-v8": "^5.0.4",
     "automd": "^0.4.3",
     "h3": "catalog:",
-    "nitro": "3.0.26122300",
+    "nitro": "catalog:",
     "obuild": "^0.4.45",
     "oxfmt": "^0.73.0",
     "oxlint": "^1.88.0",
     "oxlint-tsgolint": "^7.0.2004",
-    "rolldown": "1.2.14",
+    "rolldown": "catalog:",
     "simple-git-hooks": "^2.14.0",
     "typescript": "^7.0.2",
     "vitest": "^5.0.4"
