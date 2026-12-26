@@ -1,8 +1,10 @@
 import { defineEventHandler, createError } from "nuxt/server";
 
+import { session } from "#unauth/server";
+
 export default defineEventHandler(async (event) => {
-  const session = await requireAuthSession(event);
-  await session.clear();
+  await session.require(event);
+  await session.clear(event);
 
   throw createError({
     statusCode: 401,

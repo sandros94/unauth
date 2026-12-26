@@ -4,9 +4,25 @@ const login = ref("");
 const user = ref("");
 const password = ref("");
 const say = (line: string) => log.value.unshift(line);
-const notice = useRoute().query.notice;
+if (import.meta.server) useResponseHeader("cache-control").value = "no-store";
 
-const { data: session, refresh } = await useFetch("/me", { default: () => null });
+// An internal SSR fetch receives a rolled cookie, but the browser only sees the page response.
+const cookies = import.meta.server ? useResponseHeader("set-cookie") : undefined;
+const { data: session, refresh } = await useFetch("/me", {
+  default: () => null,
+  onResponse({ response }) {
+    if (!cookies) return;
+    const rolled = response.headers
+      .getSetCookie()
+      .filter((cookie) => cookie.startsWith("__Host-unauth="));
+    if (!rolled.length) return;
+    const previous = cookies.value;
+    cookies.value = [
+      ...(Array.isArray(previous) ? previous : previous ? [String(previous)] : []),
+      ...rolled,
+    ];
+  },
+});
 
 async function call(path: string, method: "GET" | "POST" = "GET", body?: Record<string, unknown>) {
   try {
@@ -39,9 +55,6 @@ function openSocket() {
 <template>
   <main style="font-family: system-ui; max-width: 40rem; margin: 2rem auto">
     <h1>unauth on Nuxt 4</h1>
-    <p v-if="notice === 'use-link-button'">
-      You are signed in: use the connect GitHub button to link another account.
-    </p>
     <template v-if="session">
       <p>
         Signed in as <strong>{{ session.name ?? session.userId }}</strong
@@ -60,8 +73,10 @@ function openSocket() {
           <button v-else @click="confirmDeletion">delete account</button>
         </li>
       </ul>
-      <form action="/auth/github" method="post"><button type="submit">connect GitHub</button></form>
-      <form action="/auth/atproto" method="post">
+      <form action="/auth/github?intent=link" method="post">
+        <button type="submit">connect GitHub</button>
+      </form>
+      <form action="/auth/atproto?intent=link" method="post">
         <input
           v-model="login"
           name="login"

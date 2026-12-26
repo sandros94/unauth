@@ -1,8 +1,7 @@
 import { defineEventHandler } from "nuxt/server";
+import { sessionClear } from "#unauth/server";
 
 export default defineEventHandler(async (event) => {
-  const session = await useAuthSession(event);
-  await session.clear();
-
+  await sessionClear(event);
   return { ok: true };
 });

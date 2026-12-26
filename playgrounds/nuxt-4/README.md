@@ -12,6 +12,12 @@ pnpm dev:nuxt
 
 Open the local URL Nuxt prints. Use a throwaway username and password. You don't need a provider account for the draft walkthrough. For GitHub sign-in, see [`.env.example`](./.env.example).
 
+[The Nuxt module configuration](./server/unauth.config.ts) defines GitHub sign-in, the session and the draft catalog. Set `NUXT_UNAUTH_ORIGIN` to the exact origin you open, including the port. The WebSocket handshake checks it too. If you used the previous example, replace `NUXT_PUBLIC_ORIGIN` and `NUXT_GITHUB_*` with the names in [`.env.example`](./.env.example). Sign in again. The new `__Host-unauth` cookie doesn't reuse the old `unauth-playground` cookie. Your SQLite accounts and drafts stay in place.
+
+The session lasts at most eight hours. Each cookie lasts up to one hour. A read after 15 minutes can renew it within that limit. [The page](./app.vue) forwards the session cookie from its internal `/me` request during server rendering. Otherwise the browser would keep the older deadline. A WebSocket checks the cookie at upgrade and its deadline on each message. Signing out clears the browser cookie but doesn't revoke a retained copy or disconnect a socket.
+
+A normal GitHub sign-in starts a new session. Connecting GitHub instead submits a form with `intent=link`. The callback must see the same session that started the link. [AT Protocol](./server/routes/auth/atproto.ts) uses a separate route for the handle and the Nitro playground's [restricted discovery fetch](../nitro/server/utils/public-fetch.ts).
+
 ## Share a draft
 
 Open two browser profiles or one regular and one private window. Two tabs in the same profile share the sign-in cookie.
@@ -31,7 +37,7 @@ The sealed session identifies the caller. It contains no draft permissions. [The
 
 The preview returns the text and `canShare` for the controls. [Changing the reviewer](./server/api/drafts/%5Bid%5D/reviewer.put.ts) checks permissions again on the server. The write requires the same author and an existing recipient, or `null` to stop sharing. A failed replacement leaves sharing unchanged.
 
-Every action takes one browser request. After database setup, the sealed session needs no database lookup.
+Each draft action takes one browser request. After database setup, the sealed session needs no database lookup.
 
 | Action | SQLite statements | Data returned to the browser on success |
 | --- | --- | --- |

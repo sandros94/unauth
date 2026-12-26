@@ -75,7 +75,8 @@ function ipv6Words(address: string): number[] {
           const [a = 0, b = 0, c = 0, d = 0] = word.split(".").map(Number);
           return [(a << 8) | b, (c << 8) | d];
         });
-  const [head = "", tail] = address.toLowerCase().split("%", 1)[0].split("::");
+  const [host = ""] = address.toLowerCase().split("%", 1);
+  const [head = "", tail] = host.split("::");
   const left = words(head);
   const right = tail === undefined ? [] : words(tail);
   return [...left, ...Array.from({ length: 8 - left.length - right.length }, () => 0), ...right];
