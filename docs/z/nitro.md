@@ -85,21 +85,43 @@ export default defineUnauthConfig<{ id: string }>()({
 });
 ```
 
-In a server handler, derive `target` from the draft you loaded. Prepare a repeated question once, not once per draft:
+### Protect a draft preview
+
+Return the text only when `draft:read` is **`true`**. The second answer controls a Share button. It doesn't authorize the request that changes reviewers.
 
 ```ts
+// server/routes/notes.get.ts
+import { defineHandler, HTTPError } from "nitro";
 import { authz } from "#unauth/server";
 
+const draft = { id: "notes", text: "Private notes" };
+const target = authz.place({ draft: draft.id });
 const preview = authz.related(["draft:read", "draft:share"]);
 
-// Inside the handler:
-const target = authz.place({ draft: draft.id });
-const access = authz.for(event);
-const [canRead, canShare] = await access.can(preview, target);
-if (canRead !== true) throw new Error("Draft unavailable");
+export default defineHandler(async (event) => {
+  event.res.headers.set("Cache-Control", "no-store");
+  event.res.errHeaders.set("Cache-Control", "no-store");
+
+  const [canRead, canShare] = await authz.for(event).can(preview, target);
+  if (canRead === false) throw new HTTPError({ status: 404, message: "Draft not found." });
+  if (canRead !== true) throw new Error("No evidence covers this draft.");
+
+  return { text: draft.text, canShare };
+});
 ```
 
+This route uses a fixed draft. For a dynamic route, derive the target from the actual resource and send the same `404` for a missing draft and a denied read. Nitro uses `errHeaders` on thrown errors, so set the cache policy on both paths.
+
 Creating the handle costs no I/O. With a sealed session and one query for both permissions this check costs one evidence read. An opaque session can add a session read. There is no extra browser request or automatic response body. The query sends candidate values and covering place keys. The response from storage grows with the matching evidence. For a listing, [group compatible queries](places.md#select-for-the-target-not-its-entire-subtree) yourself and use `authz.with` for each corresponding selection. The request reader doesn't batch distinct targets.
+
+### Handle each outcome
+
+- No session: the `session.require()` in this example stops the request with `401`. Authorization alone doesn't require sign-in.
+- `false`: stop. This route hides the draft with `404`. If a reader can see the draft but can't manage reviewers, the management route can return `403`.
+- `undefined`: a snapshot didn't cover that permission. [Get sufficient evidence or stop](grants.md#distinguish-a-miss-from-a-denial). The direct rules above always give a boolean on success. With grants, an uncovered `canShare` drops out of the JSON object without blocking an allowed preview. An uncovered **required** check stops this example with a server error.
+- Invalid evidence or a failed lookup: let the error propagate unless you handle that specific failure. Don't retry it as a miss or send internal messages, rules or witnesses to the client. Nitro’s default production handler returns a generic `500` for unhandled errors.
+
+Check individual answers. `[false]` and a `could` result like `{ allowed: false }` are both truthy in JavaScript. For one permission use `await access.can(permission, target)` or inspect `(await access.could(permission, target))?.allowed`. For a list, decide which answers the operation needs. If it requires at least one check, remember that `[].every(Boolean)` is `true`.
 
 ### Which hooks run?
 
@@ -121,7 +143,18 @@ On the same event, `can` and `could` share pending and completed decisions for t
 
 Call `authz.reset(event)` after changing access, acting context or an externally managed identity, or when you need a new evaluation time. Generated session mutations already reset authorization. Existing handles see the reset. A pending call can still return its earlier result to its own caller.
 
-**Resetting does not refresh the session, update grants or bypass a cache.** If a write requires current statements, select them in the application's write transaction and check with `authz.with`. See the [Newsroom transaction](../../playgrounds/h3/newsroom.ts) and [Forge conditional write](../../playgrounds/h3/forge.ts). A committed rule change and delivering new grants to a browser are separate operations.
+**Resetting does not refresh the session, update grants or bypass a cache.** A committed rule change and delivering new grants to a browser are separate operations.
+
+### Protect the write itself
+
+Suppose a reviewer loses access after middleware checked the draft. Repeating the same check in the handler reuses the earlier answer. Even a fresh lookup leaves time for another change before the write.
+
+If the permission must still hold when you write, keep the check and the change together:
+
+- [Newsroom](../../playgrounds/h3/newsroom.ts) starts a SQLite write transaction, reads the session, post and current rules, checks the required permissions with `auth.with(evidence).can(question)` and rolls back on failure. In Nitro, use `authz.with(evidence)` inside the same boundary.
+- [Forge](../../playgrounds/h3/forge.ts) inserts a deployment only if the job, developer and installation satisfy the conditions in the insert itself.
+
+When several permissions must hold together, use evidence that describes one consistent state. Two `true` answers from different versions can describe access nobody held at any one time.
 
 ## Check a dynamic name
 

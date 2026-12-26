@@ -23,8 +23,28 @@ try {
       restored: [true, false],
       explicit: [true, false],
     });
-    assert.equal((await fetch(url)).status, 401);
     assert.equal((await fetch(url, { method: "DELETE" })).status, 401);
+
+    const signIn = await fetch(`${url}?reviewer`, { method: "POST" });
+    assert.equal(signIn.status, 204);
+    const cookie = signIn.headers.get("set-cookie").split(";")[0];
+    async function open(path, status, headers = { cookie }) {
+      const response = await fetch(`${url}${path}`, { headers });
+      const body = await response.text();
+      assert.equal(response.status, status, body);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      assert.equal(response.headers.get("set-cookie"), null);
+      if (status !== 200) assert.doesNotMatch(body, /private|draft:|lea|ERR_AUTHZ|stack/i);
+      return body;
+    }
+
+    await open("", 401, {});
+    assert.deepEqual(JSON.parse(await open("", 200)), { text: "Private notes", canShare: false });
+    await open("?reviewers", 403);
+    const hidden = await open("?draft=budget", 404);
+    assert.equal(await open("?draft=missing", 404), hidden);
+    assert.deepEqual(JSON.parse(await open("?draft=plan", 200)), { text: "Private plan" });
+    await open("?draft=plan&reviewers", 500);
   } else if (process.env.TEST_CARRIER === "authz") {
     assert.equal(login.status, 200);
     assert.deepEqual(await login.json(), [true, false]);

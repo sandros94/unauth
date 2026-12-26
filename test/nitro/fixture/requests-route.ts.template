@@ -1,12 +1,48 @@
 import { authz, session, sessionClear, sessionUpdate } from "#unauth/server";
-import { defineHandler } from "nitro";
+import { defineHandler, HTTPError } from "nitro";
 
 const target = authz.place({ draft: "notes" });
 const question = authz.related(["draft:read", "draft:share"]);
 
+const drafts = [
+  { id: "notes", text: "Private notes", reviewers: ["lea"] },
+  { id: "budget", text: "Private budget", reviewers: [] },
+  { id: "plan", text: "Private plan", reviewers: ["lea"] },
+];
+
 export default defineHandler(async (event) => {
+  const params = new URL(event.req.url).searchParams;
   const access = authz.for(event);
-  if (event.req.method === "GET") return access.can(question, target);
+  if (event.req.method === "GET") {
+    event.res.headers.set("Cache-Control", "no-store");
+    event.res.errHeaders.set("Cache-Control", "no-store");
+    const id = params.get("draft") ?? "notes";
+    const [canRead, canShare] = await access.can(question, authz.place({ draft: id }));
+    if (canRead === undefined) throw new Error("No evidence covers this private draft.");
+    const draft = drafts.find(row => row.id === id);
+    if (!draft || canRead !== true) throw new HTTPError({ status: 404, message: "Draft not found." });
+
+    if (params.has("reviewers")) {
+      if (canShare === false) throw new HTTPError({ status: 403, message: "You can't manage reviewers." });
+      if (canShare !== true) throw new Error("No evidence covers the private reviewer list.");
+      return { reviewers: draft.reviewers };
+    }
+    return { text: draft.text, canShare };
+  }
+  if (event.req.method === "POST" && params.has("reviewer")) {
+    const subject = "lea";
+    const grants = authz.issue({
+      subject,
+      rules: drafts.filter(draft => draft.reviewers.includes(subject)).map(draft => ({
+        subject, kind: "assign" as const, value: "draft:read", place: authz.place({ draft: draft.id }).key,
+      })),
+    }, [
+      { permissions: "draft:read", subtree: "/" },
+      { permissions: "draft:share", target: target.key },
+    ]);
+    await session.create(event, { user: { id: subject }, grants });
+    return new Response(null, { status: 204 });
+  }
   if (event.req.method === "DELETE") {
     await session.create(event, { user: { id: "lea" }, data: { active: true } });
     await access.can(question, target);
