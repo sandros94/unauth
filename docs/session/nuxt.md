@@ -151,6 +151,29 @@ Only in `"all"` mode, and only if you configure `authz.public`, the generated GE
 
 Each operation takes one browser request. Sealed sessions need no store call. With an opaque credential, an ordinary read needs one lookup, and sign-out needs one deletion. Rolling can add storage operations and a replacement cookie. Your callbacks can do additional work. Response size grows with the public user fields and any selected grants and decisions.
 
+### Show the last confirmed session
+
+Call `useAuthSession()` where you need it. The call starts retrieval. Add `await` if the page should wait. Both forms return the same refs and methods.
+
+```vue
+<script setup lang="ts">
+const { user, signedIn, status, error, refresh } = await useAuthSession();
+</script>
+
+<template>
+  <p v-if="signedIn === true">Signed in as {{ user?.name ?? "a member" }}</p>
+  <a v-else-if="signedIn === false" href="/auth/github">Sign in with GitHub</a>
+  <p v-else-if="status === 'pending'">Checking your session…</p>
+  <button v-if="error" @click="refresh()">Retry session check</button>
+</template>
+```
+
+This example uses the `name` projection above. **Only `signedIn === false` confirms a guest.** A signed-in session can have no public `user`. Until a read succeeds, `session` and `signedIn` are `undefined`. `status` is `idle`, `pending`, `success` or `error`.
+
+`refresh()` requests the configured endpoint again. A failure, including a missing route that returns HTML, leaves the previous display in place. Check `error` before relying on freshness. A successful response replaces the whole view. In `"all"` mode this updates shared authorization checks too. A missing `access` field removes earlier answers.
+
+After switching accounts or contexts, call `clear()` before `await refresh()` so a delayed result or failed refresh can't show the previous account. Clear any separately loaded private data too. `clear()` cancels the pending read and forgets the local view. It doesn't call the logout route, revoke a credential or change another tab. After a successful logout, refresh to obtain the guest view. A failed logout doesn't establish one.
+
 ## Choose who handles each route
 
 Set `unauth.endpoints: false` to disable both generated session routes. This doesn't disable `#unauth/server` or the `/auth/<provider>` routes. To keep just one default, set the other to `false`.
@@ -195,7 +218,34 @@ Import handlers from `nuxt/server` so both builders supply a Nuxt request event.
 
 ## Render a signed-in page
 
-Nuxt's `useFetch` can send the incoming cookie to a local route during server rendering and reuse the result at hydration. The internal route's response isn't the page response. If the route renews a credential, forward its `Set-Cookie` to the page, or the browser keeps the old cookie. Preserve unrelated cookies already on the response. Only forward cookies from a trusted local route.
+`useAuthSession()` makes one internal request on an ordinary server render. Nuxt reuses the result at hydration. Other consumers share that read. A client-only load or an explicit refresh makes one browser request. Neither `useAuthz()` nor adding the module requests a session.
+
+To reuse a public response that server middleware already produced, set `event.context.unauth = { path: "/api/_unauth/session", view }`. The path must match the configured GET endpoint. Supply **the same browser-safe view** that handler would return, not the private session or a function. This skips the initial request, not an explicit refresh. With the GET disabled, omit `path`. Without a supplied view or an endpoint, the session stays unknown. External owners provide their own endpoint or view and manage their own credentials.
+
+The composable sets `Cache-Control: no-store` for personalized rendering. It defers retrieval until after hydration on prerendered pages and pages identified as shared caches or streaming responses. Don't let a proxy cache personalized HTML or payloads. Nuxt can't see every downstream cache rule. Keep other personalized fetches and middleware out of shared pages too.
+
+### Carry a renewed cookie to the next request
+
+An internal response isn't the page response. The `sessionCookies` addon, already used by `useAuthSession()`, forwards managed replacements and deletions to the page. Use it on **trusted local requests** that follow the session read or can change its credential.
+
+```ts
+// app/composables/details.ts
+import { createUseFetch } from "#app/composables/fetch";
+import { sessionCookies } from "#unauth/cookies";
+
+export const useDetailsFetch = createUseFetch({ addons: [sessionCookies] });
+```
+
+```ts
+const { signedIn } = await useAuthSession();
+if (signedIn.value === true) {
+  const { data } = await useDetailsFetch("/api/details");
+}
+```
+
+The second request sees the latest managed cookie, including chunks. Each handler still runs and incurs its own storage costs. The addon adds no requests. Cookie header bytes grow with the credential and the number of replacements. Keep the cookie name and numbered chunks reserved for this session.
+
+Use a local path with the default base URL. Don't use this addon for a proxy or allow a later hook to change the destination. It disables automatic redirects during managed SSR. Supplying your own `Cookie` header or custom transport opts out of continuity. Plain `useFetch` can still send the original credential. Await each operation that can rotate it. Concurrent rotations and delivery to the browser aren't atomic.
 
 The [sealed playground page](../../playgrounds/nuxt-4/app.vue) does this for `/me` on Nitro 2. Its [HTTP test](../../playgrounds/nuxt-4/test/drafts.mjs) advances the clock past the original credential deadline and checks that the renewed cookie still works. The [opaque playground](../../playgrounds/nuxt-4-opaque/README.md) instead reads the profile and session in one database call without renewing the cookie.
 

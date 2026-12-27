@@ -6,6 +6,7 @@ import {
   addImports,
   addPluginTemplate,
   addServerHandler,
+  addServerPlugin,
   addServerTemplate,
   addTemplate,
   addTypeTemplate,
@@ -20,6 +21,7 @@ import { providerDefaults } from "../nitro/_internal/routes.ts";
 import { declarations, installServer, serverFiles } from "../nitro/_internal/server.ts";
 import { composable, plugin } from "./_internal/access.ts";
 import { staticCatalog } from "./_internal/catalog.ts";
+import { cookies, renderSession, sessionComposable } from "./_internal/session.ts";
 import { endpointHandler, sessionEndpoints, type EndpointOptions } from "./_internal/endpoints.ts";
 
 const host = `import { createError, deriveSecret } from 'nuxt/server'
@@ -79,6 +81,29 @@ const unauth: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
     const routes = sessionEndpoints(plan, endpoints);
     const serverTemplates = resolve(nuxt.options.buildDir, "unauth/server").replaceAll("\\", "/");
     installEndpoints(nuxt, routes, authz === "all" && !!plan.authz?.public);
+    const resolver = createResolver(import.meta.url);
+    if (plan.session || routes.session) {
+      const managed = plan.session !== undefined && !("external" in plan.session);
+      nuxt.options.alias["#unauth/session-runtime"] =
+        await resolver.resolvePath("./runtime/session");
+      const render = addTemplate({
+        filename: "unauth/server/render.mjs",
+        write: true,
+        getContents: () => renderSession(managed, version),
+      });
+      addServerPlugin(render.dst);
+      nuxt.options.alias["#unauth/cookies"] = addTemplate({
+        filename: "unauth/cookies.ts",
+        write: true,
+        getContents: () => cookies,
+      }).dst;
+      const session = addTemplate({
+        filename: "unauth/session.ts",
+        write: true,
+        getContents: () => sessionComposable(routes.session?.path, authz === "all"),
+      });
+      addImports({ from: session.dst, name: "useAuthSession" });
+    }
 
     let published: string | undefined;
     if (authz !== "server") {
@@ -97,7 +122,6 @@ const unauth: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
       addImports({ from: "#unauth/catalog", name: "catalog", as: "authzCatalog" });
 
       if (authz === "all") {
-        const resolver = createResolver(import.meta.url);
         nuxt.options.alias["#unauth/access-runtime"] =
           await resolver.resolvePath("./runtime/access");
         const access = addTemplate({

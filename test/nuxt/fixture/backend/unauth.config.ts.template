@@ -19,11 +19,11 @@ export default defineUnauthConfig({
       const name = identity.provider === 'github' ? identity.profile.login : identity.profile.username;
       const user = { id: subject, name, private: 'private-account' };
       const grants = authz.issue({ subject, rules: [{ subject, kind: 'assign', value: 'reader' }] }, 'draft:read');
-      return { user, grants, data: { tenant: tenant(event) } };
+      return { user, grants, data: { tenant: tenant(event), padding: 'x'.repeat(3500) } };
     },
     link(_event, { user, identity }) { return identity.subject === user.id; },
   },
-  session: { maxAge: '1h', public({ user }) { return { name: user.name }; } },
+  session: { maxAge: '1h', token: { maxAge: '5m', rolling: '1m' }, public({ user }) { return { name: user.name }; } },
   authz: {
     catalog,
     resolve: {

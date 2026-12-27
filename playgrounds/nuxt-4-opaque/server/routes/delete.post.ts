@@ -1,4 +1,5 @@
 import { sessionRequire } from "#unauth/server";
+import { useAuthSession } from "../utils/session";
 
 export default defineTransactionalHandler(async (event) => {
   const { user } = await sessionRequire(event);

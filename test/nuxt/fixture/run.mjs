@@ -78,13 +78,16 @@ async function github(link = false) {
   assert.ok(state);
   const done = await request(`/auth/github?code=mock&state=${encodeURIComponent(state)}`, 302);
   assert.equal(done.headers.get("location"), "/");
-  return jar.get("__Host-unauth");
+  return [...jar.values()].join("; ");
 }
 
 try {
   const { listener, middleware } = await import("./.output/server/index.mjs");
   server.on("request", process.argv[2] === "2" ? listener : middleware);
-  const page = (await request("/", 200)).text;
+  const initial = await request("/", 200);
+  assert.equal(initial.headers.get("cache-control"), "no-store");
+  const page = initial.text;
+  assert.match(page, /id="session">false::success/);
   assert.match(page, /My account/);
   assert.equal(page.includes("reader draft:read draft:edit"), published);
   if (checks) {
@@ -113,15 +116,44 @@ try {
   assert.equal(jar.size, 0);
   const first = await github();
   assert.ok(first);
+  const signedIn = (await request("/", 200)).text;
+  assert.match(
+    signedIn,
+    process.argv[3] === "catalog"
+      ? /id="session">false::success/
+      : /id="session">true:Irene:success/,
+  );
+  assert.doesNotMatch(signedIn, /__Host-unauth/);
   if (checks) {
-    const signedIn = (await request("/", 200)).text;
     assert.match(signedIn, /id="global">true:unknown/);
     assert.match(signedIn, /id="local">false:unknown/);
     assert.match(signedIn, /id="source">0</);
     assert.match(signedIn, /id="missing">unknown</);
     const guest = await fetch(origin);
     assert.match(await guest.text(), /id="global">unknown:unknown/);
-    assert.doesNotMatch(signedIn, /__Host-unauth/);
+    const supplied = await fetch(origin + "/?supplied", { headers: { cookie: first } });
+    const html = await supplied.text();
+    assert.match(html, /id="session">true:Irene:success/);
+    assert.match(html, /id="global">unknown:unknown/);
+    for (const fail of [false, true]) {
+      const rendered = await fetch(origin, {
+        headers: { "cookie": first, "x-rotate": fail ? "fail" : "yes" },
+      });
+      assert.equal(rendered.status, fail ? 503 : 200);
+      assert.equal(rendered.headers.get("cache-control"), "no-store");
+      const issued = new Map();
+      for (const header of rendered.headers.getSetCookie()) {
+        const [pair] = header.split(";");
+        issued.set(pair.split("=")[0], pair);
+      }
+      assert.equal(issued.get("theme"), "theme=dark");
+      assert.equal(issued.has("unrelated"), false);
+      assert.equal(issued.get("__Host-unauth.1"), "__Host-unauth.1=");
+      const next = await fetch(origin + "/account?step", {
+        headers: { cookie: issued.get("__Host-unauth") },
+      });
+      assert.deepEqual(await next.json(), { step: "details" });
+    }
   }
   const view = await request("/account", 200);
   assert.equal(view.headers.get("cache-control"), "no-store");
@@ -156,10 +188,23 @@ try {
     });
     const projection = await request(`${sessionPath}?fail`, checks ? 500 : 200);
     assert.equal(projection.headers.get("cache-control"), "no-store");
-    assert.equal(jar.get("__Host-unauth"), first);
+    assert.equal([...jar.values()].join("; "), first);
   }
   assert.equal(await github(true), first);
   if (process.argv[3] !== "catalog") {
+    const now = Date.now();
+    Date.now = () => now + 70_000;
+    const renewed = await request("/", 200);
+    assert.match(renewed.text, /id="session">true:Irene:success/);
+    assert.deepEqual(
+      renewed.headers.getSetCookie().map((line) => line.split("=")[0]),
+      ["__Host-unauth", "__Host-unauth.1", "__Host-unauth.2"],
+    );
+    assert.notEqual([...jar.values()].join("; "), first);
+    Date.now = () => now + 310_000;
+    const expired = await fetch(origin + "/account?access", { headers: { cookie: first } });
+    assert.equal(expired.status, 401);
+    await request("/account?access", 200);
     const logout = await request(logoutPath, 204, "POST");
     assert.equal(logout.headers.get("cache-control"), "no-store");
     assert.equal(logout.text, "");

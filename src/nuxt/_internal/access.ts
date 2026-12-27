@@ -7,6 +7,9 @@ import { accessClock, browserReader, type AccessInput } from '#unauth/access-run
 type Permission = typeof catalog.permissions[number]
 type Source = () => AccessInput<Permission> | null | undefined
 const reader = browserReader(catalog)
+export function validateAccess(value: unknown) {
+  if (value !== undefined) reader.select(value as AccessInput<Permission>, () => 0)
+}
 type Could = ReturnType<typeof reader.select>
 type Checks = Pick<typeof reader, 'place' | 'isPermission'> & {
   can: (...args: Parameters<Could>) => boolean | undefined

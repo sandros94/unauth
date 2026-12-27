@@ -2,11 +2,10 @@
 import { accountLabel } from '#shared/labels';
 
 const global = useAuthz();
-if (import.meta.server) useResponseHeader('cache-control').value = 'no-store';
-const { data } = await useFetch('/account?controls');
-// Supply the shared snapshot explicitly. No generated session endpoint is involved.
-const snapshot = useState<typeof data.value>('unauth:view');
-if (data.value) snapshot.value = data.value;
+const { user, signedIn, status } = await useAuthSession();
+const { data } = await useLocal('/account?controls');
+if (import.meta.server && useRequestHeader('x-rotate') === 'fail') throw createError({ status: 503 });
+const grants = useAuthz(() => data.value && 'access' in data.value ? data.value.access : undefined);
 const local = useAuthz(() => data.value && 'detail' in data.value ? data.value.detail : undefined);
 const absent = useAuthz(() => undefined);
 const { $can, $could } = useNuxtApp();
@@ -28,10 +27,11 @@ if (false) {
 </script>
 <template>
   <p>{{ accountLabel }}: reader {{ authzCatalog.permissions.join(' ') }}</p>
+  <span id="session">{{ signedIn }}:{{ user?.name }}:{{ status }}</span>
   <p id="global">{{ $can('draft:read') ?? 'unknown' }}:{{ $could('draft:edit')?.allowed ?? 'unknown' }}</p>
   <p id="local">{{ local.can('draft:read') ?? 'unknown' }}:{{ local.could('draft:edit')?.allowed ?? 'unknown' }}</p>
   <p id="missing">{{ absent.can('draft:read') ?? 'unknown' }}</p>
-  <p id="source">{{ global.could('draft:read', { place: global.place('/') })?.by?.subject ?? 'unknown' }}</p>
+  <p id="source">{{ grants.could('draft:read', { place: global.place('/') })?.by?.subject ?? 'unknown' }}</p>
   <!-- @vue-expect-error -->
   <p v-if="false && $can('draft:raed')">Invalid</p>
 </template>

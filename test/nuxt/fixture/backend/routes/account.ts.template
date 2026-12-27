@@ -11,6 +11,7 @@ export default defineEventHandler(async event => {
     const [read, edit] = await access.can(['draft:read', 'draft:edit']);
     return { read, editCovered: edit !== undefined };
   }
+  if (event.url.searchParams.has('step')) return { step: (await session.require(event)).data?.padding };
   const view: PublicSession = await session.public(event);
   if (view.signedIn) {
     // @ts-expect-error The private field isn't part of the public user.
@@ -18,6 +19,13 @@ export default defineEventHandler(async event => {
   }
   if (new URL(event.req.url).searchParams.has('public')) return { ...view, access: await authz.public(event) };
   if (new URL(event.req.url).searchParams.has('controls') && view.signedIn) {
+    if (event.req.headers.has('x-rotate')) {
+      if (event.req.headers.get('cookie')?.includes('__Host-unauth.1=')) throw new Error('Stale chunks');
+      const { data } = await session.require(event);
+      if (data?.padding !== 'middleware') throw new Error('Stale credential');
+      await session.update(event, { data: { ...data, padding: 'details' } });
+      event.res.headers.append('set-cookie', 'unrelated=value; Path=/');
+    }
     const subject = 0;
     const grants = authz.issue({ subject, rules: [{ subject, kind: 'assign', value: 'reader' }] }, 'draft:read');
     const detail = { decisions: [{ permission: 'draft:read', allowed: false }] } as const;

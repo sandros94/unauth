@@ -6,6 +6,7 @@ import { accountLabel } from '#shared/labels';
 if (false) useAuthz();
 const read: 'draft:read' = catalog.permissions[0];
 const roles = Object.keys(catalog.roles);
+const { signedIn, status } = await useAuthSession();
 async function owner() {
   const view = await $fetch('/api/_unauth/session');
   const name: 'app' = view.owner;
@@ -21,4 +22,4 @@ const other: typeof catalog.permissions[number] = 'draft:typo';
 const privateNotes = catalog.notes;
 if (catalog !== authzCatalog || !Object.isFrozen(catalog.roles.reader)) throw new Error('Expected a shared immutable vocabulary');
 </script>
-<template><p>{{ accountLabel }}: {{ roles.join(',') }} {{ read }} {{ authzCatalog.permissions[1] }}</p></template>
+<template><span id="session">{{ signedIn }}::{{ status }}</span><p>{{ accountLabel }}: {{ roles.join(',') }} {{ read }} {{ authzCatalog.permissions[1] }}</p></template>

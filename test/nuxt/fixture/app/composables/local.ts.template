@@ -1,0 +1,4 @@
+import { createUseFetch } from '#app/composables/fetch';
+import { sessionCookies } from '#unauth/cookies';
+
+export const useLocal = createUseFetch({ addons: [sessionCookies] });

@@ -4,6 +4,22 @@ import { accountLabel } from '#shared/labels';
 import type { catalog } from '#unauth/catalog';
 // @ts-expect-error No browser checks by default.
 if (false) useAuthz();
+const loading = useAuthSession();
+const { user, session, signedIn, status, error, refresh } = await loading;
+if (user !== loading.user || status !== loading.status || error !== loading.error || refresh !== loading.refresh) throw new Error('Different session handles');
+if (false) {
+  const name: string | undefined = user.value?.name;
+  // @ts-expect-error The public session omits private fields.
+  user.value?.private;
+  // @ts-expect-error A guest result must not be inferred from missing state.
+  const confirmed: boolean = signedIn.value;
+  // @ts-expect-error No public access in server mode.
+  session.value?.access;
+  // @ts-expect-error The public user is read-only.
+  if (user.value) user.value.name = 'Edited';
+  // @ts-expect-error The shared session is read-only.
+  session.value = undefined;
+}
 async function profile() {
   const result = await $fetch('/api/_unauth/session');
   // @ts-expect-error No automatic authorization projection in server mode.
@@ -16,4 +32,4 @@ async function profile() {
   }
 }
 </script>
-<template><button @click="profile">{{ accountLabel }}</button></template>
+<template><button @click="profile">{{ accountLabel }}</button><span id="session">{{ signedIn }}:{{ user?.name }}:{{ status }}</span></template>
