@@ -1,18 +1,20 @@
+import {
+  decisionIndex,
+  type DecisionReader,
+  type PublicDecision,
+} from "../../_internal/decisions.ts";
 import { configError, isRecord } from "../../_internal/shared.ts";
 import type { WebRequestEvent } from "../../n/request-event.ts";
 import { malformed } from "../../z/_internal/refuse.ts";
 import { type Grants, validateGrants } from "../../z/grants.ts";
-import type { PreparedPlace } from "../../z/place.ts";
 import { subjectKey } from "../../z/rules.ts";
-import type { Permission, PlaceKey, Subject } from "../../z/types.ts";
+import type { Permission, Subject } from "../../z/types.ts";
 import { sessionContext, type SessionContext, type SessionReader } from "./request.ts";
-
-type Answers<P> = readonly { permission: P; place?: PlaceKey; allowed: boolean }[];
 
 /** Selected facts, exact answers or both. Supply the correct subject before evaluating grants. */
 export type PublicAccess<P extends Permission = Permission> = { subject?: Subject } & (
-  | { grants: Grants; decisions?: Answers<P> }
-  | { grants?: Grants | undefined; decisions: Answers<P> }
+  | { grants: Grants; decisions?: readonly PublicDecision<P>[] }
+  | { grants?: Grants | undefined; decisions: readonly PublicDecision<P>[] }
 );
 
 export type AccessProjection<E, A, S, P extends Permission> = (
@@ -20,16 +22,11 @@ export type AccessProjection<E, A, S, P extends Permission> = (
   context: { authz: A } & SessionContext<S>,
 ) => PublicAccess<P> | undefined | Promise<PublicAccess<P> | undefined>;
 
-interface Reader<P extends Permission = Permission> {
-  isPermission(value: unknown): value is P;
-  place(key: string): PreparedPlace;
-}
-
-type ReaderName<A> = A extends Reader<infer P> ? P : never;
+type ReaderName<A> = A extends DecisionReader<infer P> ? P : never;
 
 /** Add disclosure to the existing reader without invoking a resolver or reading a session. */
 export function publicAuthorization<
-  A extends Reader,
+  A extends DecisionReader,
   S = never,
   E extends WebRequestEvent = WebRequestEvent,
 >(
@@ -38,7 +35,7 @@ export function publicAuthorization<
   session?: SessionReader<S, E>,
 ): A & { public(event: E): Promise<PublicAccess<ReaderName<A>> | undefined> };
 export function publicAuthorization(
-  authz: Reader,
+  authz: DecisionReader,
   project: unknown,
   session?: SessionReader<unknown>,
 ): object {
@@ -57,7 +54,9 @@ export function publicAuthorization(
       return {
         ...(subject !== undefined && { subject }),
         ...(grants !== undefined && { grants: publicGrants(grants) }),
-        ...(decisions !== undefined && { decisions: publicAnswers(authz, decisions) }),
+        ...(decisions !== undefined && {
+          decisions: [...decisionIndex(authz, decisions).values()],
+        }),
       };
     },
   };
@@ -65,28 +64,8 @@ export function publicAuthorization(
 
 function checkProjection(
   project: unknown,
-): asserts project is AccessProjection<WebRequestEvent, Reader, never, Permission> {
+): asserts project is AccessProjection<WebRequestEvent, DecisionReader, never, Permission> {
   if (typeof project !== "function") invalid("Provide a function for authz.public or omit it.");
-}
-
-function publicAnswers(authz: Reader, decisions: Answers<Permission>) {
-  if (!Array.isArray(decisions)) invalid("Return an array of decisions from authz.public.");
-  const result = [];
-  const seen = new Set<string>();
-  for (const decision of decisions) {
-    if (!isRecord(decision)) invalid("Return an object for each public decision.");
-    const { permission, place, allowed } = decision;
-    if (!authz.isPermission(permission) || typeof allowed !== "boolean")
-      invalid("Give each public decision a declared permission and a boolean allowed value.");
-    if (place !== undefined && typeof place !== "string")
-      invalid("Use a canonical place key in a public decision.");
-    const key = place === undefined ? "/" : authz.place(place).key;
-    const pair = JSON.stringify([permission, key]);
-    if (seen.has(pair)) invalid("Return only one decision per permission and place.");
-    seen.add(pair);
-    result.push({ permission, ...(place !== undefined && { place: key }), allowed });
-  }
-  return result;
 }
 
 // Keep every supplied fact, but not application claims, custom serializers or direct witnesses.

@@ -4,6 +4,8 @@ import {
   type DefineConfig,
   type ServerFor as HostServer,
 } from "./_internal/definition.ts";
+export type { PublicDecision } from "../_internal/decisions.ts";
+export type { PublicAccess } from "./runtime/public.ts";
 export type { AccountSignIn, IndependentSignIn } from "./providers.ts";
 export type {
   AuthzConfig,

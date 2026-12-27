@@ -1,6 +1,9 @@
-import { access, preview, reader } from "./types/consumer.mjs";
+import { access, preview, reader, visible } from "./types/consumer.mjs";
 
 declare const event: import("nitro").H3Event;
+const answersOnly = await visible(event);
+// @ts-expect-error Extracting just the decisions still preserves the declared names.
+const other: "draft:delete" = answersOnly![0]!.permission;
 const view = await reader.public(event);
 if (view?.decisions) {
   const name: "draft:read" | "draft:share" = view.decisions[0]!.permission;

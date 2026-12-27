@@ -218,6 +218,8 @@ The callback receives the configured `authz` reader. Use `authz.with(evidence)` 
 - `grants`: the projection checks the [snapshot format](../../spec/UNAUTHZ.md#84-the-grants-object) and copies its model fields, not custom claims. It doesn't evaluate the snapshot. **Coverage doesn't hide facts.** If the session holds private grants, select complete, browser-safe evidence before issuing a separate snapshot or send decisions instead.
 - `subject`: include it when the recipient needs it to bind the grants. Otherwise supply that same subject through your own application context before evaluation. Don't infer it from the signed-in user.
 
+Use `PublicAccess` and `PublicDecision` from `unauth/nitro/config` or `unauth/nuxt/config` to type application-owned views and individual answers. The optional type parameter narrows the permission names, for example `PublicDecision<"member:manage">`.
+
 Return grants, decisions or both. The projection doesn't resolve disagreements. Keep their questions separate or choose the source explicitly in your application. Return `undefined` to omit the view. A thrown error rejects the call, not the user's session. Never trust a view sent back by the browser to enforce access.
 
 ## Check a dynamic name

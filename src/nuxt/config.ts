@@ -4,6 +4,8 @@ import {
   type DefineConfig,
   type ServerFor as HostServer,
 } from "../nitro/_internal/definition.ts";
+export type { PublicDecision } from "../_internal/decisions.ts";
+export type { PublicAccess } from "../nitro/runtime/public.ts";
 export type { AccountSignIn, IndependentSignIn } from "../nitro/providers.ts";
 export type {
   AuthzConfig,

@@ -10,6 +10,9 @@ declare const dynamic: ServerFor<{ authz: AuthzConfig }>["authz"];
 export const checked = ["draft:read"].filter(dynamic.isPermission);
 export const question = dynamic.related(checked);
 export const reader = authz;
+export async function visible(event: import("nitro").H3Event) {
+  return (await authz.public(event))?.decisions;
+}
 declare const name: string;
 const target = authz.place({ draft: "notes" });
 export const access = authz.with({ subject: "guest", rules: [] });
