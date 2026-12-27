@@ -4,12 +4,18 @@ import { createServer } from "node:http";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 
-const privateValues = /private-account|server-tenant-only|private-secret|provider-only|draft:edit/;
+const published = process.argv[3] !== "server";
+const privateValues =
+  /private-account|server-tenant-only|private-secret|provider-only|private-catalog-notes/;
+let vocabulary = false;
 for (const entry of await readdir(".output/public", { recursive: true, withFileTypes: true })) {
   if (!entry.isFile()) continue;
   const asset = await readFile(join(entry.parentPath, entry.name), "utf8");
   assert.doesNotMatch(asset, privateValues, entry.name);
+  if (asset.includes("draft:edit")) vocabulary = true;
+  if (process.argv[3] === "catalog") assert.doesNotMatch(asset, /ERR_AUTHZ_GRANTS_INACTIVE/);
 }
+assert.equal(vocabulary, published);
 
 const server = createServer().listen(0, "127.0.0.1");
 await once(server, "listening");
@@ -28,6 +34,7 @@ async function request(path, status, method = "GET") {
   const text = await response.text();
   assert.equal(response.status, status, `${path}: ${text.slice(0, 300)}`);
   assert.doesNotMatch(text, privateValues);
+  if (!published || path !== "/") assert.doesNotMatch(text, /draft:edit/);
   for (const header of response.headers.getSetCookie()) {
     const [pair] = header.split(";");
     const [name] = pair.split("=");
@@ -57,7 +64,9 @@ async function github(link = false) {
 try {
   const { listener, middleware } = await import("./.output/server/index.mjs");
   server.on("request", process.argv[2] === "2" ? listener : middleware);
-  assert.match((await request("/", 200)).text, /My account/);
+  const page = (await request("/", 200)).text;
+  assert.match(page, /My account/);
+  assert.equal(page.includes("reader draft:read draft:edit"), published);
   assert.deepEqual(JSON.parse((await request("/account", 200)).text), { signedIn: false });
   await request("/account?access", 401);
   await request("/auth/github", 405, "PUT");

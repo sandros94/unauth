@@ -1,3 +1,4 @@
+import { configError } from "../../_internal/shared.ts";
 import { type Catalog, defineCatalog, hasPermission } from "../../z/catalog.ts";
 import { createReader, type Reader } from "../../z/decision.ts";
 import type { CatalogData, Permission } from "../../z/types.ts";
@@ -26,9 +27,24 @@ export type Authorization<C extends CatalogData> = Reader<
 };
 
 /** Prepare the server catalog once, without reading a session or loading evidence. */
-export function authorization<const C extends CatalogData>(data: C): Authorization<C>;
-export function authorization(data: CatalogData) {
-  return catalogReader(defineCatalog(data));
+export function authorization<const C extends CatalogData>(
+  data: C,
+  published?: string,
+): Authorization<C>;
+export function authorization(data: CatalogData, published?: string) {
+  return catalogReader(serverCatalog(data, published));
+}
+
+/** Compare the actual reader input once, not the application object or its custom serializer. */
+export function serverCatalog(data: CatalogData, published?: string): Catalog {
+  const catalog = defineCatalog(data);
+  if (published !== undefined && JSON.stringify(catalog) !== published)
+    throw configError(
+      "The server catalog differs from the published catalog. Use static declarations and rebuild the app.",
+      { prefix: "[unauth/nuxt]" },
+    );
+
+  return catalog;
 }
 
 export function catalogReader(

@@ -1,0 +1,15 @@
+<script setup lang="ts">
+import { catalog } from '#unauth/catalog';
+import { accountLabel } from '#shared/labels';
+
+const read: 'draft:read' = catalog.permissions[0];
+const roles = Object.keys(catalog.roles);
+// @ts-expect-error Role names are literal, not an open dictionary.
+const otherRole: keyof typeof authzCatalog.roles = 'author';
+// @ts-expect-error No other permission is declared.
+const other: typeof catalog.permissions[number] = 'draft:typo';
+// @ts-expect-error Never expose the application's additional fields.
+const privateNotes = catalog.notes;
+if (catalog !== authzCatalog || !Object.isFrozen(catalog.roles.reader)) throw new Error('Expected a shared immutable vocabulary');
+</script>
+<template><p>{{ accountLabel }}: {{ roles.join(',') }} {{ read }} {{ authzCatalog.permissions[1] }}</p></template>

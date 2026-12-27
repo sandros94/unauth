@@ -10,8 +10,19 @@ export interface ConfigPlan {
   signIn?: { providers: string[]; account: boolean };
 }
 
-/** Read only the fields needed to choose runtime imports. Never run the application's server code here. */
-export function inspectConfig(source: string, filename: string): ConfigPlan {
+type Program = ReturnType<typeof parseSync>["program"];
+export interface CatalogSource {
+  filename: string;
+  program: Program;
+  value: Extract<Program["body"][number], { type: "ExpressionStatement" }>["expression"];
+}
+
+/** Inspect declarations without executing the application's server code. */
+export function inspectConfig(
+  source: string,
+  filename: string,
+  options?: { onCatalog(source: CatalogSource): void },
+): ConfigPlan {
   const { program, errors } = parseSync(filename, source);
   function invalid(message: string): never {
     throw configError(`${filename}: ${message}`, { prefix: "[unauth/nitro]" });
@@ -56,7 +67,10 @@ export function inspectConfig(source: string, filename: string): ConfigPlan {
   const plan: ConfigPlan = {};
   if (root.has("authz")) {
     const authz = fields(root.get("authz"), "authz");
-    if (!authz.has("catalog")) invalid("Declare permissions in authz.catalog.");
+    const value = authz.get("catalog");
+    if (!value || value.type === "SpreadElement")
+      return invalid("Declare permissions in authz.catalog.");
+    options?.onCatalog({ filename, program, value });
     for (const name of authz.keys())
       if (name !== "catalog" && name !== "resolve") invalid(`Unknown authz field "${name}".`);
     if (authz.has("resolve")) {

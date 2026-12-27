@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { accountLabel } from '#shared/labels';
+// @ts-expect-error No public vocabulary by default.
+import type { catalog } from '#unauth/catalog';
 async function profile() {
   const result = await $fetch('/account');
   if ('signedIn' in result && result.signedIn) {

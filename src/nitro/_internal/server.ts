@@ -9,7 +9,12 @@ export interface ServerFiles {
 }
 
 /** Generate the runtime and its exported names from the same configuration. */
-export function serverFiles(file: string, plan: ConfigPlan, host: string): ServerFiles {
+export function serverFiles(
+  file: string,
+  plan: ConfigPlan,
+  host: string,
+  published?: string,
+): ServerFiles {
   const { session, authz, signIn } = plan;
   const names: string[] = [];
   const lines = [`import config from ${JSON.stringify(file)}`];
@@ -20,16 +25,17 @@ export function serverFiles(file: string, plan: ConfigPlan, host: string): Serve
   }
   if (authz) {
     names.push("authz");
+    const expected = published === undefined ? "" : `, ${JSON.stringify(published)}`;
     if (authz.resolve) {
-      const owner = names.includes("sessionRead") ? ", session" : "";
+      const owner = names.includes("sessionRead") ? "session" : "undefined";
       lines.push(
         `import { requestAuthorization } from 'unauth/nitro/runtime'`,
-        `export const authz = requestAuthorization(config.authz.catalog, config.authz.resolve${owner})`,
+        `export const authz = requestAuthorization(config.authz.catalog, config.authz.resolve, ${owner}${expected})`,
       );
     } else
       lines.push(
         `import { authorization } from 'unauth/nitro/runtime'`,
-        `export const authz = authorization(config.authz.catalog)`,
+        `export const authz = authorization(config.authz.catalog${expected})`,
       );
   }
   const files: ServerFiles = {

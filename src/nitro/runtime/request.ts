@@ -1,6 +1,5 @@
 import type { WebRequestEvent } from "../../n/request-event.ts";
 import { configError, isRecord } from "../../_internal/shared.ts";
-import { defineCatalog } from "../../z/catalog.ts";
 import type { GrantEvidence, MixedEvidence } from "../../z/grants.ts";
 import { chainFor, type PreparedPlace } from "../../z/place.ts";
 import {
@@ -11,7 +10,7 @@ import {
 } from "../../z/question.ts";
 import { instant, subjectKey } from "../../z/rules.ts";
 import type { CatalogData, Decision, Evidence, Permission, Subject } from "../../z/types.ts";
-import { type Authorization, catalogReader, type Name } from "./authorization.ts";
+import { type Authorization, catalogReader, type Name, serverCatalog } from "./authorization.ts";
 
 type Awaitable<T> = T | Promise<T>;
 type Facts =
@@ -112,15 +111,17 @@ export function requestAuthorization<
   data: C,
   resolve: Resolvers<Name<NoInfer<C>>, NoInfer<S>, E> & R,
   session?: SessionReader<S, E>,
+  published?: string,
 ): RequestAuthorization<C, R, E>;
 export function requestAuthorization(
   data: CatalogData,
   resolve: unknown,
   session?: SessionReader<unknown>,
+  published?: string,
 ): object {
   checkResolvers(resolve);
   const { subject, evidence, subjectWithEvidence } = resolve;
-  const catalog = defineCatalog(data);
+  const catalog = serverCatalog(data, published);
   const reader = catalogReader(catalog);
   const states = new WeakMap<WebRequestEvent, State>();
 

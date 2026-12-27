@@ -3,17 +3,20 @@ import { resolve } from "node:path";
 import type { NitroModule } from "nitro/types";
 import type { NuxtModule } from "nuxt/schema";
 import {
+  addImports,
   addServerHandler,
   addServerTemplate,
+  addTemplate,
   addTypeTemplate,
   addVitePlugin,
   defineNuxtModule,
   getNitroVersion,
 } from "nuxt/kit";
 import { configError, isRecord } from "../_internal/shared.ts";
-import { inspectConfig } from "../nitro/_internal/config.ts";
+import { type CatalogSource, inspectConfig } from "../nitro/_internal/config.ts";
 import { providerDefaults } from "../nitro/_internal/routes.ts";
 import { declarations, installServer, serverFiles } from "../nitro/_internal/server.ts";
+import { staticCatalog } from "./_internal/catalog.ts";
 
 const host = `import { createError, deriveSecret } from 'nuxt/server'
 import { base64UrlStringify } from 'unauth/utils'
@@ -26,10 +29,23 @@ export async function key(purpose) {
 export const unauthenticated = cause => createError({ status: 401, message: 'Sign in before continuing.', cause })
 `;
 
-/** Generate server utilities and provider routes for the builder selected by Nuxt. */
-const unauth: NuxtModule = defineNuxtModule({
-  meta: { name: "unauth", compatibility: { nuxt: "^4.7.0 || ^5.0.0-alpha.1" } },
-  async setup(_, nuxt) {
+export interface ModuleOptions {
+  /** Keep authorization server-only by default. Both `catalog` and `all` publish the full vocabulary. */
+  authz?: "server" | "catalog" | "all";
+}
+
+/** Generate server utilities, provider routes and an optional public catalog. */
+const unauth: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
+  meta: {
+    name: "unauth",
+    configKey: "unauth",
+    compatibility: { nuxt: "^4.7.0 || ^5.0.0-alpha.1" },
+  },
+  async setup({ authz = "server" }, nuxt) {
+    if (authz !== "server" && authz !== "catalog" && authz !== "all")
+      throw configError('Set unauth.authz to "server", "catalog" or "all".', {
+        prefix: "[unauth/nuxt]",
+      });
     const version = getNitroVersion(nuxt);
     if (version !== 2 && version !== 3)
       throw configError("Select Nuxt's Nitro 2 or Nitro 3 server builder.", {
@@ -46,10 +62,32 @@ const unauth: NuxtModule = defineNuxtModule({
         },
       );
     });
-    const plan = inspectConfig(source, file);
-    // Adding or removing capabilities changes route registration and declarations together.
-    nuxt.options.watch.push(file);
-    const files = serverFiles(file, plan, host);
+
+    let input: CatalogSource | undefined;
+    const plan = inspectConfig(source, file, {
+      onCatalog(value) {
+        input = value;
+      },
+    });
+
+    let published: string | undefined;
+    if (authz !== "server") {
+      if (!input)
+        throw configError(`Declare authz.catalog in ${file} before publishing it.`, {
+          prefix: "[unauth/nuxt]",
+        });
+      const catalog = await staticCatalog(input);
+      published = catalog.json;
+      nuxt.options.watch.push(...catalog.files);
+      nuxt.options.alias["#unauth/catalog"] = addTemplate({
+        filename: "unauth/catalog.ts",
+        write: true,
+        getContents: () => catalogModule(catalog.json),
+      }).dst;
+      addImports({ from: "#unauth/catalog", name: "catalog", as: "authzCatalog" });
+    } else nuxt.options.watch.push(file);
+
+    const files = serverFiles(file, plan, host, published);
     if (plan.signIn) {
       // The app's generated runtime types describe the result, not these initial defaults.
       const runtime: Record<string, unknown> = nuxt.options.runtimeConfig;
@@ -101,6 +139,19 @@ const unauth: NuxtModule = defineNuxtModule({
   },
 });
 export default unauth;
+
+function catalogModule(json: string) {
+  // A role named __proto__ is data, not an object literal's prototype setter.
+  const data = json.replaceAll('"__proto__":', '["__proto__"]:');
+  return `export const catalog = ${data} as const
+for (const field of Object.values(catalog)) {
+  if (typeof field !== 'object') continue
+  if (!Array.isArray(field)) for (const list of Object.values(field)) Object.freeze(list)
+  Object.freeze(field)
+}
+Object.freeze(catalog)
+`;
+}
 
 function refuseImport(): never {
   throw configError(

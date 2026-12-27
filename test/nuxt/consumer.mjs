@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cp, mkdtemp, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pack } from "../pack.mjs";
@@ -72,13 +72,29 @@ try {
       "downstream.mts",
     );
     const preset = builder === 2 ? "node-listener" : "node-middleware";
-    run("exec", "nuxt", "build", "--preset", preset);
-    const output = execFileSync(process.execPath, ["run.mjs", String(builder)], {
-      cwd,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "inherit"],
-    });
-    assert.match(output, /Nuxt HTTP checks passed/);
+    function checkApp(mode) {
+      run("exec", "nuxt", "build", "--preset", preset);
+      const output = execFileSync(process.execPath, ["run.mjs", String(builder), mode], {
+        cwd,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "inherit"],
+      });
+      assert.match(output, /Nuxt HTTP checks passed/);
+    }
+    checkApp("server");
+
+    const mode = nuxt.startsWith("5") ? "all" : "catalog";
+    await writeFile(
+      join(cwd, "nuxt.config.ts"),
+      (await readFile(join(cwd, "nuxt.config.ts"), "utf8")).replace(
+        "modules:",
+        `unauth: { authz: '${mode}' },\n  modules:`,
+      ),
+    );
+    await cp(new URL("./catalog.vue.template", import.meta.url), join(cwd, "app/app.vue"));
+    run("exec", "nuxt", "prepare");
+    run("exec", "vue-tsc", "--build", "--force");
+    checkApp(mode);
 
     for (const source of [
       "#private/account.ts?raw",

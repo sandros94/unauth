@@ -1,5 +1,6 @@
 import { defineUnauthConfig } from 'unauth/nuxt/config';
 import { tenant } from '#server/account';
+import { drafts as catalog } from './vocabulary';
 
 export default defineUnauthConfig({
   signIn: {
@@ -24,7 +25,7 @@ export default defineUnauthConfig({
   },
   session: { maxAge: '1h', public({ user }) { return { name: user.name }; } },
   authz: {
-    catalog: { permissions: ['draft:read', 'draft:edit'], roles: { reader: ['draft:read'] } },
+    catalog,
     resolve: {
       async subjectWithEvidence(event, { session }) {
         // @ts-expect-error The event must not degrade to any without a direct Nitro 3 installation.

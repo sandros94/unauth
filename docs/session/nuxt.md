@@ -39,6 +39,58 @@ Put `unauth.config.ts` in Nuxt's configured `serverDir`. Use named fields for th
 
 Run `nuxt prepare` to generate the types. In development, saving the configuration requests a Nuxt restart so the routes and declarations change together. In a workspace, declare `nitropack` for Nitro 2 or `nitro` for Nitro 3 in the application if you don't want Nuxt to inherit the root's builder.
 
+## List roles and permissions in Vue
+
+To populate a role selector without computing access in the browser, set `unauth.authz` to `"catalog"`. This makes the **entire vocabulary public**, including roles and permissions the page doesn't use. It doesn't disclose who holds them. Keep the default `"server"` if the names or definitions are private.
+
+```ts
+// nuxt.config.ts
+export default defineNuxtConfig({
+  modules: ["unauth/nuxt"],
+  unauth: { authz: "catalog" },
+});
+```
+
+Declare the vocabulary once. This example needs neither a session nor a sign-in provider.
+
+```ts
+// server/unauth.config.ts
+import { defineUnauthConfig } from "unauth/nuxt/config";
+
+export default defineUnauthConfig({
+  authz: {
+    catalog: {
+      permissions: ["draft:read", "draft:share"],
+      roles: { author: ["draft:read", "draft:share"], reviewer: ["draft:read"] },
+      places: { "/": ["draft"] },
+    },
+  },
+});
+```
+
+```vue
+<script setup lang="ts">
+import { catalog } from "#unauth/catalog";
+
+const roles = Object.keys(catalog.roles);
+</script>
+
+<template>
+  <label>
+    Role
+    <select name="role">
+      <option v-for="role in roles" :key="role">{{ role }}</option>
+    </select>
+  </label>
+</template>
+```
+
+Nuxt also auto-imports the same read-only object as `authzCatalog`. Use `catalog.permissions` for the declared names. A role's entries can include other roles, wildcards or subtractions. They aren't a list of the current user's permissions. Check on the server whether the caller can assign the submitted role.
+
+Both `"catalog"` and `"all"` publish the same static declarations: permissions, implications, roles and place structure. For vocabulary alone, use `"catalog"`. The generated module contains data, not the authorization engine. It adds no API request or storage lookup. Its size grows with the catalog, not the user's assignments.
+
+Use literals, top-level `const` bindings or direct imports of static declarations. You can combine arrays and objects with spreads inside `catalog`. The build reads the referenced files without running them and ignores extra application fields. For a runtime factory or environment-dependent catalog, keep `"server"`. If the server reader finds different declarations from the build, it refuses to initialize with `ERR_UNAUTH_CONFIG_INVALID`. Remove runtime changes and rebuild. An already open tab can still have an earlier build.
+
 ## Set deployment secrets
 
 Set these variables in the server environment, not under `runtimeConfig.public`:
