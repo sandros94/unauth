@@ -5,7 +5,7 @@ import type { catalog } from '#unauth/catalog';
 // @ts-expect-error No browser checks by default.
 if (false) useAuthz();
 async function profile() {
-  const result = await $fetch('/api/unauth/session');
+  const result = await $fetch('/api/_unauth/session');
   // @ts-expect-error No automatic authorization projection in server mode.
   result.access;
   if ('signedIn' in result && result.signedIn) {

@@ -47,8 +47,8 @@ async function request(path, status, method = "GET") {
   return { headers: response.headers, text };
 }
 
-const sessionPath = checks ? "/api/current" : "/api/unauth/session";
-const logoutPath = "/api/unauth/logout";
+const sessionPath = checks ? "/api/current" : "/api/_unauth/session";
+const logoutPath = "/api/_unauth/logout";
 async function absent(path, method) {
   // Without a handler, Nuxt can fall through to the page renderer instead of returning 404.
   const response = await fetch(origin + path, { method, headers: { origin } });
@@ -99,7 +99,7 @@ try {
     await sessionView({ signedIn: false, owner: "app" });
     await absent(logoutPath, "POST");
   } else {
-    if (checks) await absent("/api/unauth/session", "GET");
+    if (checks) await absent("/api/_unauth/session", "GET");
     await sessionView({ signedIn: false });
     for (const [path, method, allow] of [
       [sessionPath, "POST", "GET"],

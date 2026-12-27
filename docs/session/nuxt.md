@@ -142,8 +142,8 @@ Register `https://app.example.com/auth/github` as the callback URL for that orig
 
 With a managed session, Nuxt registers two routes by default. Registering them doesn't read a session. If your app already controls these operations, [choose which handlers to keep](#choose-who-handles-each-route).
 
-- `GET /api/unauth/session` returns `{ signedIn: false }` for a guest. For a signed-in request, it returns `{ signedIn: true }` plus `user` only if you configured `session.public`. The GitHub example above returns `user: { name }`. A read never creates a session. It can renew an existing credential under your rolling policy.
-- `POST /api/unauth/logout` calls `sessionClear(event)` and returns `204` with no body. Make the request from the same origin. The handler requires `Origin` to match the request URL's origin and, when present, `Sec-Fetch-Site: same-origin`. Make sure the server sees the public scheme and host behind a proxy. A failed check returns `403` without clearing the credential.
+- `GET /api/_unauth/session` returns `{ signedIn: false }` for a guest. For a signed-in request, it returns `{ signedIn: true }` plus `user` only if you configured `session.public`. The GitHub example above returns `user: { name }`. A read never creates a session. It can renew an existing credential under your rolling policy.
+- `POST /api/_unauth/logout` calls `sessionClear(event)` and returns `204` with no body. Make the request from the same origin. The handler requires `Origin` to match the request URL's origin and, when present, `Sec-Fetch-Site: same-origin`. Make sure the server sees the public scheme and host behind a proxy. A failed check returns `403` without clearing the credential.
 
 Both routes set `Cache-Control: no-store` and refuse other methods with `405`. Keep them out of shared caches and prerender rules. A failed request doesn't confirm sign-out. Clearing a sealed cookie doesn't revoke retained copies. Clearing one opaque credential doesn't end other credentials for the same session.
 
@@ -168,7 +168,7 @@ export default defineNuxtConfig({
 });
 ```
 
-Here you supply `GET /api/me`. The module generates `POST /api/sign-out` instead of `POST /api/unauth/logout`. Changing only `path` moves a generated handler. To supply your own handler at the default path, set just `owner: "app"`. The module doesn't register a competing handler or check that your handler exists. Use distinct, static local paths without route parameters, queries or fragments. Nuxt preparation rejects duplicate literal handlers at a generated path.
+Here you supply `GET /api/me`. The module generates `POST /api/sign-out` instead of `POST /api/_unauth/logout`. Changing only `path` moves a generated handler. To supply your own handler at the default path, set just `owner: "app"`. The module doesn't register a competing handler or check that your handler exists. Use distinct, static local paths without route parameters, queries or fragments. Nuxt preparation rejects duplicate literal handlers at a generated path.
 
 An external owner or an app without managed sessions gets **no generated session routes**. Use your own handlers for disclosure and sign-out. The example below uses a managed session and replaces only the read handler.
 

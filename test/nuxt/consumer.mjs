@@ -84,8 +84,8 @@ try {
     checkApp("server");
 
     const config = await readFile(join(cwd, "nuxt.config.ts"), "utf8");
-    const appRoute = join(cwd, "backend/routes/api/unauth/session.get.ts");
-    await mkdir(join(cwd, "backend/routes/api/unauth"), { recursive: true });
+    const appRoute = join(cwd, "backend/routes/api/_unauth/session.get.ts");
+    await mkdir(join(cwd, "backend/routes/api/_unauth"), { recursive: true });
     await writeFile(
       appRoute,
       `import { defineHandler } from 'nuxt/server'
@@ -100,7 +100,7 @@ export default defineHandler(event => {
       encoding: "utf8",
     });
     assert.notEqual(collision.status, 0, "A generated endpoint shadowed an application route");
-    assert.match(collision.stdout + collision.stderr, /unauth.*\/api\/unauth\/session/);
+    assert.match(collision.stdout + collision.stderr, /unauth.*\/api\/_unauth\/session/);
     for (const mode of ["catalog", "all"]) {
       if (mode === "all") await rm(appRoute);
       const endpoints =
@@ -119,8 +119,8 @@ export default defineHandler(event => {
       run("exec", "nuxt", "prepare");
       const schema = await readFile(join(cwd, ".nuxt/server-routes.d.ts"), "utf8");
       if (mode === "catalog")
-        assert.doesNotMatch(schema, /unauth\/server\/(?:session|logout)|\/api\/unauth\/logout/);
-      else assert.doesNotMatch(schema, /\/api\/unauth\/session/);
+        assert.doesNotMatch(schema, /unauth\/server\/(?:session|logout)|\/api\/_unauth\/logout/);
+      else assert.doesNotMatch(schema, /\/api\/_unauth\/session/);
       run("exec", "vue-tsc", "--build", "--force");
       checkApp(mode);
     }

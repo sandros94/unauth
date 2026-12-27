@@ -8,7 +8,7 @@ interface Endpoint {
   owner: "unauth" | "app";
 }
 
-const defaults = { session: "/api/unauth/session", logout: "/api/unauth/logout" };
+const defaults = { session: "/api/_unauth/session", logout: "/api/_unauth/logout" };
 type Action = keyof typeof defaults;
 export type EndpointOptions = false | Partial<Record<Action, false | Partial<Endpoint>>>;
 

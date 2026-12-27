@@ -8,8 +8,8 @@ describe("Nuxt session endpoint ownership", () => {
   it("only generates defaults for managed owners", () => {
     for (const opaque of [true, false]) {
       expect(sessionEndpoints({ session: { opaque } })).toEqual({
-        session: { path: "/api/unauth/session", owner: "unauth" },
-        logout: { path: "/api/unauth/logout", owner: "unauth" },
+        session: { path: "/api/_unauth/session", owner: "unauth" },
+        logout: { path: "/api/_unauth/logout", owner: "unauth" },
       });
     }
     expect(sessionEndpoints(external)).toEqual({});
@@ -48,7 +48,7 @@ describe("Nuxt session endpoint ownership", () => {
       "/api/me?x",
       "/me#x",
       "/auth/github",
-      "/api/unauth/logout",
+      "/api/_unauth/logout",
     ]) {
       expect(() => sessionEndpoints(plan, { session: { path } })).toThrow(
         expect.objectContaining({ code: "ERR_UNAUTH_CONFIG_INVALID" }),
