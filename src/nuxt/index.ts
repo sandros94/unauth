@@ -19,7 +19,7 @@ import { configError, isRecord } from "../_internal/shared.ts";
 import { type CatalogSource, inspectConfig } from "../nitro/_internal/config.ts";
 import { providerDefaults } from "../nitro/_internal/routes.ts";
 import { declarations, installServer, serverFiles } from "../nitro/_internal/server.ts";
-import { composable, plugin } from "./_internal/access.ts";
+import { addons, composable, plugin } from "./_internal/access.ts";
 import { staticCatalog } from "./_internal/catalog.ts";
 import { cookies, renderSession, sessionComposable } from "./_internal/session.ts";
 import { endpointHandler, sessionEndpoints, type EndpointOptions } from "./_internal/endpoints.ts";
@@ -129,6 +129,11 @@ const unauth: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
           write: true,
           getContents: () => composable,
         });
+        nuxt.options.alias["#unauth/addons"] = addTemplate({
+          filename: "unauth/addons.ts",
+          write: true,
+          getContents: () => addons,
+        }).dst;
         addImports({ from: access.dst, name: "useAuthz" });
         addPluginTemplate({ filename: "unauth/plugin.ts", write: true, getContents: () => plugin });
       }

@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { accessClock, browserReader } from "../../src/nuxt/runtime/access.ts";
+import { accessClock, browserReader, canLoad } from "../../src/nuxt/runtime/access.ts";
 import { defineCatalog, read } from "../../src/z/index.ts";
 
 const catalog = {
@@ -111,6 +111,24 @@ it("checks questions without a view and validates supplied data before using it"
   expect(() => reader.select({ grants, subject: "" }, now)).toThrow(
     expect.objectContaining({ code: "ERR_AUTHZ_MALFORMED" }),
   );
+});
+
+it("only loads for explicit approval and propagates a refusal", () => {
+  const access = vi.fn(() => true);
+  expect(canLoad(access)).toBe(true);
+  expect(access).toHaveBeenCalledOnce();
+  expect(canLoad(() => false)).toBe(false);
+  expect(canLoad(() => undefined)).toBe(false);
+  for (const input of [undefined, true, () => ({ allowed: false }), () => Promise.resolve(true)]) {
+    expect(() => canLoad(input)).toThrow(
+      expect.objectContaining({ code: "ERR_UNAUTH_CONFIG_INVALID" }),
+    );
+  }
+  const refusal = new Error("Unavailable evidence");
+  const check = () => {
+    throw refusal;
+  };
+  expect(() => canLoad(check)).toThrow(refusal);
 });
 
 afterEach(() => vi.useRealTimers());

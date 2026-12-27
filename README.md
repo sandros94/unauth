@@ -218,7 +218,7 @@ const magic = defineProvider<{ email: string }>({
 
 ### Authorization (unreleased)
 
-In [Nitro 3](./docs/z/nitro.md), declare `authz.catalog` in `server/unauth.config.ts` and import `authz` from `#unauth/server`. No session is required. In Nuxt, you can [list roles and permissions in Vue](./docs/session/nuxt.md#list-roles-and-permissions-in-vue) without shipping the authorization engine or [check a public view](./docs/session/nuxt.md#check-a-public-view-in-vue) with `useAuthz()`.
+In [Nitro 3](./docs/z/nitro.md), declare `authz.catalog` in `server/unauth.config.ts` and import `authz` from `#unauth/server`. No session is required. In Nuxt, you can [list roles and permissions in Vue](./docs/session/nuxt.md#list-roles-and-permissions-in-vue) without shipping the authorization engine or [check a public view](./docs/session/nuxt.md#check-a-public-view-in-vue) with `useAuthz()`. The [Fetch and AsyncData addons](./docs/session/nuxt.md#load-data-only-while-access-is-confirmed) can clear a result when access changes.
 
 `unauth/z` checks permissions against evidence your application supplies. Keep statements in whatever form suits your store. Pass the relevant rules to the reader. A role and one assignment are enough to start.
 

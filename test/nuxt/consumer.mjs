@@ -121,7 +121,13 @@ const { data } = await useLocal('/account');
     run("exec", "vue-tsc", "--build", "--force");
 
     for (const mode of ["catalog", "all"]) {
-      if (mode === "all") await rm(appRoute);
+      if (mode === "all") {
+        await rm(appRoute);
+        await cp(
+          new URL("./protected.ts.template", import.meta.url),
+          join(cwd, "app/composables/protected.ts"),
+        );
+      }
       const endpoints =
         mode === "all"
           ? "session: { path: '/api/current' }"

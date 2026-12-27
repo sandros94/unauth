@@ -123,6 +123,35 @@ The checks run locally. They add no storage lookup or browser request. Work to v
 
 Keep personalized pages and responses out of shared caches. Replace the view when the account or acting context changes. The browser can have stale data, a different clock or an older catalog. **Check the operation on the server** even if the UI hid the button.
 
+### Load data only while access is confirmed
+
+In `"all"` mode, add `fetchAccess` or `asyncDataAccess` to a Nuxt factory. Export the factory from a composable file so Nuxt can compile it. You choose the names.
+
+```ts
+// app/composables/protected.ts
+import { createUseFetch } from "#app/composables/fetch";
+import { createUseAsyncData } from "#app/composables/asyncData";
+import { fetchAccess, asyncDataAccess } from "#unauth/addons";
+
+export const useCheckedFetch = createUseFetch({ addons: [fetchAccess] });
+export const useCheckedData = createUseAsyncData({ addons: [asyncDataAccess] });
+```
+
+Suppose the draft response above already tells you whether you may share it. Use that draft's `can` and `notes` to load the list of reviewers only when you can share:
+
+```ts
+const access = () => can("draft:share", { place: notes });
+const { data: reviewers } = await useCheckedFetch("/api/drafts/notes/reviewers", { access });
+```
+
+For an existing loader, use `useCheckedData("notes:reviewers", loadReviewers, { access })` with the same getter. Neither addon reads a session or makes a separate permission request. If the check needs information from the response itself, load that response first and enforce access on the server. Don't make the request depend on its own result.
+
+Only `true` lets Nuxt run the loader. Use a synchronous getter with reactive inputs so the addon can clear the result and cancel pending work as soon as the answer becomes `false` or `undefined`. A manual refresh checks again before running the loader or reading your cache. A check that throws still reports the error. Use a safe placeholder for `default` because Nuxt restores it on clear. When access returns, Nuxt normally loads again. `immediate: false` or Fetch's `watch: false` prevents the addon from starting that reload. `enabled` can still pause the loader independently.
+
+**Access and data ownership are separate.** Two workspaces may both allow the same action. Your app chooses the URL, key, watches and when to discard the old workspace's data. Nuxt can keep the previous result visible during a key change. Clear it before switching if that would be inappropriate. Only share a key across callers with the same data and access rules. Scope any custom cache to the requesting account and resource. Clearing a Nuxt result doesn't erase that cache or undo a server operation.
+
+If a trusted internal fetch can renew a managed session, [add `sessionCookies`](#carry-a-renewed-cookie-to-the-next-request) to the same Fetch factory. An arbitrary AsyncData loader owns its transport.
+
 ## Set deployment secrets
 
 Set these variables in the server environment, not under `runtimeConfig.public`:

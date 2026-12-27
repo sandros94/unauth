@@ -55,6 +55,55 @@ export function useAuthz(...args: [] | [source: Source]): Checks {
 }
 `;
 
+export const addons: string = `import { shallowRef, toValue, watch, watchSyncEffect } from 'vue'
+import { defineUseAsyncDataAddon, defineUseFetchAddon, type AsyncDataAddonInstance, type UseAsyncDataAddonOptions, type UseFetchAddonOptions } from '#app/composables/addons'
+import { canLoad } from '#unauth/access-runtime'
+
+interface Options {
+  /** Only true permits loading. Return the result of can(), not could(). */
+  access: () => boolean | undefined
+}
+
+function setup(options: (UseAsyncDataAddonOptions | UseFetchAddonOptions) & Partial<Options>) {
+  const { access, enabled, getCachedData } = options
+  delete options.access
+  const allowed = shallowRef(false)
+  // Reactive changes can clear a pending operation. A manual refresh can also
+  // observe a change that Vue didn't track, so ask again at the point of use.
+  function check() {
+    let open = false
+    try {
+      open = canLoad(access)
+      return open
+    } finally {
+      allowed.value = open
+    }
+  }
+  watchSyncEffect(check)
+
+  options.enabled = () => check() && (enabled === undefined || toValue(enabled))
+  if (options.immediate !== false && options.watch !== false)
+    options.watch = [...options.watch ?? [], allowed]
+
+  // Replacing Nuxt's default cache disables cleanup when the last consumer leaves.
+  if (getCachedData) options.getCachedData = (key, app, ctx) =>
+    check() ? getCachedData(key, app, ctx) : undefined
+
+  return (task: AsyncDataAddonInstance) => {
+    if (!allowed.value) task.clear()
+    // A native cache hit can succeed before Nuxt checks enabled.
+    watch([allowed, task.status], ([open, status], [wasOpen]) => {
+      if (!open && (wasOpen || status === 'success')) task.clear()
+    }, { flush: 'sync' })
+  }
+}
+
+/** Gate a Nuxt fetch without choosing its URL, key, session or permission. */
+export const fetchAccess = defineUseFetchAddon<Options>({ setup })
+/** Apply the same check to a Nuxt AsyncData loader. */
+export const asyncDataAccess = defineUseAsyncDataAddon<Options>({ setup })
+`;
+
 export const plugin: string = `import { defineNuxtPlugin } from '#app'
 import { useAuthz } from './access'
 

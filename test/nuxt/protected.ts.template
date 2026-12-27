@@ -1,0 +1,7 @@
+import { createUseFetch } from '#app/composables/fetch';
+import { createUseAsyncData } from '#app/composables/asyncData';
+import { fetchAccess, asyncDataAccess } from '#unauth/addons';
+import { sessionCookies } from '#unauth/cookies';
+
+export const useProtectedFetch = createUseFetch({ addons: [fetchAccess, sessionCookies] });
+export const useProtectedData = createUseAsyncData({ addons: [asyncDataAccess] });

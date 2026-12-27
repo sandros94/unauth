@@ -93,6 +93,7 @@ try {
   if (checks) {
     assert.match(page, /id="global">unknown:unknown/);
     assert.match(page, /id="local">unknown:unknown/);
+    assert.match(page, /id="loads">idle:-:-:idle/);
   }
   assert.deepEqual(JSON.parse((await request("/account", 200)).text), { signedIn: false });
   await request("/account?access", 401);
@@ -127,6 +128,7 @@ try {
   if (checks) {
     assert.match(signedIn, /id="global">true:unknown/);
     assert.match(signedIn, /id="local">false:unknown/);
+    assert.match(signedIn, /id="loads">success:visible:-:idle/);
     assert.match(signedIn, /id="source">0</);
     assert.match(signedIn, /id="missing">unknown</);
     const guest = await fetch(origin);
@@ -140,6 +142,7 @@ try {
     const html = await supplied.text();
     assert.match(html, /id="session">true:Irene:success/);
     assert.match(html, /id="global">unknown:unknown/);
+    assert.match(html, /id="loads">idle:-:-:idle/);
     for (const rotation of ["yes", "fail", "retry"]) {
       const rendered = await fetch(origin, {
         headers: { "cookie": first, "x-rotate": rotation },

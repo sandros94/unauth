@@ -68,6 +68,15 @@ export function browserReader<const C extends CatalogData>(data: C): BrowserRead
   return { place: reader.place, isPermission, select };
 }
 
+/** Fetch and AsyncData require an explicit answer, not the truthiness of a decision. */
+export function canLoad(access: unknown): boolean {
+  if (typeof access !== "function") invalid("Supply an access getter for this loader.");
+  const answer: unknown = access();
+  if (answer !== undefined && typeof answer !== "boolean")
+    invalid("Return true, false or undefined from the synchronous access getter.");
+  return answer === true;
+}
+
 function invalid(message: string): never {
   throw configError(message, { prefix: "[unauth/nuxt]" });
 }
