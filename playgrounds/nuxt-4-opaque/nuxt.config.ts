@@ -2,6 +2,12 @@ import { fileURLToPath } from "node:url";
 
 export default defineNuxtConfig({
   modules: ["unauth/nuxt"],
+  unauth: {
+    endpoints: {
+      session: { owner: "app", path: "/api/session" },
+      logout: { owner: "app", path: "/logout" },
+    },
+  },
   compatibilityDate: "2026-10-01",
 
   runtimeConfig: {

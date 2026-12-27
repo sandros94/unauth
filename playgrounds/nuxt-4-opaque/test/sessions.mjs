@@ -45,14 +45,30 @@ try {
   server.on("request", middleware);
   const account = { user: crypto.randomUUID(), password: crypto.randomUUID() };
   await call("/me", 401);
+  const guest = await call("/api/session", 200);
+  assert.equal(guest.cookie, undefined);
+  assert.deepEqual(guest.data, { signedIn: false });
   const first = await call("/register", 200, undefined, account);
   assert.match(first.cookie, /^__Host-unauth=[\w-]{43}$/);
   const profile = await call("/me", 200, first.cookie);
   assert.equal(profile.data.id, first.data.id);
+  const view = await fetch(`${origin}/api/session`, { headers: { cookie: first.cookie } });
+  assert.equal(view.headers.get("cache-control"), "no-store");
+  assert.deepEqual(view.headers.getSetCookie(), []);
+  assert.deepEqual(await view.json(), {
+    signedIn: true,
+    user: {
+      userId: first.data.userId,
+      identities: [{ provider: "password", subject: account.user, name: null }],
+    },
+  });
   const page = await fetch(`${origin}/`, { headers: { cookie: first.cookie } });
   assert.equal(page.headers.get("cache-control"), "no-store");
   const html = await page.text();
   assert.ok(html.includes(first.data.userId));
+  assert.ok(html.includes("unauth:view"));
+  assert.ok(!html.includes(first.data.id));
+  assert.ok(!html.includes("linkedAt"));
   assert.ok(!html.includes(first.cookie.split("=")[1]));
   assert.equal(page.headers.getSetCookie().length, 0);
   const start = await fetch(origin + "/auth/github?intent=link", {
@@ -94,6 +110,7 @@ try {
     ?.split(";")[0];
   assert.ok(rotated && rotated !== first.cookie);
   await call("/me", 401, first.cookie);
+  assert.deepEqual((await call("/api/session", 200, first.cookie)).data, { signedIn: false });
   const current = await call("/me", 200, rotated);
   assert.equal(current.data.id, first.data.id);
   assert.deepEqual(

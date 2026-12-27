@@ -44,7 +44,24 @@ await test("a reviewer loses access without signing out", async (t) => {
     return { cookie, userId };
   }
 
+  const guest = await request("/api/session", "");
+  assert.equal(guest.headers.get("cache-control"), "no-store");
+  assert.deepEqual(guest.headers.getSetCookie(), []);
+  assert.deepEqual(await guest.json(), { signedIn: false });
+  assert.equal((await request("/me", "")).status, 401);
+
   const author = await register();
+  const view = await request("/api/session", author.cookie);
+  assert.equal(view.headers.get("cache-control"), "no-store");
+  const profile = await (await request("/me", author.cookie)).json();
+  assert.deepEqual(await view.json(), {
+    signedIn: true,
+    user: {
+      userId: author.userId,
+      name: profile.name,
+      identities: [{ provider: "password", subject: profile.identities[0].subject }],
+    },
+  });
   const reader = await register();
   const link = await fetch(origin + "/auth/github?intent=link", {
     headers: { cookie: author.cookie },
@@ -115,6 +132,8 @@ await test("a reviewer loses access without signing out", async (t) => {
   assert.equal(page.headers.get("cache-control"), "no-store");
   const html = await page.text();
   assert.ok(html.includes(reader.userId));
+  assert.ok(html.includes("unauth:view"));
+  assert.ok(!html.includes("linkedAt"));
   assert.ok(!html.includes(reader.cookie.split("=")[1]));
   assert.equal(page.headers.getSetCookie().length, 1, "Forward the rolled cookie during SSR");
   const rolled = page.headers.getSetCookie()[0].split(";")[0];

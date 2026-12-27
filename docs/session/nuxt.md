@@ -247,7 +247,7 @@ The second request sees the latest managed cookie, including chunks. Each handle
 
 Use a local path with the default base URL. Don't use this addon for a proxy or allow a later hook to change the destination. It disables automatic redirects during managed SSR. Supplying your own `Cookie` header or custom transport opts out of continuity. Plain `useFetch` can still send the original credential. Await each operation that can rotate it. Concurrent rotations and delivery to the browser aren't atomic.
 
-The [sealed playground page](../../playgrounds/nuxt-4/app.vue) does this for `/me` on Nitro 2. Its [HTTP test](../../playgrounds/nuxt-4/test/drafts.mjs) advances the clock past the original credential deadline and checks that the renewed cookie still works. The [opaque playground](../../playgrounds/nuxt-4-opaque/README.md) instead reads the profile and session in one database call without renewing the cookie.
+The [sealed playground page](../../playgrounds/nuxt-4/app.vue) uses `useAuthSession()` with an [app-owned session endpoint](../../playgrounds/nuxt-4/server/api/session.get.ts) on Nitro 2. Its [HTTP test](../../playgrounds/nuxt-4/test/drafts.mjs) advances the clock past the original credential deadline and checks that the renewed cookie still works. The [opaque playground](../../playgrounds/nuxt-4-opaque/README.md) instead reads the profile and session in one database call without renewing the cookie.
 
 ## Use the capabilities independently
 

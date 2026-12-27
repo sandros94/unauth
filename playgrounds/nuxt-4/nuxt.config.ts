@@ -1,7 +1,11 @@
 export default defineNuxtConfig({
   modules: ["unauth/nuxt"],
-  // The page uses its own profile and sign-out routes.
-  unauth: { endpoints: false },
+  unauth: {
+    endpoints: {
+      session: { owner: "app", path: "/api/session" },
+      logout: { owner: "app", path: "/logout" },
+    },
+  },
   compatibilityDate: "2026-10-01",
 
   $test: {
