@@ -91,6 +91,38 @@ Both `"catalog"` and `"all"` publish the same static declarations: permissions, 
 
 Use literals, top-level `const` bindings or direct imports of static declarations. You can combine arrays and objects with spreads inside `catalog`. The build reads the referenced files without running them and ignores extra application fields. For a runtime factory or environment-dependent catalog, keep `"server"`. If the server reader finds different declarations from the build, it refuses to initialize with `ERR_UNAUTH_CONFIG_INVALID`. Remove runtime changes and rebuild. An already open tab can still have an earlier build.
 
+## Check a public view in Vue
+
+Set `unauth: { authz: "all" }` to add `useAuthz()`, `$can` and `$could`. This ships the full catalog and the evaluator. It **doesn't fetch access or sign anyone in**. Your server chooses [which grants or exact answers to return](../z/nitro.md#choose-what-the-browser-may-know). You don't need a session to check a view.
+
+Suppose `/api/drafts/notes` returns the draft and an `access` field in the same response. The server already checked that the caller may read this draft. To decide whether to show Share, pass a getter for **this draft's view**:
+
+```vue
+<script setup lang="ts">
+const { data } = await useFetch("/api/drafts/notes");
+const { can, place } = useAuthz(() => data.value?.access);
+const notes = place({ draft: "notes" });
+const showShare = computed(() => can("draft:share", { place: notes }));
+</script>
+
+<template>
+  <button v-if="showShare" type="button">Share</button>
+</template>
+```
+
+A decision for this button looks like `{ permission: "draft:share", place: "/draft=notes", allowed: true }`. It answers only that permission at that place. Omitting `place` means the root, not every place. `place` accepts a canonical key or a prepared target in a check. Use `isPermission(value)` from `useAuthz()` to narrow a dynamic name before asking.
+
+The getter follows replacements of `data.value`. It never falls back to another view, even when it returns `undefined`. Without a getter, `useAuthz()` reads the app's shared public view. `$can` and `$could` in templates read that same view. Loading a draft doesn't populate it. Without a shared view those checks return `undefined`.
+
+- `can(permission, options?)` returns `true`, `false` or `undefined`. Missing information isn't a denial. Show the control only for `true`.
+- `could(permission, options?)` returns a decision or `undefined`. Check `decision?.allowed`, not the object itself. Grants can explain an answer through `decision.by`. An exact public decision has no witness.
+- To evaluate grants, include the correct `subject` in the view you pass to `useAuthz`. Without it the reader can't answer from grants. The reader never guesses from a user ID.
+- If a decision and grants cover the same question, the check throws `ERR_UNAUTH_CONFIG_INVALID`. Choose the source in your getter or send disjoint selections. Malformed grants and inactive grants used for evaluation [throw rather than deny](../z/grants.md#distinguish-a-miss-from-a-denial).
+
+The checks run locally. They add no storage lookup or browser request. Work to validate a new view grows with the disclosed facts and decisions. Grant checks use one server timestamp during rendering and hydration. After hydration, scheduled rule changes trigger reactive checks on the browser clock. Exact decisions stay as supplied until you replace them.
+
+Keep personalized pages and responses out of shared caches. Replace the view when the account or acting context changes. The browser can have stale data, a different clock or an older catalog. **Check the operation on the server** even if the UI hid the button.
+
 ## Set deployment secrets
 
 Set these variables in the server environment, not under `runtimeConfig.public`:

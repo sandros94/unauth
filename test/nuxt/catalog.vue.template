@@ -2,6 +2,8 @@
 import { catalog } from '#unauth/catalog';
 import { accountLabel } from '#shared/labels';
 
+// @ts-expect-error Catalog-only apps have no browser reader.
+if (false) useAuthz();
 const read: 'draft:read' = catalog.permissions[0];
 const roles = Object.keys(catalog.roles);
 // @ts-expect-error Role names are literal, not an open dictionary.

@@ -37,6 +37,7 @@ export default defineBuildConfig({
         "./src/nitro/runtime/index.ts",
         "./src/nuxt/index.ts",
         "./src/nuxt/config.ts",
+        "./src/nuxt/runtime/access.ts",
         "./src/jwk.ts",
         "./src/jws.ts",
         "./src/jwe.ts",

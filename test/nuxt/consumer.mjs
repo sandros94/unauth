@@ -83,18 +83,18 @@ try {
     }
     checkApp("server");
 
-    const mode = nuxt.startsWith("5") ? "all" : "catalog";
-    await writeFile(
-      join(cwd, "nuxt.config.ts"),
-      (await readFile(join(cwd, "nuxt.config.ts"), "utf8")).replace(
-        "modules:",
-        `unauth: { authz: '${mode}' },\n  modules:`,
-      ),
-    );
-    await cp(new URL("./catalog.vue.template", import.meta.url), join(cwd, "app/app.vue"));
-    run("exec", "nuxt", "prepare");
-    run("exec", "vue-tsc", "--build", "--force");
-    checkApp(mode);
+    const config = await readFile(join(cwd, "nuxt.config.ts"), "utf8");
+    for (const mode of ["catalog", "all"]) {
+      await writeFile(
+        join(cwd, "nuxt.config.ts"),
+        config.replace("modules:", `unauth: { authz: '${mode}' },\n  modules:`),
+      );
+      const page = mode === "all" ? "access" : "catalog";
+      await cp(new URL(`./${page}.vue.template`, import.meta.url), join(cwd, "app/app.vue"));
+      run("exec", "nuxt", "prepare");
+      run("exec", "vue-tsc", "--build", "--force");
+      checkApp(mode);
+    }
 
     for (const source of [
       "#private/account.ts?raw",

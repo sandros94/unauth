@@ -2,6 +2,8 @@
 import { accountLabel } from '#shared/labels';
 // @ts-expect-error No public vocabulary by default.
 import type { catalog } from '#unauth/catalog';
+// @ts-expect-error No browser checks by default.
+if (false) useAuthz();
 async function profile() {
   const result = await $fetch('/account');
   if ('signedIn' in result && result.signedIn) {

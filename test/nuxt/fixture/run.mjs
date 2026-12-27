@@ -7,15 +7,18 @@ import { join } from "node:path";
 const published = process.argv[3] !== "server";
 const privateValues =
   /private-account|server-tenant-only|private-secret|provider-only|private-catalog-notes/;
+const checks = process.argv[3] === "all";
+let evaluator = false;
 let vocabulary = false;
 for (const entry of await readdir(".output/public", { recursive: true, withFileTypes: true })) {
   if (!entry.isFile()) continue;
   const asset = await readFile(join(entry.parentPath, entry.name), "utf8");
   assert.doesNotMatch(asset, privateValues, entry.name);
   if (asset.includes("draft:edit")) vocabulary = true;
-  if (process.argv[3] === "catalog") assert.doesNotMatch(asset, /ERR_AUTHZ_GRANTS_INACTIVE/);
+  if (asset.includes("ERR_AUTHZ_GRANTS_INACTIVE")) evaluator = true;
 }
 assert.equal(vocabulary, published);
+assert.equal(evaluator, checks);
 
 const server = createServer().listen(0, "127.0.0.1");
 await once(server, "listening");
@@ -67,6 +70,10 @@ try {
   const page = (await request("/", 200)).text;
   assert.match(page, /My account/);
   assert.equal(page.includes("reader draft:read draft:edit"), published);
+  if (checks) {
+    assert.match(page, /id="global">unknown:unknown/);
+    assert.match(page, /id="local">unknown:unknown/);
+  }
   assert.deepEqual(JSON.parse((await request("/account", 200)).text), { signedIn: false });
   await request("/account?access", 401);
   assert.deepEqual(JSON.parse((await request("/account?public", 200)).text), { signedIn: false });
@@ -74,6 +81,16 @@ try {
   assert.equal(jar.size, 0);
   const first = await github();
   assert.ok(first);
+  if (checks) {
+    const signedIn = (await request("/", 200)).text;
+    assert.match(signedIn, /id="global">true:unknown/);
+    assert.match(signedIn, /id="local">false:unknown/);
+    assert.match(signedIn, /id="source">0</);
+    assert.match(signedIn, /id="missing">unknown</);
+    const guest = await fetch(origin);
+    assert.match(await guest.text(), /id="global">unknown:unknown/);
+    assert.doesNotMatch(signedIn, /__Host-unauth/);
+  }
   const view = await request("/account", 200);
   assert.equal(view.headers.get("cache-control"), "no-store");
   assert.deepEqual(JSON.parse(view.text), { signedIn: true, user: { name: "Irene" } });

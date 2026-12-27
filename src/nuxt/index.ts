@@ -4,11 +4,13 @@ import type { NitroModule } from "nitro/types";
 import type { NuxtModule } from "nuxt/schema";
 import {
   addImports,
+  addPluginTemplate,
   addServerHandler,
   addServerTemplate,
   addTemplate,
   addTypeTemplate,
   addVitePlugin,
+  createResolver,
   defineNuxtModule,
   getNitroVersion,
 } from "nuxt/kit";
@@ -16,6 +18,7 @@ import { configError, isRecord } from "../_internal/shared.ts";
 import { type CatalogSource, inspectConfig } from "../nitro/_internal/config.ts";
 import { providerDefaults } from "../nitro/_internal/routes.ts";
 import { declarations, installServer, serverFiles } from "../nitro/_internal/server.ts";
+import { composable, plugin } from "./_internal/access.ts";
 import { staticCatalog } from "./_internal/catalog.ts";
 
 const host = `import { createError, deriveSecret } from 'nuxt/server'
@@ -30,7 +33,7 @@ export const unauthenticated = cause => createError({ status: 401, message: 'Sig
 `;
 
 export interface ModuleOptions {
-  /** Keep authorization server-only by default. Both `catalog` and `all` publish the full vocabulary. */
+  /** Both public modes publish the full vocabulary. Only `all` adds browser checks. Default: `server`. */
   authz?: "server" | "catalog" | "all";
 }
 
@@ -85,6 +88,19 @@ const unauth: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
         getContents: () => catalogModule(catalog.json),
       }).dst;
       addImports({ from: "#unauth/catalog", name: "catalog", as: "authzCatalog" });
+
+      if (authz === "all") {
+        const resolver = createResolver(import.meta.url);
+        nuxt.options.alias["#unauth/access-runtime"] =
+          await resolver.resolvePath("./runtime/access");
+        const access = addTemplate({
+          filename: "unauth/access.ts",
+          write: true,
+          getContents: () => composable,
+        });
+        addImports({ from: access.dst, name: "useAuthz" });
+        addPluginTemplate({ filename: "unauth/plugin.ts", write: true, getContents: () => plugin });
+      }
     } else nuxt.options.watch.push(file);
 
     const files = serverFiles(file, plan, host, published);

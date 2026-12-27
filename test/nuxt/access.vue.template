@@ -1,0 +1,30 @@
+<script setup lang="ts">
+import { accountLabel } from '#shared/labels';
+
+const global = useAuthz();
+if (import.meta.server) useResponseHeader('cache-control').value = 'no-store';
+const { data } = await useFetch('/account?controls');
+// Supply the shared snapshot explicitly. No generated session endpoint is involved.
+const snapshot = useState<typeof data.value>('unauth:view');
+if (data.value) snapshot.value = data.value;
+const local = useAuthz(() => data.value && 'detail' in data.value ? data.value.detail : undefined);
+const absent = useAuthz(() => undefined);
+const { $can, $could } = useNuxtApp();
+if (false) {
+  // @ts-expect-error Only names in the catalog are valid.
+  global.can('draft:raed');
+  // @ts-expect-error Plugin injections must be as strict as the composable.
+  $could('draft:raed');
+  // @ts-expect-error Unknown access is not denial.
+  const allowed: boolean = $can('draft:read');
+}
+</script>
+<template>
+  <p>{{ accountLabel }}: reader {{ authzCatalog.permissions.join(' ') }}</p>
+  <p id="global">{{ $can('draft:read') ?? 'unknown' }}:{{ $could('draft:edit')?.allowed ?? 'unknown' }}</p>
+  <p id="local">{{ local.can('draft:read') ?? 'unknown' }}:{{ local.could('draft:edit')?.allowed ?? 'unknown' }}</p>
+  <p id="missing">{{ absent.can('draft:read') ?? 'unknown' }}</p>
+  <p id="source">{{ global.could('draft:read', { place: global.place('/') })?.by?.subject ?? 'unknown' }}</p>
+  <!-- @vue-expect-error -->
+  <p v-if="false && $can('draft:raed')">Invalid</p>
+</template>

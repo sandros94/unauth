@@ -17,5 +17,11 @@ export default defineEventHandler(async event => {
     if (view.user.private) throw new Error('Unexpected disclosure');
   }
   if (new URL(event.req.url).searchParams.has('public')) return { ...view, access: await authz.public(event) };
+  if (new URL(event.req.url).searchParams.has('controls') && view.signedIn) {
+    const subject = 0;
+    const grants = authz.issue({ subject, rules: [{ subject, kind: 'assign', value: 'reader' }] }, 'draft:read');
+    const detail = { decisions: [{ permission: 'draft:read', allowed: false }] } as const;
+    return { access: { subject, grants }, detail };
+  }
   return view;
 });

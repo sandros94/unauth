@@ -247,7 +247,8 @@ function entry<T>(table: readonly T[], index: number): T {
   return item;
 }
 
-function coverageFor(grants: Grants, chain?: Set<string>): Set<Permission> | undefined {
+/** Inspect coverage independently of live answers. Omitted coverage permits every question. */
+export function coverageFor(grants: Grants, chain?: Set<string>): Set<Permission> | undefined {
   if (grants.c === undefined) return undefined;
   if (!Array.isArray(grants.c)) malformed("grants");
   const covered = new Set<Permission>();
@@ -266,6 +267,24 @@ function coverageFor(grants: Grants, chain?: Set<string>): Set<Permission> | und
     }
   }
   return covered;
+}
+
+/** Possible answer changes in an already validated snapshot, including nested rules. */
+export function grantSchedule(grants: Grants): number[] {
+  const times = new Set<number>();
+  if (grants.nbf !== undefined) times.add(grants.nbf);
+  if (grants.exp !== undefined) times.add(grants.exp);
+
+  for (const layer of grants.b) {
+    for (const rows of Object.values(layer.r)) {
+      for (const [, , , end, start] of rows) {
+        if (start !== undefined) times.add(start);
+        if (end !== null && end !== undefined) times.add(end);
+      }
+    }
+  }
+
+  return [...times].toSorted((a, b) => a - b);
 }
 
 /** Check the wrapper even when another branch already used the same snapshot. */
