@@ -1,4 +1,5 @@
 import { createError, defineEventHandler } from "nuxt/server";
+import { currentProfile } from "../utils/profile";
 
 export default defineEventHandler(async (event) => {
   const current = await currentProfile(event);
