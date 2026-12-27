@@ -1,10 +1,10 @@
 // Only the server sees the configuration and full route rules. Pass metadata, never a
 // session handle or callback, to the rendering app.
 export function renderSession(managed: boolean, version: 2 | 3): string {
-  const split = managed && version === 3;
+  const split = version === 3;
   return `import { getRouteRules, useServerHooks } from 'nuxt/server'
 ${managed ? "import config from '#server/unauth.config'" : ""}
-${split ? "import { moveCookies } from '#unauth/session-runtime'" : ""}
+${managed && split ? "import { moveCookies } from '#unauth/session-runtime'" : ""}
 
 export default () => {
   const hooks = useServerHooks()
@@ -16,15 +16,21 @@ export default () => {
   }
   hooks.hook('render:route', (route, { event }) => {
     const rules = getRouteRules(event)
-    const cache = new Headers(rules.headers || {}).get('cache-control') || event.res.headers?.get?.('cache-control')
+    ${split ? "const outer = pending.get(event.context)" : ""}
+    // Middleware can write to a different response than the app renderer.
+    const policies = [
+      new Headers(rules.headers || {}).get('cache-control'),
+      event.res.headers?.get?.('cache-control'),
+      ${split ? "outer?.headers?.get('cache-control')" : "event.node?.res?.getHeader('cache-control')"},
+    ]
     const defer = Boolean(rules.cache || rules.isr || rules.swr || rules.prerender ||
-      (route.canStream && route.prefersStream) || (cache && !/\\b(?:private|no-store)\\b/i.test(cache)))
+      (route.canStream && route.prefersStream) || policies.some(cache =>
+        cache && !/\\b(?:private|no-store)\\b/i.test(cache)))
     ${managed ? "const name = config.session.name ?? '__Host-unauth'" : ""}
     event.context.unauthRender = { defer${managed ? ", name" : ""} }
     ${
-      split
-        ? `const outer = pending.get(event.context)
-    if (outer && !defer) {
+      managed && split
+        ? `if (outer && !defer) {
       moveCookies(outer.headers, event.res.headers, name)
       // Some builders move the normal headers themselves but leave the error copy behind.
       if (outer.errHeaders && event.res.errHeaders) moveCookies(outer.errHeaders, event.res.errHeaders, name)
@@ -65,12 +71,14 @@ export const sessionCookies = defineUseFetchAddon({
     if (!event || !name || render?.defer) return
     const app = useNuxtApp()
     const incoming = useRequestHeader('cookie') || ''
-    const participating = new WeakSet<object>()
+    const base = app.$config.app.baseURL
+    // ofetch copies options and headers on retry. Only replace cookies we supplied.
+    const participating = Symbol()
     opts.onRequest.push(({ request, options }) => {
-      requireLocalRequest(request, options)
+      requireLocalRequest(request, options, base)
       options.redirect = 'manual'
-      if (options.headers.has('cookie')) return
-      participating.add(options)
+      if (options.headers.has('cookie') && !(participating in options)) return
+      Object.assign(options, { [participating]: true })
       app.runWithContext(() => {
         noStore()
         const header = cookieHeader(incoming, name, key =>
@@ -79,7 +87,7 @@ export const sessionCookies = defineUseFetchAddon({
       })
     })
     opts.onResponse.unshift(({ request, options, response }) => {
-      if (!participating.has(options) || !localRequest(request, options) || response.redirected) return
+      if (!(participating in options) || !localRequest(request, options, base) || response.redirected) return
       forwardCookies(event.res, name, response.headers.getSetCookie())
     })
   },
@@ -97,9 +105,8 @@ ${access ? "import { validateAccess } from './access'" : ""}
 const path = ${JSON.stringify(path)}
 const key = 'unauth:session'
 const withAccess = ${access}
-type Result = ${path ? "FetchResult<typeof path, 'get'>" : "unknown"}
 type Projected<T> = T extends { user: infer U } ? U : never
-type User = Projected<Result>
+type User = ${path ? "Projected<FetchResult<typeof path, 'get'>>" : "unknown"}
 type View = { signedIn: boolean; user?: User${access ? "; access?: unknown" : ""} }
 export const useSessionRequest = createUseFetch({ addons: [sessionCookies] })
 

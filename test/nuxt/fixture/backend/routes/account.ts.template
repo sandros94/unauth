@@ -1,4 +1,4 @@
-import { defineEventHandler } from 'nuxt/server';
+import { createError, defineEventHandler } from 'nuxt/server';
 import { authz, session, type PublicSession } from '#unauth/server';
 
 export default defineEventHandler(async event => {
@@ -22,7 +22,12 @@ export default defineEventHandler(async event => {
     if (event.req.headers.has('x-rotate')) {
       if (event.req.headers.get('cookie')?.includes('__Host-unauth.1=')) throw new Error('Stale chunks');
       const { data } = await session.require(event);
-      if (data?.padding !== 'middleware') throw new Error('Stale credential');
+      const retry = event.req.headers.get('x-rotate') === 'retry';
+      if (retry && data?.padding === 'middleware') {
+        await session.update(event, { data: { ...data, padding: 'retry' } });
+        throw createError({ status: 503 });
+      }
+      if (data?.padding !== (retry ? 'retry' : 'middleware')) throw new Error('Stale credential');
       await session.update(event, { data: { ...data, padding: 'details' } });
       event.res.headers.append('set-cookie', 'unrelated=value; Path=/');
     }

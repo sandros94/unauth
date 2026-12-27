@@ -131,15 +131,20 @@ try {
     assert.match(signedIn, /id="missing">unknown</);
     const guest = await fetch(origin);
     assert.match(await guest.text(), /id="global">unknown:unknown/);
+    const shared = await fetch(origin + "/?shared", { headers: { cookie: first } });
+    const shell = await shared.text();
+    assert.match(shell, /id="session">::idle/);
+    assert.doesNotMatch(shell, /Irene/);
+    assert.equal(shared.headers.get("set-cookie"), null);
     const supplied = await fetch(origin + "/?supplied", { headers: { cookie: first } });
     const html = await supplied.text();
     assert.match(html, /id="session">true:Irene:success/);
     assert.match(html, /id="global">unknown:unknown/);
-    for (const fail of [false, true]) {
+    for (const rotation of ["yes", "fail", "retry"]) {
       const rendered = await fetch(origin, {
-        headers: { "cookie": first, "x-rotate": fail ? "fail" : "yes" },
+        headers: { "cookie": first, "x-rotate": rotation },
       });
-      assert.equal(rendered.status, fail ? 503 : 200);
+      assert.equal(rendered.status, rotation === "fail" ? 503 : 200);
       assert.equal(rendered.headers.get("cache-control"), "no-store");
       const issued = new Map();
       for (const header of rendered.headers.getSetCookie()) {

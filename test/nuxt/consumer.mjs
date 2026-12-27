@@ -101,6 +101,25 @@ export default defineHandler(event => {
     });
     assert.notEqual(collision.status, 0, "A generated endpoint shadowed an application route");
     assert.match(collision.stdout + collision.stderr, /unauth.*\/api\/_unauth\/session/);
+    await writeFile(
+      join(cwd, "nuxt.config.ts"),
+      config.replace("modules:", "unauth: { endpoints: false },\n  modules:"),
+    );
+    await writeFile(
+      join(cwd, "app/app.vue"),
+      `<script setup lang="ts">
+const { user } = await useAuthSession();
+// @ts-expect-error Middleware can supply a user even without a read endpoint.
+const absent: undefined = user.value;
+// @ts-expect-error No endpoint type describes the supplied projection.
+const name = user.value?.name;
+// The cookie addon remains available for an application's own request.
+const { data } = await useLocal('/account');
+</script><template>{{ data && 'signedIn' in data && data.signedIn }}</template>`,
+    );
+    run("exec", "nuxt", "prepare");
+    run("exec", "vue-tsc", "--build", "--force");
+
     for (const mode of ["catalog", "all"]) {
       if (mode === "all") await rm(appRoute);
       const endpoints =

@@ -116,4 +116,10 @@ describe("managed cookie continuity", () => {
     expect(localRequest("/me?x=1", { baseURL: "/" })).toBe(true);
     expect(localRequest("/me", {})).toBe(true);
   });
+  it("accepts Nuxt's configured local base but not a different or nonlocal base", () => {
+    expect(localRequest("/me", { baseURL: "/portal/" }, "/portal/")).toBe(true);
+    expect(localRequest("/me", { baseURL: "/other/" }, "/portal/")).toBe(false);
+    for (const baseURL of ["https://example.org", "//example.org", "/a/..//example.org", "/\\x/"])
+      expect(localRequest("/me", { baseURL }, baseURL)).toBe(false);
+  });
 });

@@ -46,25 +46,29 @@ interface Destination {
   credentials?: string;
 }
 
-export function localRequest(request: unknown, options: Destination): boolean {
-  if (
-    typeof request !== "string" ||
-    !request.startsWith("/") ||
-    request.startsWith("//") ||
-    /[\\\s]/.test(request)
-  )
-    return false;
+function localPath(value: unknown): boolean {
   return (
-    (!options.baseURL || options.baseURL === "/") &&
-    (!options.redirect || options.redirect === "manual") &&
-    options.credentials !== "omit" &&
-    !new URL(request, "https://local.invalid").pathname.startsWith("//")
+    typeof value === "string" &&
+    value.startsWith("/") &&
+    !value.startsWith("//") &&
+    !/[\\\s]/.test(value) &&
+    !new URL(value, "https://local.invalid").pathname.startsWith("//")
+  );
+}
+
+export function localRequest(request: unknown, options: Destination, appBase = "/"): boolean {
+  const { baseURL, redirect, credentials } = options;
+  return (
+    localPath(request) &&
+    (!baseURL || baseURL === "/" || (baseURL === appBase && localPath(appBase))) &&
+    (!redirect || redirect === "manual") &&
+    credentials !== "omit"
   );
 }
 
 /** Don't fall through to a request-bound fetcher that might forward the original Cookie. */
-export function requireLocalRequest(request: unknown, options: Destination): void {
-  if (!localRequest(request, options))
+export function requireLocalRequest(request: unknown, options: Destination, appBase = "/"): void {
+  if (!localRequest(request, options, appBase))
     throw configError(
       "Use sessionCookies only with a trusted local path, the default base URL and no automatic redirects.",
       { prefix: "[unauth/nuxt]" },
