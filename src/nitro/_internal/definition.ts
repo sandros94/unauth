@@ -2,6 +2,7 @@ import type { WebRequestEvent } from "../../n/request-event.ts";
 import type { CatalogData } from "../../z/types.ts";
 import type { Authorization, Name } from "../runtime/authorization.ts";
 import type { RequestAuthorization, Resolvers } from "../runtime/request.ts";
+import type { AccessProjection, PublicAccess } from "../runtime/public.ts";
 import type { AccountSignIn, IndependentSignIn } from "../providers.ts";
 import type { ExternalActions, ExternalOwner } from "../runtime/external.ts";
 import type {
@@ -20,7 +21,7 @@ interface Projection<User, Data, View> {
 export type Disclosure<User, Data, View> = Partial<Projection<User, Data, View>> &
   (unknown extends NoInfer<View> ? unknown : Projection<User, Data, View>);
 
-/** The server owns the full session. Only the result of `public` can reach a client. */
+/** The server owns the full session. `session.public` selects the optional public user. */
 export interface UnauthConfig<User, Data, View, E = WebRequestEvent> {
   session: (SealedOptions<E, User, Data> | OpaqueOptions<E, User, Data>) &
     Disclosure<User, Data, View> & { external?: never };
@@ -60,15 +61,29 @@ export interface AuthzConfig<
   S = never,
   R = unknown,
   E = WebRequestEvent,
+  F = unknown,
 > {
   catalog: C;
   resolve?: Resolvers<Name<NoInfer<C>>, NoInfer<S>, E> & R;
+  /** Choose which grants or exact decisions to disclose. Called only by `authz.public(event)`. */
+  public?: AccessProjection<
+    E,
+    ConfiguredReader<NoInfer<C>, NoInfer<R>, E>,
+    NoInfer<S>,
+    Name<NoInfer<C>>
+  > &
+    F;
 }
 
-type WithAuthz<T, C, R> = [C] extends [never]
+type ConfiguredReader<C extends CatalogData, R, E> = unknown extends R
+  ? Authorization<C>
+  : RequestAuthorization<C, R, E>;
+
+type WithAuthz<T, C, R, F> = [C] extends [never]
   ? T
   : T & {
-      authz: { catalog: C } & (unknown extends R ? unknown : { resolve: R });
+      authz: { catalog: C } & (unknown extends R ? unknown : { resolve: R }) &
+        (unknown extends F ? unknown : { public: F });
     };
 type ExternalSession<E, O> = O extends { read(event: E): infer S }
   ? NonNullable<Awaited<S>>
@@ -92,22 +107,24 @@ export interface ManagedConfigBuilder<User, Data, E = WebRequestEvent> {
     V = unknown,
     const C extends CatalogData = never,
     const R = unknown,
+    const F = unknown,
   >(
     config: {
       signIn: AccountSignIn<P, User, Data, C, E>;
-      authz?: AuthzConfig<C, AuthSession<User, Data>, R, E>;
+      authz?: AuthzConfig<C, AuthSession<User, Data>, R, E, F>;
     } & UnauthConfig<User, Data, V, E>,
   ): WithAuthz<
     { signIn: AccountSignIn<P, User, Data, C, E> } & UnauthConfig<User, Data, V, E>,
     C,
-    R
+    R,
+    F
   >;
-  <V = unknown, const C extends CatalogData = never, const R = unknown>(
+  <V = unknown, const C extends CatalogData = never, const R = unknown, const F = unknown>(
     config: UnauthConfig<User, Data, V, E> & {
       signIn?: never;
-      authz?: AuthzConfig<C, AuthSession<User, Data>, R, E>;
+      authz?: AuthzConfig<C, AuthSession<User, Data>, R, E, F>;
     },
-  ): WithAuthz<UnauthConfig<User, Data, V, E>, C, R>;
+  ): WithAuthz<UnauthConfig<User, Data, V, E>, C, R, F>;
 }
 
 export interface DefineConfig<E> {
@@ -121,12 +138,13 @@ export interface DefineConfig<E> {
     V = unknown,
     const C extends CatalogData = never,
     const R = unknown,
+    const F = unknown,
   >(
     config: {
       signIn: AccountSignIn<P, U, D, C, E>;
-      authz?: AuthzConfig<C, AuthSession<U, D>, R, E>;
+      authz?: AuthzConfig<C, AuthSession<U, D>, R, E, F>;
     } & UnauthConfig<U, D, V, E>,
-  ): WithAuthz<{ signIn: AccountSignIn<P, U, D, C, E> } & UnauthConfig<U, D, V, E>, C, R>;
+  ): WithAuthz<{ signIn: AccountSignIn<P, U, D, C, E> } & UnauthConfig<U, D, V, E>, C, R, F>;
   /** Resolve accounts for an existing session owner. */
   <
     const P extends Record<string, unknown>,
@@ -136,41 +154,58 @@ export interface DefineConfig<E> {
     O extends Capabilities<E> & SignInOwner<E, NoInfer<S>, NoInfer<U>, NoInfer<O>>,
     const C extends CatalogData = never,
     const R = unknown,
+    const F = unknown,
   >(
     config: {
       signIn: AccountSignIn<P, U, D, C, E> & S;
-      authz?: AuthzConfig<C, ExternalSession<E, O>, R, E>;
+      authz?: AuthzConfig<C, ExternalSession<E, O>, R, E, F>;
     } & ExternalConfig<O, E> &
       WithInstance<E, O>,
-  ): WithAuthz<{ signIn: AccountSignIn<P, U, D, C, E> } & ExternalConfig<O, E>, C, R>;
+  ): WithAuthz<{ signIn: AccountSignIn<P, U, D, C, E> } & ExternalConfig<O, E>, C, R, F>;
   /** Complete provider sign-in without a session owner. */
   <
     const P extends Record<string, unknown>,
     const C extends CatalogData = never,
     const R = unknown,
+    const F = unknown,
   >(config: {
     signIn: IndependentSignIn<P, E>;
     session?: never;
-    authz?: AuthzConfig<C, never, R, E>;
-  }): WithAuthz<{ signIn: IndependentSignIn<P, E>; session?: never }, C, R>;
+    authz?: AuthzConfig<C, never, R, E, F>;
+  }): WithAuthz<{ signIn: IndependentSignIn<P, E>; session?: never }, C, R, F>;
   /** Use authorization without authentication or sessions. */
-  <const C extends CatalogData, const R = unknown>(config: {
-    authz: AuthzConfig<C, never, R, E>;
+  <const C extends CatalogData, const R = unknown, const F = unknown>(config: {
+    authz: AuthzConfig<C, never, R, E, F>;
     session?: never;
     signIn?: never;
-  }): WithAuthz<unknown, C, R>;
+  }): WithAuthz<unknown, C, R, F>;
   /** Use only the capabilities supplied by the application's session owner. */
-  <O extends Capabilities<E>, const C extends CatalogData = never, const R = unknown>(
+  <
+    O extends Capabilities<E>,
+    const C extends CatalogData = never,
+    const R = unknown,
+    const F = unknown,
+  >(
     config: ExternalConfig<O, E> &
-      WithInstance<E, O> & { signIn?: never; authz?: AuthzConfig<C, ExternalSession<E, O>, R, E> },
-  ): WithAuthz<ExternalConfig<O, E>, C, R>;
+      WithInstance<E, O> & {
+        signIn?: never;
+        authz?: AuthzConfig<C, ExternalSession<E, O>, R, E, F>;
+      },
+  ): WithAuthz<ExternalConfig<O, E>, C, R, F>;
   /** Define `server/unauth.config.ts`. Omit `public` to expose only signed-in status. */
-  <User, Data = unknown, View = unknown, const C extends CatalogData = never, const R = unknown>(
+  <
+    User,
+    Data = unknown,
+    View = unknown,
+    const C extends CatalogData = never,
+    const R = unknown,
+    const F = unknown,
+  >(
     config: UnauthConfig<User, Data, View, E> & {
       signIn?: never;
-      authz?: AuthzConfig<C, AuthSession<User, Data>, R, E>;
+      authz?: AuthzConfig<C, AuthSession<User, Data>, R, E, F>;
     },
-  ): WithAuthz<UnauthConfig<User, Data, View, E>, C, R>;
+  ): WithAuthz<UnauthConfig<User, Data, View, E>, C, R, F>;
 }
 
 export function defineConfig(): typeof defineConfig;
@@ -182,9 +217,10 @@ export function defineConfig<T>(config?: T): T | typeof defineConfig {
 /** The named and namespaced utilities generated for the application's configuration. */
 export type ServerFor<E, C> = C extends { authz: { catalog: infer D extends CatalogData } }
   ? {
-      authz: C extends { authz: { resolve: infer R } }
-        ? RequestAuthorization<D, R, E>
-        : Authorization<D>;
+      authz: ConfiguredReader<D, C extends { authz: { resolve: infer R } } ? R : unknown, E> &
+        (C extends { authz: { public: unknown } }
+          ? { public(event: E): Promise<PublicAccess<Name<D>> | undefined> }
+          : unknown);
     } & (C extends { session: unknown } ? SessionsFor<E, C> : unknown)
   : SessionsFor<E, C>;
 

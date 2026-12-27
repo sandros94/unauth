@@ -5,7 +5,7 @@ import { presetFactories } from "../providers.ts";
 export type SessionPlan = { opaque: boolean } | { external: ("read" | "create" | "replace")[] };
 
 export interface ConfigPlan {
-  authz?: { resolve: boolean };
+  authz?: { resolve: boolean; public?: true };
   session?: SessionPlan;
   signIn?: { providers: string[]; account: boolean };
 }
@@ -72,7 +72,8 @@ export function inspectConfig(
       return invalid("Declare permissions in authz.catalog.");
     options?.onCatalog({ filename, program, value });
     for (const name of authz.keys())
-      if (name !== "catalog" && name !== "resolve") invalid(`Unknown authz field "${name}".`);
+      if (!["catalog", "resolve", "public"].includes(name))
+        invalid(`Unknown authz field "${name}".`);
     if (authz.has("resolve")) {
       const hooks = fields(authz.get("resolve"), "authz.resolve");
       if (!hooks.size) invalid("Provide at least one authz.resolve hook.");
@@ -80,7 +81,7 @@ export function inspectConfig(
         if (!["subject", "evidence", "subjectWithEvidence"].includes(name))
           invalid(`Unknown authz.resolve hook "${name}".`);
     }
-    plan.authz = { resolve: authz.has("resolve") };
+    plan.authz = { resolve: authz.has("resolve"), ...(authz.has("public") && { public: true }) };
   }
   if (root.has("session")) plan.session = sessionPlan();
   if (root.has("signIn")) {

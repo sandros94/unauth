@@ -35,5 +35,17 @@ export default defineUnauthConfig({
         return { subject: user.id, grants };
       },
     },
+    async public(event, { authz, session }) {
+      const current = await session.read();
+      if (!current) return;
+      const name: string = current.user.name;
+      // @ts-expect-error Disclosure does not give the hook session mutation methods.
+      if (false) await session.clear();
+      const permission = 'draft:read';
+      const allowed = await authz.for(event).can(permission);
+      if (allowed === undefined) throw new Error('Uncovered read');
+      const decision = { permission, allowed, by: current.user } as const;
+      return { decisions: [decision], name, data: current.data };
+    },
   },
 });

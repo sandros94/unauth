@@ -21,7 +21,7 @@ type Selection<P extends Permission> = {
   readonly target?: PreparedPlace;
   readonly at: number;
 };
-type SessionContext<S> = [S] extends [never]
+export type SessionContext<S> = [S] extends [never]
   ? unknown
   : {
       session: { read(): Promise<S | undefined>; require(): Promise<S> };
@@ -93,7 +93,7 @@ export type RequestAuthorization<
       : unknown);
 };
 
-interface SessionReader<S, E = WebRequestEvent> {
+export interface SessionReader<S, E = WebRequestEvent> {
   read(event: E): Promise<S | undefined>;
   require(event: E): Promise<S>;
 }
@@ -141,15 +141,9 @@ export function requestAuthorization(
     return state;
   }
 
-  function context(event: WebRequestEvent) {
-    return session
-      ? { session: { read: () => session.read(event), require: () => session.require(event) } }
-      : {};
-  }
-
   async function current(event: WebRequestEvent) {
     if (!subject) invalid("Configure authz.resolve.subject to resolve a subject alone.");
-    const id = await subject(event, context(event));
+    const id = await subject(event, sessionContext(event, session));
     subjectKey(id);
     return id;
   }
@@ -172,7 +166,10 @@ export function requestAuthorization(
     async function evaluate(query: Selection<Permission>) {
       let facts: MixedEvidence | GrantEvidence;
       if (!explicit && subjectWithEvidence) {
-        const result = await subjectWithEvidence(event, { ...context(event), ...query });
+        const result = await subjectWithEvidence(event, {
+          ...sessionContext(event, session),
+          ...query,
+        });
         if (!isRecord(result) || "at" in result)
           invalid("Return the subject and evidence without replacing the evaluation instant.");
         facts = result;
@@ -232,6 +229,16 @@ export function requestAuthorization(
       states.delete(event);
     },
   };
+}
+
+/** Bind only reads to this event. Do not copy the owner's mutation methods. */
+export function sessionContext(
+  event: WebRequestEvent,
+  session?: SessionReader<unknown>,
+): { session?: SessionContext<unknown>["session"] } {
+  return session
+    ? { session: { read: () => session.read(event), require: () => session.require(event) } }
+    : {};
 }
 
 // Keep the cached answer private. A direct witness is still the application's original rule.

@@ -13,6 +13,14 @@ if (view.signedIn) {
   // @ts-expect-error Only the projected user is public.
   view.user.private;
 }
+const access = await server.authz.public(event);
+if (access?.decisions) {
+  const permission: 'draft:read' | 'draft:edit' = access.decisions[0]!.permission;
+  // @ts-expect-error The original rule and application fields are private.
+  access.decisions[0]!.by;
+}
+// @ts-expect-error The host event survives emission.
+await server.authz.public(0);
 type Event = Parameters<typeof config.signIn.account>[0];
 // @ts-expect-error A downstream consumer still needs an event.
 const invalid: Event = 0;

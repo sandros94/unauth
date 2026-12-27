@@ -26,17 +26,19 @@ export function serverFiles(
   if (authz) {
     names.push("authz");
     const expected = published === undefined ? "" : `, ${JSON.stringify(published)}`;
-    if (authz.resolve) {
-      const owner = names.includes("sessionRead") ? "session" : "undefined";
+    const owner = names.includes("sessionRead") ? "session" : "undefined";
+    const factory = authz.resolve ? "requestAuthorization" : "authorization";
+    const resolvers = authz.resolve ? `, config.authz.resolve, ${owner}` : "";
+    lines.push(
+      `import { ${factory} } from 'unauth/nitro/runtime'`,
+      `const reader = ${factory}(config.authz.catalog${resolvers}${expected})`,
+    );
+    if (authz.public)
       lines.push(
-        `import { requestAuthorization } from 'unauth/nitro/runtime'`,
-        `export const authz = requestAuthorization(config.authz.catalog, config.authz.resolve, ${owner}${expected})`,
+        `import { publicAuthorization } from 'unauth/nitro/runtime'`,
+        `export const authz = publicAuthorization(reader, config.authz.public, ${owner})`,
       );
-    } else
-      lines.push(
-        `import { authorization } from 'unauth/nitro/runtime'`,
-        `export const authz = authorization(config.authz.catalog${expected})`,
-      );
+    else lines.push(`export const authz = reader`);
   }
   const files: ServerFiles = {
     names,

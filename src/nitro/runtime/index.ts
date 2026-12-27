@@ -9,6 +9,7 @@ export {
   type RequestCheck,
   type Resolvers,
 } from "./request.ts";
+export { publicAuthorization, type PublicAccess, type AccessProjection } from "./public.ts";
 export { providerRoute } from "./sign-in.ts";
 export { externalSessions } from "./external.ts";
 export { opaqueSessions } from "./managed.ts";

@@ -16,5 +16,6 @@ export default defineEventHandler(async event => {
     // @ts-expect-error The private field isn't part of the public user.
     if (view.user.private) throw new Error('Unexpected disclosure');
   }
+  if (new URL(event.req.url).searchParams.has('public')) return { ...view, access: await authz.public(event) };
   return view;
 });

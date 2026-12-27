@@ -6,5 +6,13 @@ export default defineUnauthConfig({
       permissions: ["draft:read", "draft:share"],
       places: { "/": ["draft"] },
     },
+    public(_event, context) {
+      // @ts-expect-error A catalog does not provide a session.
+      if (false) context.session.read();
+      const subject = 0;
+      const grants = context.authz.issue({ subject, rules: [] }, "draft:read");
+      const place = context.authz.place({ draft: "notes" });
+      return { subject, grants, decisions: [{ permission: "draft:share", place: place.key, allowed: false }] };
+    },
   },
 });

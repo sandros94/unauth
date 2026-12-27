@@ -69,6 +69,7 @@ try {
   assert.equal(page.includes("reader draft:read draft:edit"), published);
   assert.deepEqual(JSON.parse((await request("/account", 200)).text), { signedIn: false });
   await request("/account?access", 401);
+  assert.deepEqual(JSON.parse((await request("/account?public", 200)).text), { signedIn: false });
   await request("/auth/github", 405, "PUT");
   assert.equal(jar.size, 0);
   const first = await github();
@@ -79,6 +80,11 @@ try {
   assert.deepEqual(JSON.parse((await request("/account?access", 200)).text), {
     read: true,
     editCovered: false,
+  });
+  assert.deepEqual(JSON.parse((await request("/account?public", 200)).text), {
+    signedIn: true,
+    user: { name: "Irene" },
+    access: { decisions: [{ permission: "draft:read", allowed: true }] },
   });
   assert.equal(await github(true), first);
   assert.deepEqual(JSON.parse((await request("/account", 200, "DELETE")).text), {

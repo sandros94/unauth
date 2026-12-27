@@ -114,6 +114,8 @@ export default defineHandler(async (event) => {
 
 `sessionPublic(event)` returns `{ signedIn: false }` for a guest. Here it returns `{ signedIn: true, user: { name } }` after authentication. Without `public`, it returns only `{ signedIn: true }`. The callback receives `user` and `data`, never the credential or grants. Construct a new object with the fields you want to disclose. Returning `user` as is can disclose private fields even if its TypeScript type omits them.
 
+To include [selected grants or exact decisions](../z/nitro.md#choose-what-the-browser-may-know) in the same response, configure `authz.public` separately. Calling `sessionPublic(event)` alone never runs it.
+
 ## Work with the private session
 
 Import individual functions or `session` from `#unauth/server`. For example, `session.require(event)` is `sessionRequire(event)`. Never return the private session to a browser.

@@ -121,7 +121,9 @@ export default defineHandler((event) => {
 
 The application decides whether to expose this route. One browser call to `/api/me` returns `{ signedIn: false }` for a guest or `{ signedIn: true, user: { name } }` for this account. The sealed session needs no database lookup. An opaque session normally needs one store lookup. The JSON grows with the projected fields. Without `public`, only `signedIn` is returned.
 
-Construct a new object for the public view. A TypeScript annotation won't remove extra properties. Never put the private session, evidence or grants in a page payload. Keep personalized responses out of shared caches, including error responses and any pages that embed them.
+Construct a new object for the public user. A TypeScript annotation won't remove extra properties. Keep private sessions, credentials and private evidence out of page payloads and responses. Keep personalized responses out of shared caches, including error responses and any pages that embed them.
+
+To include [selected grants or exact decisions](../z/nitro.md#choose-what-the-browser-may-know), configure `authz.public` separately. In the async handler, return `{ ...await sessionPublic(event), access: await authz.public(event) }`. This adds no browser request. Only your callback decides whether to look up evidence. Every fact in a disclosed grant reaches the browser, even outside its coverage. Publishing the catalog doesn't run this callback. Your own route can return the view in any catalog mode.
 
 Import handlers from `nuxt/server` so both builders supply a Nuxt request event. Nuxt needs the server declarations to type `$fetch` in Vue. This doesn't make the utilities callable in the browser. Keep `serverDir` separate from your Vue app. The module rejects Vite imports of files in that directory and the generated server utilities from Vue code. Put code both sides need in `shared/`. The check doesn't protect private files outside `serverDir` or filter the data you serialize.
 

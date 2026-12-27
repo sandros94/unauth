@@ -48,6 +48,13 @@ try {
   } else if (process.env.TEST_CARRIER === "authz") {
     assert.equal(login.status, 200);
     assert.deepEqual(await login.json(), [true, false]);
+    const view = await fetch(url);
+    assert.equal(view.headers.get("set-cookie"), null);
+    assert.deepEqual(await view.json(), {
+      subject: 0,
+      grants: { v: 1, s: [], k: ["draft:read"], b: [{ r: {} }], c: [[[0]]] },
+      decisions: [{ permission: "draft:share", place: "/draft=notes", allowed: false }],
+    });
     assert.equal(login.headers.get("set-cookie"), null);
   } else if (process.env.TEST_CARRIER === "external") {
     assert.equal(login.status, 200);

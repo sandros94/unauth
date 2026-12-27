@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineJWESession, generateJWK } from "unjwt/session";
 import type { WebRequestEvent } from "../../src/n/request-event.ts";
 import type { OpaqueSessionRecord, OpaqueSessionStore } from "../../src/session/opaque-store.ts";
+import { authorization } from "../../src/nitro/runtime/authorization.ts";
+import { managedServer } from "../../src/nitro/runtime/index.ts";
 import { opaqueSessions } from "../../src/nitro/runtime/managed.ts";
+import { publicAuthorization } from "../../src/nitro/runtime/public.ts";
 import { sealedSessions } from "../../src/nitro/runtime/sealed.ts";
 import type { SessionContents } from "../../src/nitro/runtime/session.ts";
 import { defineCatalog, read } from "../../src/z/index.ts";
@@ -80,6 +83,33 @@ function setup(kind: string) {
 }
 
 describe.each(["sealed", "opaque"])("%s managed sessions", (kind) => {
+  it("shares the managed lookup across separate session and authorization projections", async () => {
+    const { sessions, find } = setup(kind);
+    const { session } = managedServer(sessions, {
+      public: ({ user: account }) => ({ id: account.id }),
+    });
+    const reader = authorization({ permissions: ["report:read"] });
+    const authz = publicAuthorization(
+      reader,
+      async (_event, { session: bound }) => {
+        const current = await bound.read();
+        if (!current?.grants) return undefined;
+        return { subject: current.user.id, grants: current.grants };
+      },
+      session,
+    );
+    const login = event();
+    await session.create(login, { user, data, grants });
+    const request = event(cookieOf(login));
+    expect(await session.public(request)).toStrictEqual({ signedIn: true, user });
+    expect(await authz.public(request)).toStrictEqual({ subject: user.id, grants });
+    expect(find).toHaveBeenCalledTimes(kind === "opaque" ? 1 : 0);
+    expect(request.res.headers.getSetCookie()).toEqual([]);
+    await session.update(request, { grants: undefined });
+    expect(await authz.public(request)).toBeUndefined();
+    expect(await session.public(request)).toStrictEqual({ signedIn: true, user });
+  });
+
   it("refuses guest writes and account changes, preserves lifetime on edits, rotates and replaces", async () => {
     const { sessions } = setup(kind);
     const guest = event();
