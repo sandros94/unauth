@@ -138,7 +138,39 @@ Use the same secret across instances. Nuxt can generate a development secret. Pr
 
 Register `https://app.example.com/auth/github` as the callback URL for that origin. Visit `/auth/github` to sign in. The generated route handles both the start and the callback. A provider with missing credentials fails when used, not when another route starts. For [linking and reauthentication](providers.md), use the same explicit intents and hooks as in Nitro. Use the `NUXT_` environment names above instead of `NITRO_`.
 
-## Return only the public view
+## Read the session and sign out
+
+With a managed session, Nuxt registers two routes by default. Registering them doesn't read a session. If your app already controls these operations, [choose which handlers to keep](#choose-who-handles-each-route).
+
+- `GET /api/unauth/session` returns `{ signedIn: false }` for a guest. For a signed-in request, it returns `{ signedIn: true }` plus `user` only if you configured `session.public`. The GitHub example above returns `user: { name }`. A read never creates a session. It can renew an existing credential under your rolling policy.
+- `POST /api/unauth/logout` calls `sessionClear(event)` and returns `204` with no body. Make the request from the same origin. The handler requires `Origin` to match the request URL's origin and, when present, `Sec-Fetch-Site: same-origin`. Make sure the server sees the public scheme and host behind a proxy. A failed check returns `403` without clearing the credential.
+
+Both routes set `Cache-Control: no-store` and refuse other methods with `405`. Keep them out of shared caches and prerender rules. A failed request doesn't confirm sign-out. Clearing a sealed cookie doesn't revoke retained copies. Clearing one opaque credential doesn't end other credentials for the same session.
+
+Only in `"all"` mode, and only if you configure `authz.public`, the generated GET also calls `authz.public(event)` and includes the result as `access` when defined. The callback decides what to disclose, including for guests. A thrown error fails the request rather than returning a partial view. This route never copies the private session grants automatically.
+
+Each operation takes one browser request. Sealed sessions need no store call. With an opaque credential, an ordinary read needs one lookup, and sign-out needs one deletion. Rolling can add storage operations and a replacement cookie. Your callbacks can do additional work. Response size grows with the public user fields and any selected grants and decisions.
+
+## Choose who handles each route
+
+Set `unauth.endpoints: false` to disable both generated session routes. This doesn't disable `#unauth/server` or the `/auth/<provider>` routes. To keep just one default, set the other to `false`.
+
+```ts
+// nuxt.config.ts
+export default defineNuxtConfig({
+  modules: ["unauth/nuxt"],
+  unauth: {
+    endpoints: {
+      session: { owner: "app", path: "/api/me" },
+      logout: { path: "/api/sign-out" },
+    },
+  },
+});
+```
+
+Here you supply `GET /api/me`. The module generates `POST /api/sign-out` instead of `POST /api/unauth/logout`. Changing only `path` moves a generated handler. To supply your own handler at the default path, set just `owner: "app"`. The module doesn't register a competing handler or check that your handler exists. Use distinct, static local paths without route parameters, queries or fragments. Nuxt preparation rejects duplicate literal handlers at a generated path.
+
+An external owner or an app without managed sessions gets **no generated session routes**. Use your own handlers for disclosure and sign-out. The example below uses a managed session and replaces only the read handler.
 
 ```ts
 // server/api/me.get.ts
@@ -146,12 +178,14 @@ import { defineHandler } from "nuxt/server";
 import { sessionPublic } from "#unauth/server";
 
 export default defineHandler((event) => {
-  event.res.headers.set("Cache-Control", "no-store");
+  const { res } = event;
+  res.headers.set("Cache-Control", "no-store");
+  if ("errHeaders" in res && res.errHeaders instanceof Headers) {
+    res.errHeaders.set("Cache-Control", "no-store");
+  }
   return sessionPublic(event);
 });
 ```
-
-The application decides whether to expose this route. One browser call to `/api/me` returns `{ signedIn: false }` for a guest or `{ signedIn: true, user: { name } }` for this account. The sealed session needs no database lookup. An opaque session normally needs one store lookup. The JSON grows with the projected fields. Without `public`, only `signedIn` is returned.
 
 Construct a new object for the public user. A TypeScript annotation won't remove extra properties. Keep private sessions, credentials and private evidence out of page payloads and responses. Keep personalized responses out of shared caches, including error responses and any pages that embed them.
 

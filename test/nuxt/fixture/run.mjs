@@ -47,6 +47,23 @@ async function request(path, status, method = "GET") {
   return { headers: response.headers, text };
 }
 
+const sessionPath = checks ? "/api/current" : "/api/unauth/session";
+const logoutPath = "/api/unauth/logout";
+async function absent(path, method) {
+  // Without a handler, Nuxt can fall through to the page renderer instead of returning 404.
+  const response = await fetch(origin + path, { method, headers: { origin } });
+  assert.equal(response.headers.get("set-cookie"), null);
+  if (response.status !== 404) {
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /My account/);
+  }
+}
+async function sessionView(expected) {
+  const { headers, text } = await request(sessionPath, 200);
+  assert.equal(headers.get("cache-control"), "no-store");
+  assert.deepEqual(JSON.parse(text), expected);
+}
+
 async function github(link = false) {
   const start = await request(
     link ? "/auth/github?intent=link" : "/auth/github",
@@ -78,6 +95,21 @@ try {
   await request("/account?access", 401);
   assert.deepEqual(JSON.parse((await request("/account?public", 200)).text), { signedIn: false });
   await request("/auth/github", 405, "PUT");
+  if (process.argv[3] === "catalog") {
+    await sessionView({ signedIn: false, owner: "app" });
+    await absent(logoutPath, "POST");
+  } else {
+    if (checks) await absent("/api/unauth/session", "GET");
+    await sessionView({ signedIn: false });
+    for (const [path, method, allow] of [
+      [sessionPath, "POST", "GET"],
+      [logoutPath, "GET", "POST"],
+    ]) {
+      const { headers } = await request(path, 405, method);
+      assert.equal(headers.get("allow"), allow);
+      assert.equal(headers.get("cache-control"), "no-store");
+    }
+  }
   assert.equal(jar.size, 0);
   const first = await github();
   assert.ok(first);
@@ -103,7 +135,38 @@ try {
     user: { name: "Irene" },
     access: { decisions: [{ permission: "draft:read", allowed: true }] },
   });
+  if (process.argv[3] !== "catalog") {
+    for (const headers of [
+      {},
+      { origin: "https://other.invalid" },
+      { origin, "sec-fetch-site": "cross-site" },
+    ]) {
+      const response = await fetch(origin + logoutPath, {
+        method: "POST",
+        headers: { cookie: first, ...headers },
+      });
+      assert.equal(response.status, 403);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      assert.equal(response.headers.get("set-cookie"), null);
+    }
+    await sessionView({
+      signedIn: true,
+      user: { name: "Irene" },
+      ...(checks && { access: { decisions: [{ permission: "draft:read", allowed: true }] } }),
+    });
+    const projection = await request(`${sessionPath}?fail`, checks ? 500 : 200);
+    assert.equal(projection.headers.get("cache-control"), "no-store");
+    assert.equal(jar.get("__Host-unauth"), first);
+  }
   assert.equal(await github(true), first);
+  if (process.argv[3] !== "catalog") {
+    const logout = await request(logoutPath, 204, "POST");
+    assert.equal(logout.headers.get("cache-control"), "no-store");
+    assert.equal(logout.text, "");
+    assert.equal(jar.size, 0);
+    await sessionView({ signedIn: false });
+    await github();
+  }
   assert.deepEqual(JSON.parse((await request("/account", 200, "DELETE")).text), {
     signedIn: false,
   });

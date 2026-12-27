@@ -36,6 +36,7 @@ export default defineUnauthConfig({
       },
     },
     async public(event, { authz, session }) {
+      if (event.url.searchParams.has('fail')) throw new Error('private-account');
       const current = await session.read();
       if (!current) return;
       const name: string = current.user.name;

@@ -30,7 +30,7 @@ npx nypm install unauth
 
 ### Session
 
-For [sessions in Nuxt](docs/session/nuxt.md), add `unauth/nuxt` to `modules` and define `server/unauth.config.ts` with `unauth/nuxt/config`. Use `#unauth/server` in your server routes.
+For [sessions in Nuxt](docs/session/nuxt.md), add `unauth/nuxt` to `modules` and define `server/unauth.config.ts` with `unauth/nuxt/config`. Use `#unauth/server` in your server routes. Managed sessions include [session and logout endpoints](docs/session/nuxt.md#read-the-session-and-sign-out). Set `unauth.endpoints: false` to disable both.
 
 For [managed sessions in Nitro 3](docs/session/nitro.md), configure `unauth/nitro` and import `sessionCreate` and `sessionRequire` from `#unauth/server`. Try [switching between personal and read-only notebooks](playgrounds/nitro/README.md) with a local password account.
 

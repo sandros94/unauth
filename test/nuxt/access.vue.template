@@ -10,6 +10,13 @@ if (data.value) snapshot.value = data.value;
 const local = useAuthz(() => data.value && 'detail' in data.value ? data.value.detail : undefined);
 const absent = useAuthz(() => undefined);
 const { $can, $could } = useNuxtApp();
+async function readView() {
+  const view = await $fetch('/api/current');
+  const name: 'draft:read' | 'draft:edit' | undefined = view.access?.decisions?.[0]?.permission;
+  // @ts-expect-error Public decisions have no private witness.
+  view.access?.decisions?.[0]?.by;
+  return name;
+}
 if (false) {
   // @ts-expect-error Only names in the catalog are valid.
   global.can('draft:raed');

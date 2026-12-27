@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { NitroModule } from "nitro/types";
-import type { NuxtModule } from "nuxt/schema";
+import type { Nuxt, NuxtModule } from "nuxt/schema";
 import {
   addImports,
   addPluginTemplate,
@@ -20,6 +20,7 @@ import { providerDefaults } from "../nitro/_internal/routes.ts";
 import { declarations, installServer, serverFiles } from "../nitro/_internal/server.ts";
 import { composable, plugin } from "./_internal/access.ts";
 import { staticCatalog } from "./_internal/catalog.ts";
+import { endpointHandler, sessionEndpoints, type EndpointOptions } from "./_internal/endpoints.ts";
 
 const host = `import { createError, deriveSecret } from 'nuxt/server'
 import { base64UrlStringify } from 'unauth/utils'
@@ -35,6 +36,8 @@ export const unauthenticated = cause => createError({ status: 401, message: 'Sig
 export interface ModuleOptions {
   /** Both public modes publish the full vocabulary. Only `all` adds browser checks. Default: `server`. */
   authz?: "server" | "catalog" | "all";
+  /** Managed session and logout routes. Set false to disable both, or set owner: 'app' for your own handler. */
+  endpoints?: EndpointOptions;
 }
 
 /** Generate server utilities, provider routes and an optional public catalog. */
@@ -44,7 +47,7 @@ const unauth: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
     configKey: "unauth",
     compatibility: { nuxt: "^4.7.0 || ^5.0.0-alpha.1" },
   },
-  async setup({ authz = "server" }, nuxt) {
+  async setup({ authz = "server", endpoints }, nuxt) {
     if (authz !== "server" && authz !== "catalog" && authz !== "all")
       throw configError('Set unauth.authz to "server", "catalog" or "all".', {
         prefix: "[unauth/nuxt]",
@@ -72,6 +75,10 @@ const unauth: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
         input = value;
       },
     });
+
+    const routes = sessionEndpoints(plan, endpoints);
+    const serverTemplates = resolve(nuxt.options.buildDir, "unauth/server").replaceAll("\\", "/");
+    installEndpoints(nuxt, routes, authz === "all" && !!plan.authz?.public);
 
     let published: string | undefined;
     if (authz !== "server") {
@@ -142,12 +149,22 @@ const unauth: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
       {
         name: "unauth:server-only",
         enforce: "pre",
-        resolveId(id) {
-          if (/^#unauth\/(?:server|host|sign-in)(?:[/?#]|$)/.test(id)) refuseImport();
+        resolveId: {
+          // Run before Nuxt converts #build imports into virtual module IDs.
+          order: "pre",
+          handler(id) {
+            if (
+              /^#unauth\/(?:server|host|sign-in)(?:[/?#]|$)/.test(id) ||
+              id.startsWith("#build/unauth/server/") ||
+              id.startsWith(`${serverTemplates}/`)
+            )
+              refuseImport();
+          },
         },
         load(id) {
           // Vite has resolved aliases here, including source imports with a ?raw suffix.
-          if (id.startsWith(`${serverDir}/`)) refuseImport();
+          if (id.startsWith(`${serverDir}/`) || id.startsWith(`${serverTemplates}/`))
+            refuseImport();
         },
       },
       { prepend: true },
@@ -155,6 +172,55 @@ const unauth: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
   },
 });
 export default unauth;
+
+function installEndpoints(
+  nuxt: Nuxt,
+  routes: ReturnType<typeof sessionEndpoints>,
+  access: boolean,
+) {
+  const generated = new Map<string, string>();
+  for (const action of ["session", "logout"] as const) {
+    const route = routes[action];
+    if (route?.owner !== "unauth") continue;
+    const handler = addTemplate({
+      filename: `unauth/server/${action}.ts`,
+      write: true,
+      getContents: () => endpointHandler(action, access),
+    }).dst;
+    generated.set(route.path, handler);
+    addServerHandler({ route: route.path, handler, lazy: true });
+  }
+  if (!generated.size) return;
+
+  // Nuxt emits import('unauth/server/session') without a leading './' for handlers
+  // inside buildDir. Resolve these requests only in the generated TypeScript projects.
+  nuxt.hook("prepare:types", ({ tsConfig, serverTsConfig }) => {
+    for (const project of [tsConfig, serverTsConfig]) {
+      const compiler = (project.compilerOptions ??= {});
+      const paths = (compiler.paths ??= {});
+      paths["unauth/server/*"] = ["./unauth/server/*"];
+    }
+  });
+
+  // Both builders supply their scanned handlers here. Nuxt only warns on errors thrown
+  // inside the route type template, so report duplicates outside template compilation.
+  nuxt.hook("ready", () => {
+    let conflict: string | undefined;
+    nuxt.hook("server:routes", (handlers) => {
+      conflict = handlers.find(
+        ({ route, handler, middleware }) =>
+          route && !middleware && generated.has(route) && generated.get(route) !== handler,
+      )?.route;
+    });
+    nuxt.hook("app:templatesGenerated", () => {
+      if (conflict)
+        throw configError(
+          `Another handler serves ${conflict}. Set owner: "app" or choose a different endpoint path.`,
+          { prefix: "[unauth/nuxt]" },
+        );
+    });
+  });
+}
 
 function catalogModule(json: string) {
   // A role named __proto__ is data, not an object literal's prototype setter.

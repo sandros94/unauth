@@ -1,5 +1,7 @@
 export default defineNuxtConfig({
   modules: ["unauth/nuxt"],
+  // The page uses its own profile and sign-out routes.
+  unauth: { endpoints: false },
   compatibilityDate: "2026-10-01",
 
   $test: {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cp, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pack } from "../pack.mjs";
@@ -84,14 +84,43 @@ try {
     checkApp("server");
 
     const config = await readFile(join(cwd, "nuxt.config.ts"), "utf8");
+    const appRoute = join(cwd, "backend/routes/api/unauth/session.get.ts");
+    await mkdir(join(cwd, "backend/routes/api/unauth"), { recursive: true });
+    await writeFile(
+      appRoute,
+      `import { defineHandler } from 'nuxt/server'
+export default defineHandler(event => {
+  event.res.headers.set('cache-control', 'no-store')
+  return { signedIn: false, owner: 'app' } as const
+})`,
+    );
+    const collision = spawnSync("pnpm", ["exec", "nuxt", "prepare"], {
+      cwd,
+      env,
+      encoding: "utf8",
+    });
+    assert.notEqual(collision.status, 0, "A generated endpoint shadowed an application route");
+    assert.match(collision.stdout + collision.stderr, /unauth.*\/api\/unauth\/session/);
     for (const mode of ["catalog", "all"]) {
+      if (mode === "all") await rm(appRoute);
+      const endpoints =
+        mode === "all"
+          ? "session: { path: '/api/current' }"
+          : "session: { owner: 'app' }, logout: false";
       await writeFile(
         join(cwd, "nuxt.config.ts"),
-        config.replace("modules:", `unauth: { authz: '${mode}' },\n  modules:`),
+        config.replace(
+          "modules:",
+          `unauth: { authz: '${mode}', endpoints: { ${endpoints} } },\n  modules:`,
+        ),
       );
       const page = mode === "all" ? "access" : "catalog";
       await cp(new URL(`./${page}.vue.template`, import.meta.url), join(cwd, "app/app.vue"));
       run("exec", "nuxt", "prepare");
+      const schema = await readFile(join(cwd, ".nuxt/server-routes.d.ts"), "utf8");
+      if (mode === "catalog")
+        assert.doesNotMatch(schema, /unauth\/server\/(?:session|logout)|\/api\/unauth\/logout/);
+      else assert.doesNotMatch(schema, /\/api\/unauth\/session/);
       run("exec", "vue-tsc", "--build", "--force");
       checkApp(mode);
     }
@@ -101,6 +130,7 @@ try {
       "#private/unauth.config.ts?raw",
       "../backend/unauth.config",
       "#unauth/server",
+      "#build/unauth/server/session.ts?raw",
     ]) {
       await writeFile(
         join(cwd, "app/app.vue"),
