@@ -120,6 +120,20 @@ try {
   const unlinked = await call("/unlink", 200, rotated, { provider: "github", subject: "42" });
   assert.ok(unlinked.cookie && unlinked.cookie !== rotated);
   await call("/me", 401, rotated);
+  for (const headers of [
+    {},
+    { origin: "https://other.invalid" },
+    { origin, "sec-fetch-site": "cross-site" },
+  ]) {
+    const response = await fetch(origin + "/logout", {
+      method: "POST",
+      headers: { cookie: unlinked.cookie, ...headers },
+    });
+    assert.equal(response.status, 403);
+    assert.equal(response.headers.get("set-cookie"), null);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+  }
+  await call("/me", 200, unlinked.cookie);
   assert.equal((await call("/logout", 200, unlinked.cookie, {})).cookie, "__Host-unauth=");
   await call("/me", 401, unlinked.cookie);
   const third = await call("/login", 200, second.cookie, account);

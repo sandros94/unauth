@@ -63,6 +63,19 @@ await test("a reviewer loses access without signing out", async (t) => {
     },
   });
   const reader = await register();
+  for (const headers of [
+    {},
+    { origin: "https://other.invalid" },
+    { origin, "sec-fetch-site": "cross-site" },
+  ]) {
+    const response = await fetch(origin + "/logout", {
+      method: "POST",
+      headers: { cookie: reader.cookie, ...headers },
+    });
+    assert.equal(response.status, 403);
+    assert.equal(response.headers.get("set-cookie"), null);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+  }
   const link = await fetch(origin + "/auth/github?intent=link", {
     headers: { cookie: author.cookie },
     redirect: "manual",
@@ -141,4 +154,7 @@ await test("a reviewer loses access without signing out", async (t) => {
   t.mock.timers.tick(45 * 60_000);
   assert.equal((await request("/me", reader.cookie)).status, 401);
   assert.equal((await request("/me", rolled)).status, 200);
+  const logout = await request("/logout", rolled, "POST");
+  assert.deepEqual(await logout.json(), { ok: true });
+  assert.match(logout.headers.get("set-cookie"), /^__Host-unauth=;/);
 });
