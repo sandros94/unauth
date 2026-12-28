@@ -130,6 +130,8 @@ Import individual functions or `session` from `#unauth/server`. For example, `se
 | `sessionReplace(event, { id }, { user, data?, grants? })` | After reauthentication, check the initiating session ID and establish a fresh session. No implicit data or grant carryover. |
 | `sessionClear(event)` | Clear the cookie. With an opaque store, revoke the presented credential too. |
 
+Change a managed session through its operations, such as `session.update(event, edit)` or `sessionUpdate(event, edit)`. Assigning to a property of a returned session doesn't update the managed session.
+
 `session.maxAge` limits the whole authenticated interaction. `token.maxAge` limits each credential. Omit `token` for one deadline and no automatic renewal. Updates and rotation preserve expiry unless you pass `{ renew: true }`. Rolling renews on the first eligible cookie read per request. `true` checks every request. A duration checks the age of the **current credential**. Sealed edits issue a new credential and restart this clock. Ordinary opaque edits don't. Renewal never moves the absolute deadline.
 
 A sealed read needs no store. Its cookie grows with the data, including grants. An opaque read normally needs one store lookup. An edit adds a conditional write. Rolling can add a credential change and a response cookie on either carrier.

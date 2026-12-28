@@ -72,12 +72,19 @@ export function sessionContents<U, D>(value: SessionContents<U, D>): SessionCont
 }
 
 export function sessionEdit<D>(edit: SessionEdit<D>): SessionEdit<D> {
-  if (!isRecord(edit) || Object.keys(edit).some((key) => key !== "data" && key !== "grants")) {
+  const input: unknown = edit;
+  if (!isRecord(input) || Object.keys(input).some((key) => key !== "data" && key !== "grants")) {
     throw configError("Update only data or grants. Start a new session to change accounts.", {
       prefix: "[unauth/session]",
     });
   }
-  return structuredClone({ ...edit });
+
+  // Read only the supported fields. A getter on the prototype is still an explicit edit.
+  const patch: SessionEdit<D> = {};
+  if ("data" in edit) patch.data = edit.data;
+  if ("grants" in edit) patch.grants = edit.grants;
+
+  return structuredClone(patch);
 }
 
 export function requireSignedIn<T>(value: T | undefined): T {

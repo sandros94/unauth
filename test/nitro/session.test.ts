@@ -159,6 +159,33 @@ describe.each(["sealed", "opaque"])("%s managed sessions", (kind) => {
     expect(!!retained).toBe(kind === "sealed");
   });
 
+  it("applies getter-backed edits and distinguishes omission from explicit removal", async () => {
+    class ChangeWorkspace {
+      get data() {
+        return { workspace: "next" };
+      }
+    }
+
+    class RemoveGrants {
+      get grants() {
+        return undefined;
+      }
+    }
+
+    const { sessions } = setup(kind);
+    const request = event();
+    await sessions.sessionCreate(request, { user, data, grants });
+
+    const edited = await sessions.sessionUpdate(request, new ChangeWorkspace());
+    expect(edited.data).toEqual({ workspace: "next" });
+    expect(edited.grants).toEqual(grants);
+
+    await sessions.sessionUpdate(request, new RemoveGrants());
+    const current = await sessions.sessionRequire(request);
+    expect(current.data).toEqual(edited.data);
+    expect(current.grants).toBeUndefined();
+  });
+
   it("removes grants on an explicit undefined without replacing or renewing the session", async () => {
     const { sessions, find } = setup(kind);
     const login = event();
