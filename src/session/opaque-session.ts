@@ -42,7 +42,7 @@ export interface OpaqueSessionConfig<TData, TEvent = WebSessionEvent> {
   generateId?: () => string;
 }
 
-/** A patch to the data of an existing session. */
+/** Return a patch rather than mutating the shared data or any of its nested values. */
 export type OpaqueSessionUpdate<TData> =
   | Partial<TData>
   | ((data: Readonly<TData>) => Partial<TData> | undefined);
