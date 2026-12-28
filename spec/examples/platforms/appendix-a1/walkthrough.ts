@@ -1,7 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { sqlAgreed } from "../check.ts";
 import { signedIn, visitor } from "../client.ts";
 import { createAppendixA1 } from "./app.ts";
+
+afterAll(sqlAgreed);
 
 const assignment = { subject: "assistant", permission: "post:publish" };
 const draft = { id: "1", status: "draft" };

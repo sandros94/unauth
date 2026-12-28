@@ -12,11 +12,6 @@ export function createAppendixA1() {
 
   transaction(db, () => {
     db.exec(`
-      CREATE TABLE assignments (
-        subject TEXT REFERENCES users(id),
-        value TEXT,
-        PRIMARY KEY (subject, value)
-      ) STRICT;
       CREATE TABLE posts (
         id INTEGER PRIMARY KEY,
         status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'publish'))

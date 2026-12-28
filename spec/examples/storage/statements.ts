@@ -37,6 +37,41 @@ export function prepareQuestion(
 
 export function readForQuestion(db: Store, query: Query): Evidence {
   const { catalog, subject, question, target, at } = query;
+  return { subject, at, rules: selectRules(db, catalog, subject, question, target, at) };
+}
+
+/** Issue for this target only. Include scheduled rules even when they are not live yet. */
+export function rulesForIssue(
+  db: Store,
+  catalog: Catalog,
+  {
+    subject,
+    permissions,
+    place: key = "/",
+  }: {
+    subject: string;
+    permissions: readonly Permission[];
+    place?: string;
+  },
+): Rule[] {
+  return selectRules(
+    db,
+    catalog,
+    subject,
+    related(catalog, permissions),
+    place(catalog, key),
+    null,
+  );
+}
+
+function selectRules(
+  db: Store,
+  catalog: Catalog,
+  subject: string,
+  question: ReturnType<typeof related>,
+  target: Query["target"],
+  at: number | null,
+): Rule[] {
   const rows = db.prepare(SELECT_RULES).all({
     subject,
     at,
@@ -44,30 +79,26 @@ export function readForQuestion(db: Store, query: Query): Evidence {
     values: JSON.stringify(question.values),
   });
 
-  const rules = rows.map(
-    ({ kind, subject: source, value, place: key, notBefore, expiresAt }): Rule => {
-      if (
-        (kind !== "assign" && kind !== "deny" && kind !== "exclude") ||
-        typeof source !== "string" ||
-        typeof value !== "string" ||
-        typeof key !== "string" ||
-        (notBefore !== null && typeof notBefore !== "number") ||
-        (expiresAt !== null && typeof expiresAt !== "number")
-      )
-        throw new TypeError("Unexpected SQLite rule row.");
+  return rows.map(({ kind, subject: source, value, place: key, notBefore, expiresAt }): Rule => {
+    if (
+      (kind !== "assign" && kind !== "deny" && kind !== "exclude") ||
+      typeof source !== "string" ||
+      typeof value !== "string" ||
+      typeof key !== "string" ||
+      (notBefore !== null && typeof notBefore !== "number") ||
+      (expiresAt !== null && typeof expiresAt !== "number")
+    )
+      throw new TypeError("Unexpected SQLite rule row.");
 
-      return {
-        kind,
-        subject: source,
-        value,
-        place: place(catalog, key).key,
-        ...(notBefore === null ? {} : { notBefore }),
-        ...(expiresAt === null ? {} : { expiresAt }),
-      };
-    },
-  );
-
-  return { subject, at, rules };
+    return {
+      kind,
+      subject: source,
+      value,
+      place: place(catalog, key).key,
+      ...(notBefore === null ? {} : { notBefore }),
+      ...(expiresAt === null ? {} : { expiresAt }),
+    };
+  });
 }
 
 export function insertRule(db: Store, catalog: Catalog, rule: Rule, options: { at: number }): void {
@@ -92,5 +123,6 @@ const SELECT_RULES = `
   WHERE subject IN (${SUBJECTS})
     AND place IN (SELECT value FROM json_each($chain))
     AND value IN (SELECT value FROM json_each($values))
-    AND (notBefore IS NULL OR notBefore <= $at)
-    AND (expiresAt IS NULL OR expiresAt > $at)`;
+    AND ($at IS NULL OR (
+      (notBefore IS NULL OR notBefore <= $at) AND (expiresAt IS NULL OR expiresAt > $at)
+    ))`;

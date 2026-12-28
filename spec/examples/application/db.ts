@@ -1,9 +1,7 @@
-// oxlint-disable-next-line import/no-nodejs-modules -- These in-memory walkthroughs run in Node, outside the portable library.
-import { DatabaseSync } from "node:sqlite";
-
 import type { H3Event } from "h3";
+import { type Store, createStore } from "../storage/schema.ts";
 
-export type Database = DatabaseSync;
+export type Database = Store;
 
 declare module "h3" {
   interface H3EventContext {
@@ -12,7 +10,7 @@ declare module "h3" {
 }
 
 export function createDatabase(): Database {
-  const db = new DatabaseSync(":memory:");
+  const db = createStore();
   db.exec(`
     CREATE TABLE users (id TEXT PRIMARY KEY) STRICT;
     CREATE TABLE logins (
