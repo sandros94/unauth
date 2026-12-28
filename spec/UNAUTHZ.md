@@ -563,7 +563,7 @@ What the model does not do, with what an application does instead.
 
 ## Appendix A. Scenarios
 
-Each scenario describes the relevant rules and relationships and the answers the model gives. The answers hold when asked of the statements and when asked of grants issued from them. Unless a scenario says otherwise, the application uses one policy with direct sources and nothing changes over time. Teams and memberships belong to the application. It supplies the applicable statements and preserves the relationships needed to answer the question.
+Each scenario describes the relevant rules and relationships and the answers the model gives. For covered questions, the answers hold both for the statements and for grants issued from them. Only grants can answer **not covered**. Unless a scenario says otherwise, the application uses one policy with direct sources and nothing changes over time. Teams and memberships belong to the application. It supplies the applicable statements and preserves the relationships needed to answer the question.
 
 **A.1. One person and an assistant, no places.** Ed is allowed `*` at the root. He runs an agent, `assistant`, which is allowed `post:read` and `post:draft`.
 
@@ -588,7 +588,7 @@ Each scenario describes the relevant rules and relationships and the answers the
 - A file added to a folder later: readable by the group, with no statement written.
 - Three hours on, Sue reads her file: denied. Everything else she holds: unchanged, and nothing was issued again.
 - Pat asks about the platform's billing page: not covered, never denied.
-- A folder is limited to people added directly: the application asks `limited-file:read` there, which `viewer` does not include, and only direct assignments of it count.
+- A folder is limited to people added directly. The application asks `limited-file:read` there and supplies only personal assignments, keeping all applicable restrictions. Omitting that permission from `viewer` alone would not suffice. A contributing team with `*` would still give it.
 - A unit moves to another drive and its statements are rewritten: a deny placed at the old drive no longer applies under the new one.
 
 **A.5. A chat server.** Channels sit under the server. Gil is assigned `player` at the server.
