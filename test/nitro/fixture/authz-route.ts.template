@@ -1,0 +1,13 @@
+import { authz } from "#unauth/server";
+import { defineHandler } from "nitro";
+
+const preview = authz.related(["draft:read", "draft:share"]);
+const target = authz.place({ draft: "notes" });
+
+export default defineHandler(() => {
+  const access = authz.with({
+    subject: "guest",
+    rules: [{ kind: "assign", subject: "guest", value: "draft:read", place: target.key }],
+  });
+  return access.can(preview, target);
+});

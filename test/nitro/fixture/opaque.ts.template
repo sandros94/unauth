@@ -1,0 +1,28 @@
+import { defineUnauthConfig } from "unauth/nitro/config";
+import { kvSessionStore } from "unauth/session";
+import type { SessionContents } from "unauth/nitro/runtime";
+
+interface User { id: string; name: string }
+interface Data { tenant: string }
+
+const rows = new Map<string, string>();
+const store = kvSessionStore<SessionContents<User, Data>>({
+  get(key) {
+    const row = rows.get(key);
+    return row === undefined ? null : JSON.parse(row);
+  },
+  set(key, value) {
+    if (value === null) rows.delete(key);
+    else rows.set(key, JSON.stringify(value));
+  },
+});
+
+export default defineUnauthConfig({
+  session: {
+    store,
+    maxAge: "1h",
+    public({ user }) {
+      return { name: user.name };
+    },
+  },
+});

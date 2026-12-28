@@ -1,0 +1,11 @@
+import { defineHandler } from "nitro";
+import { authz, session } from "#unauth/server";
+
+export default defineHandler(async event => {
+  const { user, data, grants } = await session.require(event);
+  return {
+    name: user.name,
+    tenant: data !== undefined,
+    read: grants ? authz.with({ subject: user.id, grants }).can("profile:read") : null,
+  };
+});

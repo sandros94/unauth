@@ -1,0 +1,27 @@
+import { defineUnauthConfig } from "unauth/nitro/config";
+import type { H3Event } from "nitro";
+
+interface Account { user: { id: string } }
+type Current = Account & { id: string };
+interface TeamSession extends Current { data: { team: string } }
+const authenticated = new WeakMap<H3Event, Current | TeamSession>();
+
+export default defineUnauthConfig({
+  session: {
+    external: {
+      read(event) { return authenticated.get(event); },
+      create(event, input: Account) {
+        authenticated.set(event, { ...input, id: crypto.randomUUID() });
+      },
+    },
+  },
+  authz: {
+    catalog: { permissions: ["account:read"] },
+    resolve: {
+      async subject(_event, { session }) { return (await session.require()).user.id; },
+      evidence(_event, { subject }) {
+        return { rules: subject === "irene" ? [{ subject, kind: "assign", value: "account:read" }] : [] };
+      },
+    },
+  },
+});

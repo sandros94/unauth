@@ -1,4 +1,5 @@
-import { HTTPError } from "nitro";
+import { type H3Event, HTTPError } from "nitro";
+import { assertBodySize, readBody } from "nitro/h3";
 import { useDatabase } from "nitro/database";
 import { argon2Hash, argon2NeedsRehash, argon2Verify } from "unauth/argon2";
 
@@ -9,8 +10,18 @@ export interface AccountIdentity {
   email?: string;
 }
 
-export interface LinkedIdentity extends AccountIdentity {
-  linkedAt: number;
+export async function passwordInput(event: H3Event) {
+  assertBodySize(event, 16_384);
+  const body: { user?: unknown; password?: unknown } | undefined = await readBody(event);
+  if (
+    typeof body?.user !== "string" ||
+    !body.user ||
+    typeof body.password !== "string" ||
+    !body.password
+  ) {
+    throw new HTTPError({ status: 400, message: "Enter a username and password." });
+  }
+  return { username: body.user, password: body.password };
 }
 
 export async function findOrCreateUser(identity: AccountIdentity): Promise<{ id: string }> {
@@ -90,33 +101,19 @@ export async function deleteUser(userId: string): Promise<void> {
   await db.sql`DELETE FROM users WHERE id = ${userId}`;
 }
 
-export async function listIdentities(userId: string): Promise<LinkedIdentity[]> {
+export async function listIdentities(userId: string) {
   const db = await useAccounts();
   const { rows } = await db.sql<{
-    rows: IdentityRow[];
-  }>`SELECT provider, subject, name, email, linked_at FROM identities WHERE user_id = ${userId} ORDER BY linked_at`;
-  return rows.map((row) => ({
-    provider: row.provider,
-    subject: row.subject,
-    ...(row.name === null ? {} : { name: row.name }),
-    ...(row.email === null ? {} : { email: row.email }),
-    linkedAt: row.linked_at,
-  }));
-}
-
-interface IdentityRow {
-  provider: string;
-  subject: string;
-  name: string | null;
-  email: string | null;
-  linked_at: number;
+    rows: { provider: string; subject: string; name: string | null }[];
+  }>`SELECT provider, subject, name FROM identities WHERE user_id = ${userId} ORDER BY linked_at`;
+  return rows;
 }
 
 let dummyHash = "";
 
 let accounts: ReturnType<typeof setUp> | undefined;
 
-function useAccounts(): ReturnType<typeof setUp> {
+export function useAccounts(): ReturnType<typeof setUp> {
   return (accounts ??= setUp());
 }
 
@@ -126,6 +123,10 @@ async function setUp() {
     argon2Hash(crypto.randomUUID()),
     db.exec(`
       CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS notes (
+        owner TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        text TEXT NOT NULL
+      );
       CREATE TABLE IF NOT EXISTS identities (
         provider TEXT NOT NULL,
         subject TEXT NOT NULL,

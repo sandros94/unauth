@@ -4,16 +4,19 @@
   "type": "module",
   "scripts": {
     "dev": "nitro dev",
+    "dev:prepare": "node prepare.mjs",
+    "test:access": "node test/access.mjs",
     "build": "nitro build",
     "start": "node .output/server/index.mjs"
   },
   "dependencies": {
     "db0": "^0.4.2",
-    "nitro": "3.0.261029-rc",
+    "nitro": "catalog:",
     "unauth": "workspace:*",
     "undici": "^8.12.3"
   },
   "devDependencies": {
-    "@types/node": "^26.6.5"
+    "@types/node": "catalog:",
+    "rolldown": "catalog:"
   }
 }

@@ -1,0 +1,11 @@
+import { sessionRequire, sessionReplace } from "#unauth/server";
+import type { H3Event } from "nitro";
+
+export const requireAccount = (event: H3Event) => sessionRequire(event);
+// @ts-expect-error An external owner chooses its own disclosure policy.
+import { sessionPublic } from "#unauth/server";
+declare const event: H3Event;
+const { id, user } = await sessionRequire(event);
+await sessionReplace(event, { id }, { user });
+// @ts-expect-error The owner requires a string user ID.
+await sessionReplace(event, { id }, { user: { id: 42, name: "other" } });

@@ -41,7 +41,7 @@ export type OAuthClientSecret = string | (() => string | Promise<string>);
  * or for a descriptor {@link defineProvider} refuses.
  */
 export function defineOAuth2Provider(
-  options: OAuth2ProviderConfig & { userinfo: string },
+  options: OAuth2ProviderConfig & { userinfo: string; profile?: never },
 ): OAuthProvider;
 export function defineOAuth2Provider<TProfile>(
   options: OAuth2ProviderConfig & { profile: ProfileMapper<TProfile> },

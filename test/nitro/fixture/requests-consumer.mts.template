@@ -1,0 +1,10 @@
+import type { H3Event } from "nitro";
+import { authz } from "#unauth/server";
+
+export const access = (event: H3Event) => authz.for(event);
+export const service = (event: H3Event) => authz.for(event, { subject: 0 });
+export const preview = authz.related(["draft:read", "draft:share"]);
+export const check = (event: H3Event) => access(event).could(preview);
+export const target = authz.place({ draft: "notes" });
+// @ts-expect-error The current session can contain a snapshot with partial coverage.
+const uncovered: (event: H3Event) => Promise<boolean> = event => access(event).can("draft:share");

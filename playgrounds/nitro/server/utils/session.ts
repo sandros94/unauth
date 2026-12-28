@@ -1,40 +1,31 @@
-import { HTTPError } from "nitro";
-import {
-  type SessionManager,
-  type WebSessionEvent,
-  defineJWESession,
-  deriveJWKFromPassword,
-} from "unauth/session";
+import type { Authorization } from "unauth/nitro/runtime";
 
-export interface SessionData {
-  userId: string;
-  name?: string;
-  signedInAt: number;
+export interface NotebookUser {
+  id: string;
+  name: string;
 }
 
-const password = process.env.SESSION_PASSWORD ?? "playground-password-with-at-least-32-characters";
-
-const sessionKey = await deriveJWKFromPassword(password, {
-  alg: "PBES2-HS256+A128KW",
-  salt: "unauth-playground-nitro:session",
-  iterations: 600_000,
-});
-
-const definition = defineJWESession<SessionData, "1h">({
-  key: sessionKey,
-  name: "unauth-playground",
-  maxAge: "1h",
-  rolling: "15m",
-});
-
-export function useAuthSession(event: WebSessionEvent): Promise<SessionManager<SessionData, "1h">> {
-  return definition.use(event);
+export interface Notebook {
+  workspace: "personal" | "example";
+  view: string;
 }
 
-export async function requireAuthSession(
-  event: WebSessionEvent,
-): Promise<SessionManager<SessionData, "1h">> {
-  const session = await useAuthSession(event);
-  if (!session.id) throw new HTTPError({ status: 401, message: "Sign in first" });
-  return session;
+export const notebookCatalog = {
+  permissions: ["note:read", "note:edit"],
+  roles: { writer: ["note:read", "note:edit"], reader: ["note:read"] },
+  places: { "/": ["notebook"] },
+} as const;
+
+export function openNotebook(
+  authz: Authorization<typeof notebookCatalog>,
+  user: NotebookUser,
+  workspace: Notebook["workspace"],
+) {
+  const target = authz.place({ notebook: workspace });
+  const value = workspace === "personal" ? "writer" : "reader";
+  const grants = authz.issue(
+    { subject: user.id, rules: [{ subject: user.id, kind: "assign", value, place: target.key }] },
+    [{ permissions: notebookCatalog.permissions, target: target.key }],
+  );
+  return { user, data: { workspace, view: crypto.randomUUID() }, grants };
 }

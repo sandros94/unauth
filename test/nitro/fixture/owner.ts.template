@@ -1,0 +1,48 @@
+import type { H3Event } from "nitro";
+import { getCookie, setCookie } from "nitro/h3";
+import { defineUnauthConfig } from "unauth/nitro/config";
+import type { SessionContents } from "unauth/nitro/runtime";
+
+export interface User { id: string; name: string }
+export type Contents = SessionContents<User, { tenant: string }>;
+export type Current = Contents & { id: string };
+const sessions = new Map<string, Current>();
+
+function issue(event: H3Event, contents: Contents) {
+  const token = crypto.randomUUID();
+  sessions.set(token, { ...contents, id: crypto.randomUUID() });
+  setCookie(event, "owner", token, { httpOnly: true, path: "/", sameSite: "lax" });
+}
+
+export default defineUnauthConfig({
+  signIn: {
+    providers: { github: true },
+    async fetch(input) {
+      switch (new Request(input).url) {
+        case "https://github.com/login/oauth/access_token":
+          return Response.json({ access_token: "provider-only", token_type: "Bearer" });
+        case "https://api.github.com/user": return Response.json({ id: 1, login: "Irene" });
+        default: throw new Error("Unexpected provider request");
+      }
+    },
+    account(_event, identity, { authz }) {
+      const id = identity.subject;
+      const grants = authz.issue({ subject: id, rules: [{ subject: id, kind: "assign", value: "profile:read" }] });
+      return { user: { id, name: identity.profile.login }, data: { tenant: "private" }, grants };
+    },
+    reauthenticate(_event, { user, identity }) { return user.id === identity.subject; },
+  },
+  session: {
+    external: {
+      read(event) { return sessions.get(getCookie(event, "owner") ?? ""); },
+      create: issue,
+      replace(event, previous: Current, contents: Contents) {
+        const token = getCookie(event, "owner");
+        if (!token || sessions.get(token)?.id !== previous.id) throw new Error("Session changed");
+        sessions.delete(token);
+        issue(event, contents);
+      },
+    },
+  },
+  authz: { catalog: { permissions: ["profile:read"] } },
+});

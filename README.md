@@ -30,7 +30,9 @@ npx nypm install unauth
 
 ### Session
 
-unauth never reads or writes the application's session. `onSuccess(event, result)` gets the request event and the proven `result.identity`, and the application saves whatever session it wants. Two ways to write the `createSession` and `useAuthSession` the examples below call:
+For [managed sessions in Nitro 3](docs/session/nitro.md), configure `unauth/nitro` and import `sessionCreate` and `sessionRequire` from `#unauth/server`. Try [switching between personal and read-only notebooks](playgrounds/nitro/README.md) with a local password account.
+
+The standalone `unauth/n` sign-in handler doesn't read or write the application's session. `onSuccess(event, result)` gets the request event and the proven `result.identity`. The application saves whatever session it wants. Here are two ways to write the `createSession` and `useAuthSession` the examples below call:
 
 A JWE cookie session with `unauth/session` (unjwt's `defineJWESession`, re-exported):
 
@@ -214,6 +216,8 @@ const magic = defineProvider<{ email: string }>({
 
 ### Authorization (unreleased)
 
+In [Nitro 3](./docs/z/nitro.md), declare `authz.catalog` in `server/unauth.config.ts` and import `authz` from `#unauth/server`. No session is required.
+
 `unauth/z` checks permissions against evidence your application supplies. Keep statements in whatever form suits your store. Pass the relevant rules to the reader. A role and one assignment are enough to start.
 
 ```ts
@@ -370,7 +374,7 @@ The [playgrounds](./playgrounds) include sign-in apps for h3, Nitro 3 and Nuxt 4
 - Install latest LTS version of [Node.js](https://nodejs.org/en/)
 - Enable [Corepack](https://github.com/nodejs/corepack) using `corepack enable`
 - Install dependencies using `pnpm install`
-- Run `pnpm dev:prepare` once, then `pnpm dev` (h3), `pnpm dev:nitro` or `pnpm dev:nuxt`
+- Run `pnpm dev:prepare` once, then `pnpm dev` (h3), [`pnpm dev:nitro` with a local secret](playgrounds/nitro/README.md#run-locally) or `pnpm dev:nuxt`
 
 </details>
 

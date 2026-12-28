@@ -9,27 +9,47 @@
     <main style="font-family: system-ui; max-width: 40rem; margin: 2rem auto">
       <h1>unauth on Nitro 3</h1>
       <section id="signed-out" hidden>
-        <form>
-          <input name="user" placeholder="alice" autocomplete="username" />
-          <input name="password" type="password" autocomplete="current-password" />
+        <form id="credentials" method="post">
+          <label>Username <input name="user" autocomplete="username" required /></label>
+          <label
+            >Password
+            <input name="password" type="password" autocomplete="current-password" required
+          /></label>
           <button type="button" data-call="POST /register">register</button>
           <button type="button" data-call="POST /login">login</button>
         </form>
         <p><a href="/auth/github">sign in with GitHub</a></p>
         <form action="/auth/atproto" method="post">
-          <input name="login" placeholder="alice.bsky.social" autocomplete="username" required />
+          <label
+            >Handle
+            <input name="login" placeholder="alice.bsky.social" autocomplete="username" required
+          /></label>
           <button type="submit">sign in with AT Protocol</button>
         </form>
       </section>
       <section id="signed-in" hidden>
         <p>Signed in as <strong id="who"></strong>.</p>
-        <p>Connected accounts:</p>
+        <h2>Notebook</h2>
+        <button id="open-note">Open current notebook</button>
+        <section id="notebook" hidden>
+          <p id="workspace"></p>
+          <label
+            >Note<br /><textarea id="note" rows="5" cols="40" maxlength="2000"></textarea>
+          </label>
+          <p><button id="save">Save note</button> <button id="switch"></button></p>
+          <p>Switching affects every tab. Save your changes first.</p>
+        </section>
+        <p id="result" role="status"></p>
+        <h2>Connected accounts</h2>
         <ul id="identities"></ul>
-        <form action="/auth/github" method="post">
+        <form action="/auth/github?intent=link" method="post">
           <button type="submit">connect GitHub</button>
         </form>
-        <form action="/auth/atproto" method="post">
-          <input name="login" placeholder="alice.bsky.social" autocomplete="username" required />
+        <form action="/auth/atproto?intent=link" method="post">
+          <label
+            >Handle
+            <input name="login" placeholder="alice.bsky.social" autocomplete="username" required
+          /></label>
           <button type="submit">connect AT Protocol</button>
         </form>
         <p>
@@ -43,6 +63,80 @@
     </main>
     <script type="module">
       const log = document.querySelector("#log");
+      const notebook = document.querySelector("#notebook");
+      const note = document.querySelector("#note");
+      const result = document.querySelector("#result");
+      const open = document.querySelector("#open-note");
+      const save = document.querySelector("#save");
+      const change = document.querySelector("#switch");
+      let current;
+      let pending;
+
+      function closeNotebook() {
+        pending?.abort();
+        current = undefined;
+        notebook.hidden = true;
+        note.value = "";
+        result.textContent = "";
+      }
+
+      async function notebookRequest(path, method, body) {
+        pending = new AbortController();
+        open.disabled = save.disabled = change.disabled = true;
+        result.textContent = "";
+        try {
+          const response = await fetch(path, {
+            method,
+            headers: { "content-type": "application/json" },
+            signal: pending.signal,
+            body: JSON.stringify(body),
+          });
+          const data = await response.json();
+          if (!response.ok) {
+            result.textContent =
+              response.status === 401
+                ? "Sign in again."
+                : (data.message ?? "Could not open the notebook.");
+            return;
+          }
+          if (method === "PUT") {
+            result.textContent = "Saved.";
+            return;
+          }
+          if (method === "POST") {
+            closeNotebook();
+            result.textContent = `Switched to the ${data.workspace} notebook. Open it to see the note.`;
+            open.disabled = false;
+            open.focus();
+            return;
+          }
+          current = data;
+          document.querySelector("#workspace").textContent =
+            data.workspace === "personal" ? "Personal notebook" : "Example notebook (read-only)";
+          change.textContent =
+            data.workspace === "personal" ? "Switch to example" : "Switch to personal";
+          note.value = data.text;
+          note.readOnly = data.canEdit !== true;
+          save.hidden = note.readOnly;
+          notebook.hidden = false;
+          note.focus();
+        } catch (error) {
+          if (error.name !== "AbortError")
+            result.textContent = "Could not reach the notebook. Try again.";
+        } finally {
+          open.disabled = save.disabled = change.disabled = false;
+        }
+      }
+      open.addEventListener("click", () => notebookRequest("/note", "GET"));
+      save.addEventListener("click", () =>
+        notebookRequest("/note", "PUT", { view: current.view, text: note.value }),
+      );
+      change.addEventListener("click", () =>
+        notebookRequest("/workspace", "POST", {
+          view: current.view,
+          workspace: current.workspace === "personal" ? "example" : "personal",
+        }),
+      );
       const say = (line) => {
         const pre = document.createElement("pre");
         pre.textContent = line;
@@ -56,19 +150,25 @@
           body: body ? JSON.stringify(body) : undefined,
         });
         const text = await response.text();
+        if (response.ok && (path === "/login" || path === "/register"))
+          document.querySelector("#credentials").reset();
+        if (path !== "/me") await refresh();
         say(`${method} ${path} → ${response.status} ${text}`);
-        await refresh();
       }
 
       async function refresh() {
         const response = await fetch("/me");
-        const session = response.status === 401 ? null : await response.json();
+        const session = response.ok ? await response.json() : null;
         document.querySelector("#signed-out").hidden = Boolean(session);
         document.querySelector("#signed-in").hidden = !session;
-        if (!session) return;
-        document.querySelector("#who").textContent = session.name ?? session.userId;
         const list = document.querySelector("#identities");
         list.replaceChildren();
+        document.querySelector("#who").textContent = session?.user.name ?? "";
+        if (!session) {
+          closeNotebook();
+          log.replaceChildren();
+          return;
+        }
         for (const entry of session.identities) {
           const item = document.createElement("li");
           item.textContent = `${entry.provider}: ${entry.name ?? entry.subject}`;

@@ -1,0 +1,15 @@
+import { publicView, requireAccount } from "./types/consumer.mjs";
+import type { H3Event } from "nitro";
+
+declare const event: H3Event;
+const current = await requireAccount(event);
+const id: string = current.user.id;
+const tenant: string | undefined = current.data?.tenant;
+// @ts-expect-error The emitted session keeps the private ID type.
+const other: number = current.user.id;
+const view = await publicView(event);
+if (view.signedIn) {
+  const name: string = view.user.name;
+  // @ts-expect-error The projection did not return the account ID.
+  view.user.id;
+}

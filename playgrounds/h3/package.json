@@ -7,10 +7,10 @@
     "start": "node main.ts"
   },
   "dependencies": {
-    "h3": "^2.0.5",
+    "h3": "catalog:",
     "unauth": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "^26.6.5"
+    "@types/node": "catalog:"
   }
 }

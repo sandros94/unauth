@@ -1,0 +1,27 @@
+import { defineUnauthConfig } from "unauth/nitro/config";
+
+export interface User { id: string }
+export interface Data { active: boolean }
+
+export default defineUnauthConfig<User, Data>()({
+  session: { maxAge: "1h" },
+  authz: {
+    catalog: { permissions: ["draft:read", "draft:share"], places: { "/": ["draft"] } },
+    resolve: {
+      async subject(_event, { session }) {
+        return (await session.require()).user.id;
+      },
+      evidence(_event, { subject }) {
+        return { rules: subject === 0 ? [{ subject, kind: "assign", value: "draft:read" }] : [] };
+      },
+      async subjectWithEvidence(_event, { session, target }) {
+        const { user, data, grants } = await session.require();
+        if (grants) return { subject: user.id, grants };
+        return {
+          subject: user.id,
+          rules: data?.active && target ? [{ subject: user.id, kind: "assign", value: "draft:read", place: target.key }] : [],
+        };
+      },
+    },
+  },
+});

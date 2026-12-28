@@ -58,7 +58,9 @@ export interface OidcProviderConfig extends Pick<
  * merged over userinfo. `id` is required and must differ per provider: applications key accounts by
  * it. Throws `ERR_UNAUTH_CONFIG_INVALID` on an empty `id`.
  */
-export function defineOidcProvider(options: OidcProviderConfig): OAuthProvider<OidcProfile>;
+export function defineOidcProvider(
+  options: OidcProviderConfig & { profile?: never },
+): OAuthProvider<OidcProfile>;
 export function defineOidcProvider<TProfile>(
   options: OidcProviderConfig & { profile: ProfileMapper<TProfile> },
 ): OAuthProvider<TProfile>;
