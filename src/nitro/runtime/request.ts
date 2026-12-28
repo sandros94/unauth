@@ -1,6 +1,6 @@
 import type { WebRequestEvent } from "../../n/request-event.ts";
 import { configError, isRecord } from "../../_internal/shared.ts";
-import type { GrantEvidence, MixedEvidence } from "../../z/grants.ts";
+import { grantOf, type GrantEvidence, type MixedEvidence } from "../../z/grants.ts";
 import { chainFor, type PreparedPlace } from "../../z/place.ts";
 import {
   isPermissionList,
@@ -164,7 +164,8 @@ export function requestAuthorization(
     }
 
     async function evaluate(query: Selection<Permission>) {
-      let facts: MixedEvidence | GrantEvidence;
+      let facts: Facts;
+      let selected: Subject;
       if (!explicit && subjectWithEvidence) {
         const result = await subjectWithEvidence(event, {
           ...sessionContext(event, session),
@@ -172,17 +173,31 @@ export function requestAuthorization(
         });
         if (!isRecord(result) || "at" in result)
           invalid("Return the subject and evidence without replacing the evaluation instant.");
+        selected = result.subject;
         facts = result;
       } else {
         if (!evidence)
           invalid("Configure an evidence resolver before asking a permission question.");
-        const selected = explicit?.subject ?? (await current(event));
+        selected = explicit?.subject ?? (await current(event));
         const result = await evidence(event, { ...query, subject: selected });
         if (!isRecord(result) || "subject" in result || "at" in result)
           invalid("Return evidence without replacing the subject or evaluation instant.");
-        facts = { ...result, subject: selected };
+        facts = result;
       }
-      return reader.with({ ...facts, at: query.at }).could(query.question, query.target);
+
+      // Spreading a resolver result would lose fields supplied by prototype getters.
+      const { grants, rules, links, branches } = facts;
+      const at = query.at;
+      let bound: MixedEvidence | GrantEvidence;
+      if (grants === undefined) {
+        bound = { subject: selected, at, rules };
+        if (links !== undefined) bound.links = links;
+        if (branches !== undefined) bound.branches = branches;
+      } else {
+        bound = { subject: selected, at, grants: grantOf({ grants, rules, links, branches }) };
+      }
+
+      return reader.with(bound).could(query.question, query.target);
     }
 
     async function check(input: QuestionInput | PreparedQuestion, place?: string | PreparedPlace) {

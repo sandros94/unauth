@@ -53,6 +53,70 @@ describe("request authorization", () => {
     );
   });
 
+  it("keeps getter-backed relationships and branches with either resolver", async () => {
+    const miss = reader.issue({ subject: 0, rules: [] }, []);
+    class Selection {
+      rules = [row];
+      get links() {
+        return [];
+      }
+      get branches() {
+        return branches;
+      }
+    }
+
+    class JointSelection extends Selection {
+      get subject() {
+        return selected;
+      }
+    }
+
+    let selected = 1;
+    let branches: { grants: typeof miss }[] = [];
+    const authz = requestAuthorization(catalog, {
+      evidence: () => new Selection(),
+      subjectWithEvidence: () => new JointSelection(),
+    });
+
+    for (const access of [
+      () => authz.for(event()),
+      () => authz.for(event(), { subject: selected }),
+    ]) {
+      selected = 1;
+      branches = [];
+      expect(await access().can("draft:read")).toBe(false);
+      selected = 0;
+      expect(await access().can("draft:read")).toBe(true);
+      branches = [{ grants: miss }];
+      expect(await access().can("draft:read")).toBeUndefined();
+      branches = [{ grants: { ...miss, exp: 0 } }];
+      await expect(access().can("draft:read")).rejects.toMatchObject({
+        code: "ERR_AUTHZ_GRANTS_INACTIVE",
+      });
+    }
+  });
+
+  it("reads a snapshot getter once and refuses a mix of grants and direct fields", async () => {
+    const grants = reader.issue({ subject: 0, rules: [row] });
+    const load = vi.fn(() => grants);
+    class Snapshot {
+      get grants() {
+        return load();
+      }
+    }
+
+    const authz = requestAuthorization(catalog, { evidence: () => new Snapshot() });
+    expect(await authz.for(event(), { subject: 0 }).can("draft:read")).toBe(true);
+    expect(load).toHaveBeenCalledOnce();
+
+    const mixed = Object.assign(new Snapshot(), { rules: [row] });
+    // @ts-expect-error Use separate branches to combine direct evidence and grants.
+    const bad = requestAuthorization(catalog, { evidence: () => mixed });
+    await expect(bad.for(event(), { subject: 0 }).can("draft:read")).rejects.toMatchObject({
+      code: "ERR_AUTHZ_MALFORMED",
+    });
+  });
+
   it("uses one subject snapshot for the cache key and the evidence lookup", async () => {
     const authz = requestAuthorization(catalog, {
       evidence(_, { subject }) {

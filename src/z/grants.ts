@@ -288,7 +288,12 @@ export function grantSchedule(grants: Grants): number[] {
 }
 
 /** Check the wrapper even when another branch already used the same snapshot. */
-export function grantOf(source: GrantSource): Grants {
+export function grantOf(source: {
+  grants: Grants;
+  rules?: unknown;
+  links?: unknown;
+  branches?: unknown;
+}): Grants {
   if (source.rules !== undefined || source.links !== undefined || source.branches !== undefined)
     malformed("grants");
   return source.grants;
