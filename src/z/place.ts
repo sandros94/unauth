@@ -141,8 +141,9 @@ function append(places: Catalog["places"], key: string, level: string, value: un
 export function checkKey(key: string, places: Catalog["places"]): asserts key is PlaceKey {
   if (key === "/") return;
   if (typeof key !== "string" || !key.startsWith("/")) malformed("place");
-  let parent = "/";
-  for (const segment of key.slice(1).split("/")) {
+
+  const segments = key.slice(1).split("/");
+  for (const segment of segments) {
     const split = segment.indexOf("=");
     const level = segment.slice(0, split);
     const value = segment.slice(split + 1);
@@ -153,6 +154,13 @@ export function checkKey(key: string, places: Catalog["places"]): asserts key is
       if (error instanceof URIError) malformed("place");
       throw error;
     }
+  }
+
+  // Only a canonical key can be outside the declared structure.
+  if (places === undefined) return;
+  let parent = "/";
+  for (const segment of segments) {
+    const level = segment.slice(0, segment.indexOf("="));
     checkLevel(places, parent, level, key);
     parent = level;
   }

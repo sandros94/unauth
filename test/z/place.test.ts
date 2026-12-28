@@ -117,6 +117,14 @@ describe("place", () => {
     }
   });
 
+  it("allows levels to repeat through an intermediate level", () => {
+    const nested = defineCatalog({
+      permissions: [],
+      places: { "/": ["a"], "a": ["b"], "b": ["a"] },
+    });
+    expect(place(nested, "/a=1/b=2/a=3").chain).toEqual(["/a=1/b=2/a=3", "/a=1/b=2", "/a=1", "/"]);
+  });
+
   it("expands a list only at a repeatable level and checks the actual path when it is empty", () => {
     expect(auth.place({ drive }, { folder: [] }, { file }).key).toBe("/drive=main/file=a%2Fb%2520");
     expect(auth.place`/drive=${drive}/folder=${[]}`.key).toBe("/drive=main");
@@ -215,6 +223,21 @@ describe("place", () => {
   ])("refuses %j instead of repairing it", (key) => {
     expect(() => place(catalog, key)).toThrow(UnauthError);
     expect(() => place(defineCatalog({ permissions: [] }), key)).toThrow(UnauthError);
+  });
+
+  it("checks the whole spelling before reporting a level outside the structure", () => {
+    const root = defineCatalog({ permissions: [], places: false });
+    for (const structure of [catalog, root]) {
+      expect(() => place(structure, "/org=x/item=A")).toThrow(
+        expect.objectContaining({
+          code: "ERR_AUTHZ_PLACE_OUTSIDE",
+          cause: { level: "org", place: "/org=x/item=A" },
+        }),
+      );
+      expect(() => place(structure, "/org=x/item=%41")).toThrow(
+        expect.objectContaining({ code: "ERR_AUTHZ_MALFORMED" }),
+      );
+    }
   });
 
   it("distinguishes no structure, a closed structure and no places", () => {

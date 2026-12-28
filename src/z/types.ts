@@ -29,8 +29,8 @@ export interface Rule {
   subject: Subject;
   /** A permission, wildcard or role name. No subtraction syntax. */
   value: string;
-  /** Defaults to the root. */
-  place?: PlaceKey;
+  /** Omit or pass `undefined` for the root. */
+  place?: PlaceKey | undefined;
   /** Inclusive. */
   notBefore?: Time;
   /** Exclusive. */

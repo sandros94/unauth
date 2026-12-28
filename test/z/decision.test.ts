@@ -165,6 +165,16 @@ describe("rule decisions", () => {
     },
   );
 
+  it("treats an undefined place as omission for validation, decisions and snapshots", () => {
+    const auth = read(catalog);
+    const rule = { ...assign, place: undefined };
+    const grants = auth.issue({ subject: "u", rules: [rule] });
+
+    expect(() => validateRule(catalog, rule)).not.toThrow();
+    expect(check([rule], "/a=1")).toBe(true);
+    expect(grants).toEqual(auth.issue({ subject: "u", rules: [assign] }));
+  });
+
   it("reads the place first and leaves unrelated evidence alone", () => {
     expect(check([assign, { ...deny, value: "r:old" }])).toBe(true);
     expect(check([assign, { ...deny, value: "t:abc", expiresAt: Number.NaN }])).toBe(true);
