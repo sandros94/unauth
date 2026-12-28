@@ -9,6 +9,7 @@
     "dev:prepare": "nuxt prepare",
     "typecheck": "nuxt typecheck",
     "test:sessions": "UNAUTH_TEST_SESSIONS=1 nuxt build --preset node-middleware && node test/sessions.mjs",
+    "test:blog": "UNAUTH_TEST_SESSIONS=1 nuxt build --preset node-middleware && node test/blog.mjs",
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {

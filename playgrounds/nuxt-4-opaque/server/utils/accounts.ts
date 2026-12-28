@@ -150,6 +150,18 @@ export async function listIdentities(
   }));
 }
 
+/** Opt in for a local demo. Never reset a password or promote an existing account. */
+export async function seedBlogAdmin(password: string): Promise<void> {
+  const identity = { provider: "password", subject: "blog-admin" };
+  if (!password || (await ownerOf(db, identity)) !== undefined) return;
+
+  const passwordHash = await argon2Hash(password);
+  await db.transaction(async (tx) => {
+    const { id } = await createUser(tx, identity, "admin");
+    await storePasswordHash(tx, id, passwordHash);
+  });
+}
+
 let dummy: Promise<string> | undefined;
 
 function dummyHash(): Promise<string> {
@@ -167,10 +179,14 @@ async function ownerOf(
   return row?.userId;
 }
 
-async function createUser(db: Db, identity: AccountIdentity): Promise<{ id: string }> {
+async function createUser(
+  db: Db,
+  identity: AccountIdentity,
+  role?: "admin",
+): Promise<{ id: string }> {
   const id = crypto.randomUUID();
   const now = Date.now();
-  await db.insert(users).values({ id, createdAt: now });
+  await db.insert(users).values({ id, createdAt: now, role });
   await insertIdentity(db, id, identity, now);
   return { id };
 }

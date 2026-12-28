@@ -1,4 +1,5 @@
 import { defineUnauthConfig } from "unauth/nuxt/config";
+import { BLOG } from "./blog";
 import { findOrCreateUser, linkIdentity } from "./utils/accounts";
 import { useAuthSession } from "./utils/session";
 import { withTransaction } from "./utils/transaction";
@@ -9,6 +10,7 @@ export interface SessionAccount {
 }
 
 export default defineUnauthConfig({
+  authz: { catalog: BLOG },
   signIn: {
     providers: { github: true },
     async account(event, identity): Promise<{ user: SessionAccount }> {
