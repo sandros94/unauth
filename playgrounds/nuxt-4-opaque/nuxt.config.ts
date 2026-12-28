@@ -11,6 +11,7 @@ export default defineNuxtConfig({
   compatibilityDate: "2026-10-01",
 
   runtimeConfig: {
+    blogAdminPassword: "",
     unauth: { origin: "http://localhost:3000" },
     db: {
       dataDir:

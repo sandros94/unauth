@@ -1,0 +1,24 @@
+{
+  "name": "unauth-playground-cloud",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "start": "node .output/server/index.mjs",
+    "dev:prepare": "nuxt prepare",
+    "typecheck": "nuxt typecheck",
+    "test:access": "nuxt build --preset node-middleware && node test/access.mjs"
+  },
+  "dependencies": {
+    "nitro": "catalog:",
+    "nuxt": "catalog:",
+    "unauth": "workspace:*",
+    "vue": "catalog:"
+  },
+  "devDependencies": {
+    "rolldown": "catalog:",
+    "typescript": "npm:typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2",
+    "vue-tsc": "catalog:"
+  }
+}

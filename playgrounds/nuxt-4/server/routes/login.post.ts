@@ -1,6 +1,6 @@
 import { createError, defineEventHandler, readBody } from "nuxt/server";
 
-import { sessionCreate } from "#unauth/server";
+import { authz, sessionCreate } from "#unauth/server";
 
 export default defineEventHandler(async (event) => {
   const body: { user?: unknown; password?: unknown } | undefined = await readBody(event);
@@ -16,6 +16,7 @@ export default defineEventHandler(async (event) => {
   const user = await verifyPassword(body.user, body.password);
   if (user === undefined) throw createError({ statusCode: 401, message: "Wrong user or password" });
 
-  await sessionCreate(event, { user: { id: user.id, name: body.user } });
+  const grants = authz.issue(await readBlogEvidence(user.id));
+  await sessionCreate(event, { user: { id: user.id, name: body.user }, grants });
   return { userId: user.id };
 });

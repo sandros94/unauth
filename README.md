@@ -364,7 +364,11 @@ When a [service acts under a limited delegation](./docs/z/delegation.md), check 
 
 ### Frameworks
 
-The [playgrounds](./playgrounds) include sign-in apps for h3, Nitro 3 and Nuxt 4.
+Compare the same blog permissions in three Nuxt apps: [sealed session grants](./playgrounds/nuxt-4/README.md), [opaque sessions and editable roles](./playgrounds/nuxt-4-opaque/README.md) or [a session owned by Nuxt Auth Utils](./playgrounds/nuxt-auth-utils/README.md).
+
+For hierarchical access, [move a project in Cloud](./playgrounds/cloud/README.md), [time out a member in Chat](./playgrounds/chat/README.md) or [share a folder in Files](./playgrounds/files/README.md). Cloud checks current statements, Chat caches room grants and Files selects a source for each operation.
+
+The [H3 walkthroughs](./spec/examples/README.md) exercise Appendix A.1, GitHub repository access and WordPress capabilities without starting a server.
 
 ## Development
 
@@ -377,6 +381,7 @@ The [playgrounds](./playgrounds) include sign-in apps for h3, Nitro 3 and Nuxt 4
 - Enable [Corepack](https://github.com/nodejs/corepack) using `corepack enable`
 - Install dependencies using `pnpm install`
 - Run `pnpm dev:prepare` once, then `pnpm dev` (h3), [`pnpm dev:nitro` with a local secret](playgrounds/nitro/README.md#run-locally) or `pnpm dev:nuxt`
+- Run `pnpm test:examples` for the H3 walkthroughs and SQLite comparisons. Run `pnpm test:playgrounds` for the Nitro and Nuxt HTTP checks.
 
 </details>
 

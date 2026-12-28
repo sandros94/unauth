@@ -1,6 +1,7 @@
 export default defineNuxtConfig({
   modules: ["unauth/nuxt"],
   unauth: {
+    authz: "all",
     endpoints: {
       session: { owner: "app", path: "/api/session" },
       logout: { owner: "app", path: "/logout" },

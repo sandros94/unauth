@@ -70,8 +70,10 @@ async function call(path: string, method: "GET" | "POST" = "GET", body?: Record<
       </form>
       <p>
         <button @click="call('/me')">me</button>
+        <button @click="call('/sessions')">sessions</button>
         <button @click="call('/logout', 'POST')">logout</button>
       </p>
+      <BlogPanel :key="session.userId" :user-id="session.userId" />
     </template>
     <template v-else-if="signedIn === false">
       <form>

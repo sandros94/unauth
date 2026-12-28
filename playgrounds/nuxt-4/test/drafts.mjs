@@ -1,26 +1,10 @@
 import assert from "node:assert/strict";
-import { once } from "node:events";
-import { createServer } from "node:http";
 import { test } from "node:test";
 
+import { startListener } from "./listener.mjs";
+
 await test("a reviewer loses access without signing out", async (t) => {
-  process.env.NUXT_APP_SECRET = crypto.randomUUID();
-  const server = createServer().listen(0, "127.0.0.1");
-  t.after(() => server.close());
-  await once(server, "listening");
-  const origin = `http://127.0.0.1:${server.address().port}`;
-
-  process.env.NUXT_UNAUTH_ORIGIN = origin;
-  process.env.NUXT_UNAUTH_PROVIDERS_GITHUB_CLIENT_ID = "test-client";
-  process.env.NUXT_UNAUTH_PROVIDERS_GITHUB_CLIENT_SECRET = "test-secret";
-  const { listener } = await import("./.output/server/index.mjs");
-  server.on("request", listener);
-
-  function request(path, cookie, method = "GET", body) {
-    const headers = { cookie, origin, "content-type": "application/json" };
-    const options = { method, headers, body: JSON.stringify(body) };
-    return fetch(origin + path, options);
-  }
+  const { origin, request } = await startListener(t);
 
   async function register() {
     const response = await request("/register", "", "POST", {
@@ -54,7 +38,9 @@ await test("a reviewer loses access without signing out", async (t) => {
   const view = await request("/api/session", author.cookie);
   assert.equal(view.headers.get("cache-control"), "no-store");
   const profile = await (await request("/me", author.cookie)).json();
-  assert.deepEqual(await view.json(), {
+  const { access, ...session } = await view.json();
+  assert.deepEqual(Object.keys(access), ["decisions"]);
+  assert.deepEqual(session, {
     signedIn: true,
     user: {
       userId: author.userId,

@@ -94,17 +94,19 @@
     "dev:nuxt": "pnpm --dir playgrounds/nuxt-4 dev",
     "dev:nuxt-opaque": "pnpm --dir playgrounds/nuxt-4-opaque dev",
     "dev:nitro": "pnpm --dir playgrounds/nitro dev",
-    "dev:prepare": "obuild --stub && pnpm --dir playgrounds/nitro dev:prepare && pnpm --dir playgrounds/nuxt-4 dev:prepare && pnpm --dir playgrounds/nuxt-4-opaque dev:prepare && pnpm simple-git-hooks",
+    "dev:prepare": "obuild --stub && pnpm --filter \"./playgrounds/*\" run dev:prepare && pnpm simple-git-hooks",
     "lint": "oxlint --deny-warnings . && oxfmt --check .",
     "fmt": "automd && oxlint --fix . && oxfmt .",
     "prepack": "pnpm build",
     "test": "vitest run",
+    "test:examples": "tsc -p spec/examples/tsconfig.json && vitest run --config spec/examples/vitest.config.ts",
+    "test:playgrounds": "pnpm --filter \"./playgrounds/*\" run test:blog && pnpm --filter \"./playgrounds/*\" run test:access && pnpm --dir playgrounds/nuxt-4 test:drafts && pnpm --dir playgrounds/nuxt-4-opaque test:sessions",
     "test:nitro": "node test/nitro/consumer.mjs",
     "test:nuxt": "node test/nuxt/consumer.mjs",
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit",
     "bench": "vitest bench --run",
-    "typecheck:playgrounds": "tsc -p playgrounds/h3 && tsc -p playgrounds/nitro && pnpm --dir playgrounds/nuxt-4 typecheck && pnpm --dir playgrounds/nuxt-4-opaque typecheck"
+    "typecheck:playgrounds": "tsc -p playgrounds/h3 && tsc -p playgrounds/nitro && pnpm --filter \"./playgrounds/*\" run typecheck"
   },
   "dependencies": {
     "unjwt": "catalog:",
