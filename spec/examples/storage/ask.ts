@@ -24,6 +24,11 @@ const DECISION = `
     -- Probe the rules index with each chain key before joining the catalog paths.
     FROM chain CROSS JOIN rules USING (place)
     WHERE subject IN (${SUBJECTS})
+      AND value IN (
+        SELECT direct.value FROM paths p JOIN json_each(p.steps) step
+        JOIN paths direct ON direct.destination = step.value AND direct.steps = json_array(step.value)
+        WHERE p.destination = $permission
+      )
       AND (notBefore IS NULL OR notBefore <= $at)
       AND (expiresAt IS NULL OR expiresAt > $at)
   )
