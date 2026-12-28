@@ -63,6 +63,10 @@ Place keys, permissions and role entries are given in ABNF [RFC5234] in [Appendi
 
 Every time in this document, the start or end of a rule, the time grants are issued, the time of a question or of a read, is a `NumericDate` as [RFC7519] defines it: a number of seconds since 1970-01-01T00:00:00Z, ignoring leap seconds, which need not be whole. Two times compare as numbers: one is **earlier** than another when its number is smaller, and **later** when it is greater. **From** a time **on** means at that time and at every later one. The **time of issue** of grants is the time they were issued at, and **at issue** means at that time.
 
+For interchange, follow [I-JSON's guidance on numbers](https://datatracker.ietf.org/doc/html/rfc7493#section-2.2). A sender SHOULD NOT rely on more range or precision than IEEE 754 binary64 provides. Two distinct decimal times can round to the same number in a reader. Applications that need to distinguish them must agree on sufficient precision before exchanging data. The model does not round times to whole seconds.
+
+In JSON text for catalogs and grants, [member names within each object](https://datatracker.ietf.org/doc/html/rfc7493#section-2.3) MUST be unique after decoding escapes. This is a requirement on the representation. A reader given a parsed object cannot recover duplicate names discarded by a parser.
+
 ## 3. Terminology
 
 This document addresses two parties. An **engine** is software that computes according to this document: it resolves roles, answers questions, and issues and reads grants. An engine keeps no statements and performs no input or output. The **application** is the software using an engine: it defines the catalog, keeps the statements, reads for each subject the statements that apply to it, chooses where grants are carried, and decides who may write what.
@@ -382,7 +386,7 @@ Every supplied snapshot MUST cover the question for the combination to answer it
 The following JSON representation [RFC8259] is provisional. The object has four required members. Positions are non-negative integers local to this object, never positions in the reader's catalog. All references MUST resolve.
 
 - `v`: the format version, the number `1`.
-- `s`: other subjects as defined in [Section 3](#3-terminology), numbered from one. Subject zero is the subject supplied by the application.
+- `s`: other subjects, numbered from one. The issuer MUST write subject strings, expanding any integer shorthand as in [Section 3](#3-terminology). Readers MAY also accept that shorthand. The numbers in rules and links are positions, not identifiers. Position zero refers to the subject supplied by the application.
 - `k`: rule values and coverage names, numbered from zero. Each is a pattern, concrete permission or role name.
 - `b`: a nonempty list of policy layers, numbered from zero. The last is the root. All others MUST be reachable from it.
 

@@ -8,6 +8,7 @@ import {
   type Grants,
   type MixedEvidence,
   type Rule,
+  prepareCatalog,
   read,
   validateGrants,
 } from "../../src/z/index.ts";
@@ -33,6 +34,54 @@ function transport(grants: Grants): Grants {
 }
 
 describe("grant snapshots", () => {
+  it("writes subject strings without changing link indices or the subject binding", () => {
+    const input = {
+      subject: 42,
+      links: [
+        ["42", -0],
+        ["0", -7],
+        ["-7", "007"],
+      ],
+      rules: [{ ...assign, subject: "007" }],
+    } as const;
+    const grants = transport(auth.issue(input));
+
+    expect(grants.s).toEqual(["007", "0", "-7"]);
+    expect(grants.b[0]?.l).toEqual([
+      [0, 2],
+      [2, 3],
+      [3, 1],
+    ]);
+    expect(auth.with({ subject: "42", grants }).can(A)).toBe(true);
+    const earlier = transport({ ...grants, s: ["007", 0, -7] });
+    expect(auth.with({ subject: 42, grants: earlier }).can(A)).toBe(true);
+  });
+
+  it("reads independently specified layers, subject positions and fractional windows", () => {
+    const grants = transport({
+      v: 1,
+      s: ["desk"],
+      k: [A, B, C],
+      b: [
+        {
+          r: {
+            "/": [
+              [0, 0, 1],
+              [1, 2, 0, 4.5, 3.25],
+            ],
+          },
+          l: [[0, 1]],
+        },
+        { r: { [X]: [[2, 1, 1, 2.5]] }, b: [0] },
+      ],
+      c: [[[2], X]],
+    });
+
+    const check = (at: number) => auth.with({ subject: "sam", grants, at }).can(C, X);
+    expect([2, 2.5, 3.25, 4.5].map(check)).toEqual([false, true, false, true]);
+    expect(auth.with({ subject: "sam", grants }).can(C, Y)).toBeUndefined();
+  });
+
   it("keeps exact questions separate from lookups, denials and missing evidence", () => {
     const question = auth.related([B, C]);
     const grants = transport(
@@ -99,6 +148,32 @@ describe("grant snapshots", () => {
     expect(() => deleted.with({ subject: 42, grants }).can(C)).toThrow(
       expect.objectContaining({ code: "ERR_AUTHZ_ROLE_INVALID" }),
     );
+  });
+
+  it("pairs a catalog projection with the rules selected for its question", () => {
+    const question = auth.related(C);
+    const projected = read(prepareCatalog(question.catalog));
+    const rules = [
+      assign,
+      { ...assign, kind: "deny", value: "paused", place: X, expiresAt: 1 },
+    ] as const;
+    const grants = auth.issue({ ...evidence, rules }, C);
+    const binding = { subject: 42, at: 2 };
+
+    for (const input of [
+      { ...binding, rules },
+      { ...binding, grants },
+    ]) {
+      expect(auth.with(input).can(C, X)).toBe(true);
+      expect(projected.with(input).can(C, Y)).toBe(true);
+      expect(() => projected.with(input).can(C, X)).toThrow(
+        expect.objectContaining({ code: "ERR_AUTHZ_ROLE_INVALID" }),
+      );
+    }
+
+    const selected = rules.filter((row) => question.values.includes(row.value));
+    const snapshot = auth.issue({ ...evidence, rules: selected }, C);
+    expect(projected.with({ ...binding, grants: snapshot }).can(C, X)).toBe(true);
   });
 
   it("does not filter by the catalog, time or declared coverage when issuing", () => {

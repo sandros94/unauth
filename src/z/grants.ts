@@ -21,7 +21,7 @@ export type GrantCoverage<P extends Permission = Permission> =
 /** A JSON snapshot. Keep it in a trusted carrier bound to the subject. Indices are local to this object. */
 export interface Grants {
   readonly v: 1;
-  /** Other subjects, numbered from one. Zero always means the subject of the question. */
+  /** Other subjects, numbered from one. Issuers write strings. Readers also accept safe integer shorthand. */
   readonly s: readonly Subject[];
   /** Values as written, including roles, wildcards and permission coverage. */
   readonly k: readonly string[];
@@ -83,12 +83,12 @@ type Input = Evidence | Branch;
 export function issue(catalog: Catalog, evidence: Evidence, coverage?: GrantCoverage): Grants {
   const subject = subjectKey(evidence?.subject);
   const sources = new Map<string, number>([[subject, 0]]);
-  const s: Subject[] = [];
+  const s: string[] = [];
   function source(id: Subject): number {
     const key = subjectKey(id);
     const found = sources.get(key);
     if (found !== undefined) return found;
-    const position = s.push(id);
+    const position = s.push(key);
     sources.set(key, position);
     return position;
   }
