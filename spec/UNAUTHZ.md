@@ -51,7 +51,7 @@ These are choices about **size** and **freshness**, not rules attached to partic
 
 The model does not define how statements are kept, who may write them, how grants are transported, or any programming interface. Those belong to the application.
 
-Start with the question. Before reading anyone's statements, the catalog tells us which permissions can matter and the target tells us where to look. Each concrete permission has four spellings to look up, its own and the three wildcards that include it. The catalog also gives the names of roles that can contribute or restrict those permissions. These are lookup rules, not a bound on the cost of searching an unindexed list.
+Start with the question. Before reading anyone's statements, the catalog tells us which permissions can matter and the target tells us where to look. Each concrete permission has four spellings to look up, its own and the three wildcards that include it. The catalog also gives the names of roles that can contribute or restrict those permissions. These are lookup rules, not a bound on the cost of searching an unindexed list or deciding the question. A small graph can describe many routes to one assignment. If different restrictions apply along each route, the engine may need to distinguish many alternatives even for one permission.
 
 A rule may start or end without a write. A question uses one time for every rule. [Section 8](#8-grants) distinguishes what the issuer knew from what a reader can determine later.
 
