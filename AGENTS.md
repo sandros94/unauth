@@ -1,95 +1,51 @@
-<!-- ⚠️  MAINTENANCE NOTICE
-  This file is the **single source of truth** for any AI agent working on
-  this project. It MUST be kept up-to-date whenever the project structure,
-  conventions, or tooling change. If you change something in the codebase
-  that invalidates information here, update this file in the same PR.
-  Plans and design notes live in the agent's own memory, not in the repo. -->
+# unauth
 
-## Core Principle — Ask First
+unauth provides authentication and authorization tools for the web. It targets Node, Deno, Bun, workers and edge runtimes through Web APIs.
 
-**When in doubt, ask before acting.** It is always more important to understand the vision and the request than to assume. There is no shame or wasted time in asking clarifying questions — this applies to every conversation and every task in this project.
+- `unauth/n`: sign-in flows and provider presets (`unauth/n/providers/<name>`).
+- `unauth/session`: sealed (JWE) and opaque sessions. See `docs/session/opaque.md` for deadlines, conditional storage, transaction boundaries and migration.
+- `unauth/token`: opaque tokens.
+- `unauth/z`: the authorization engine under development. Read `spec/UNAUTHZ.md` before working on it. Grants transport selected evidence, not decisions. Preserve covered answers across JSON, including scheduled rules, contributing routes and policy boundaries. Keep evidence routing and cache fallback in the application.
+- `unauth/z/digest`: optional catalog comparison. Keep hashing out of `unauth/z` and migration policy in the application.
+- `unauth/jwk`, `unauth/jws`, `unauth/jwe`, `unauth/utils`, `unauth/dpop`, `unauth/error`, `unauth/argon2`: mirrors of `unjwt` and `unsecure` subpaths.
 
-## First-time Setup for Development
+## Where unauth's responsibility ends
 
-- Run `pnpm install` to install dependencies.
-- Run `pnpm dev:prepare` to stub the library and prepare type support.
+unauth computes answers from the inputs it receives. The application decides which permissions an operation requires, when to check them and how to act on the result. It owns its data, how it connects the tools to storage and how changes propagate.
 
-## Key Scripts
+Enforce what each operation can guarantee from its inputs alone. If a guarantee depends on application policy or how callers wire tools together, explain what the application must do rather than imposing one design on every caller.
 
-- `pnpm dev:prepare` — stubs the library build and installs the `simple-git-hooks` pre-commit hook (stub + lint + typecheck).
-- `pnpm dev` — starts the playground with a dev server.
-- `pnpm prepack` — builds the library for publishing.
-- `pnpm lint` — lint the codebase.
-- `pnpm fmt` — automatically fix lint issues.
-- `pnpm test` — run all tests.
-- `pnpm test:coverage` — run tests with coverage reporting.
-- `pnpm --dir playgrounds/nuxt-4-opaque test:sessions` builds the Nuxt listener and exercises opaque sessions over HTTP with in-memory PGlite. Never remove a development database.
-- `pnpm typecheck` — type-check the library and its tests.
-- `pnpm typecheck:playgrounds` — type-check the four playgrounds (h3 and nitro with the root TypeScript, the two nuxt ones with their own `nuxt typecheck`).
+## Authorization
 
-Each script is independent — `test` does **not** run lint or type-check. **Always run** `pnpm fmt` and `pnpm typecheck` after making changes. After adding or renaming a Nuxt server util, run `pnpm dev:prepare` (it runs `nuxt prepare`) before `pnpm lint`, or the type-aware lint cannot see the auto-import.
+`spec/UNAUTHZ.md` defines semantics, not a TypeScript API. Flag conflicts and open questions rather than silently deciding them in code. Keep `spec/experimental/` separate. The model must not refer to experimental material.
 
-## Repository Structure
+Start with the caller's question. Use the smallest API that answers it. There is no compatibility requirement for an earlier unreleased authorization design. Check the behavior against independent expected outcomes, not an earlier implementation. Keep application-specific concepts in examples, not in the model. Put application guides in `docs/z/` and link to runnable examples in `playgrounds/`.
 
-- `.github/` — GitHub configuration (funding, workflows).
-- `src/` — Library source code.
-- `test/` — Tests (unit, nuxt environment, e2e).
-- `playgrounds/` — Apps for manual testing and development of the library (h3, nitro, nuxt-4, nuxt-4-opaque).
-- `docs/session/opaque.md` covers opaque session lifetimes, conditional storage, transaction boundaries and migration.
+Before merging authorization changes, verify realistic examples and playgrounds from sign-in through server-side enforcement, including refused operations and changes to access. Exercise simple and complex cases. Do not copy one application's policy into the library.
 
-## Testing Strategy
+## Invariants
 
-- `pnpm test` — Run all vitest tests.
-- `pnpm test:coverage` — Run tests with coverage reporting.
-- `pnpm typecheck` — Type-check only.
+- Before adding anything that reads, fetches or sends, state its cost: storage round trips, client-to-server requests, bytes and what each grows with. Bound client data by what the page asks, not by what the user holds.
+- Keep queries, query builders and storage bindings out of the library. Don't fetch unrelated holdings to filter in memory. Return plain values that an application can use in its query and show the query in the docs.
+- Use Web APIs only in library runtime code. Node APIs are allowed in tests, build-time code and playgrounds.
+- A refusal is an `UnauthError` with a stable `code`, a `cause` shaped as `UnauthErrorCauseMap` declares it and a `status` hint. The message is for logs. It must not be the only carrier of meaning.
 
-## Development Workflow
+## Commands
 
-### Making Changes
+- `pnpm install`, then `pnpm dev:prepare`: stub the build, prepare the Nuxt playgrounds and install the pre-commit hook (stub, lint, typecheck). Repeat `dev:prepare` after adding or renaming a Nuxt server util, before running type-aware lint.
+- `pnpm test` or `pnpm vitest run <path>`: run tests. This does not run lint or typechecking.
+- `pnpm --dir playgrounds/nuxt-4-opaque test:sessions`: check opaque sessions over HTTP against in-memory PGlite.
+- `pnpm --dir playgrounds/nuxt-4 test:drafts`: build a Nuxt test listener and check draft sharing over HTTP with in-memory SQLite.
+- `pnpm typecheck`: check the library and tests. `pnpm typecheck:playgrounds`: check each playground.
+- `pnpm lint` and `pnpm fmt`: lint before formatting untracked files. `fmt` runs `oxlint --fix` and can rewrite code that has no Git history.
+- `pnpm prepack`: build the published artifacts. Check what ships and its size, not only development stubs.
 
-1. Make changes in `src/`.
-2. Run `pnpm fmt`.
-3. Run `pnpm typecheck`.
-4. Run `pnpm test`.
+## Repository
 
-## Contribution Principles
-
-- Prefer **minimal, targeted changes** over large refactors.
-- Be mindful of **bundle size** — this is a library shipped to users. Check build output with `pnpm prepack`.
-- Never modify files outside the scope of the requested change.
-
-## Common Gotchas
-
-- **Don't use runtime-specific APIs** — Library runtime code may run in multiple runtimes (Node, Deno, Bun, workers, edge).
-- **Bundle size matters** — Every dependency added to `dependencies` impacts consuming apps.
-
-## Error & Logging Guidelines
-
-- Prefer explicit errors over silent failures.
-- Use warnings for recoverable situations; throw for invalid states.
-- Include actionable context in error messages.
-- Errors are structured content for downstream application logic: a stable `code`, a `cause` whose shape `UnauthErrorCauseMap` declares (what a UI translates), and a `status` hint. The message is for logs, never the only carrier of meaning.
-
-## Documentation Requirements
-
-- Update types and JSDoc for API changes.
-
-## Code Conventions
-
-- Use **ESM** and modern JavaScript.
-- Import from specific modules, never through a barrel, for anything internal and for `unjwt`/`unsecure` subpaths (TypeScript then loads only what the file uses). Public entry points (`src/n/index.ts`, `src/session/index.ts`, `src/token/index.ts` and the top-level `src/*.ts` files, which mirror `unjwt`'s and `unsecure`'s subpaths) are the one place that re-exports.
-- Place non-exported/internal helpers at the end of the file.
-- For multi-arg functions, use an options object as the second parameter.
-- Split logic across files; avoid long single-file modules (>200 LoC). Internal files live in an `_internal/` folder next to the public modules they serve (`src/n/_internal/`, `src/n/flow/_internal/`, `src/n/providers/_internal/`, `src/session/_internal/`), grouped by concern once a folder grows; no `_` prefix on the files themselves. What no single entry owns (`isRecord`, `configError` with a prefix per entry, `CacheDriver`, the unjwt error mapping) lives in `src/_internal/`; an entry's own helpers never do.
-- Prefer **Web APIs** over Node.js APIs where possible.
-- Do not add comments explaining what the line does unless prompted.
-- Before adding new code, study surrounding patterns, naming conventions, and architectural decisions.
-- Use existing UnJS utilities and dependencies before adding new packages.
-- Keep runtime code minimal and fast.
-- A sign-in route is mounted without a method filter (`routes/auth/github.ts`, `app.all(...)`, never `.get.ts`): the handler answers `GET` and `POST` itself and refuses other methods with a `405`.
-
-## Commit Conventions
-
-- Use **semantic commit messages**, lower-case (e.g., `fix(runtime): resolve svg render issue`).
-- Prefer to include scope (e.g., `feat(runtime):`, `fix(composables):`, `docs:`, `test:`).
-- Add a short description in a new line when helpful.
+- Each entry lives in `src/<entry>`. Put its internals in `_internal/` beside the modules they serve. Shared code such as `isRecord`, `configError`, `CacheDriver` and the `unjwt` error mapping lives in `src/_internal/`.
+- Import internals and dependency subpaths from their defining modules, never through barrels. Only public entry points re-export.
+- Tests mirror `src/` under `test/`. Update types and JSDoc with the public API. Change `package.json` exports and `build.config.ts` together.
+- Mount a sign-in route without a method filter (`routes/auth/github.ts`, never `.get.ts`). The handler answers `GET` and `POST` and refuses other methods with `405`.
+- `playgrounds/` holds `h3`, `nitro`, `nuxt-4` and `nuxt-4-opaque`. `playgrounds/h3/newsroom.ts` and `playgrounds/h3/forge.ts` are standalone authorization examples with HTTP walkthroughs. Apply a shared pattern everywhere it is used. **Never delete local databases.** Never edit `dist/` or a playground's `.nuxt/`, `.output/` or `.data/`.
+- Keep this file current when structure, conventions or tooling change. Keep plans and design notes in project memory, not in the repository.
+- Use Conventional Commits and follow the repository's recent scopes and style.

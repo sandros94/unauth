@@ -1,6 +1,7 @@
 /**
  * The error codes unauth defines: `ERR_AUTHN_*` for authentication (`unauth/n`), `ERR_SESSION_*`
- * for opaque sessions (`unauth/session`), `ERR_UNAUTH_*` for misconfiguration. {@link isUnauthError} takes this type, so a misspelled code does not compile.
+ * for opaque sessions (`unauth/session`), `ERR_AUTHZ_*` for authorization (`unauth/z`) and
+ * `ERR_UNAUTH_*` for misconfiguration. {@link isUnauthError} takes this type, so a misspelled code does not compile.
  */
 export type KnownUnauthErrorCode =
   | "ERR_UNAUTH_CONFIG_INVALID" // a configuration that cannot work
@@ -27,7 +28,16 @@ export type KnownUnauthErrorCode =
   | "ERR_AUTHN_PROVIDER_ERROR" // a provider endpoint failed or answered unusably
   | "ERR_AUTHN_TOKEN_INVALID" // a one-time token is malformed, forged or expired
   | "ERR_AUTHN_TOKEN_PURPOSE" // a one-time token was issued for another purpose
-  | "ERR_AUTHN_TOKEN_USED"; // a one-time token was already used
+  | "ERR_AUTHN_TOKEN_USED" // a one-time token was already used
+  // authz (`unauth/z`)
+  | "ERR_AUTHZ_CATALOG_INVALID" // invalid declarations or an unprepared catalog
+  | "ERR_AUTHZ_PERMISSION_UNKNOWN" // no declared permission matches the value
+  | "ERR_AUTHZ_QUESTION_INVALID" // a question needs one concrete permission
+  | "ERR_AUTHZ_PLACE_OUTSIDE" // a canonical key outside the declared structure
+  | "ERR_AUTHZ_MALFORMED" // a defined field has no such spelling or shape
+  | "ERR_AUTHZ_ROLE_INVALID" // an encountered role reference has no definition
+  | "ERR_AUTHZ_GRANTS_INACTIVE" // outside a supplied grant validity interval
+  | "ERR_AUTHZ_RULE_ENDED"; // the rule ended before or at validation
 
 /** An {@link UnauthError} `code`: a {@link KnownUnauthErrorCode}, or any code of the application's own. */
 export type UnauthErrorCode = KnownUnauthErrorCode | (string & {});
@@ -37,6 +47,45 @@ export type UnauthErrorCode = KnownUnauthErrorCode | (string & {});
  * usually the error underneath.
  */
 export interface UnauthErrorCauseMap {
+  ERR_AUTHZ_PERMISSION_UNKNOWN: { value: string };
+  ERR_AUTHZ_QUESTION_INVALID: { reason: "missing" | "wildcard" };
+  ERR_AUTHZ_PLACE_OUTSIDE: { place: string; level: string };
+  ERR_AUTHZ_ROLE_INVALID: { name: string };
+  ERR_AUTHZ_RULE_ENDED: { expiresAt: number };
+  ERR_AUTHZ_GRANTS_INACTIVE: { claim: "nbf" | "exp"; time: number };
+  ERR_AUTHZ_MALFORMED: {
+    field:
+      | "digest"
+      | "grants"
+      | "coverage"
+      | "permission"
+      | "place"
+      | "level"
+      | "value"
+      | "subject"
+      | "kind"
+      | "rule"
+      | "rules"
+      | "links"
+      | "branches"
+      | "at"
+      | "notBefore"
+      | "expiresAt";
+  };
+  /** Which catalog rule failed and where in the declarations. */
+  ERR_AUTHZ_CATALOG_INVALID: {
+    reason:
+      | "shape"
+      | "syntax"
+      | "duplicate"
+      | "unknown"
+      | "cycle"
+      | "conflict"
+      | "empty"
+      | "unreachable";
+    at: string;
+    value?: string;
+  };
   /**
    * Why the request's token names no session: `unknown`, no record under it (never issued, revoked,
    * or not a token at all); `expired`, its record ended and is dropped; `header`, the session

@@ -21,6 +21,12 @@ async function call(path: string, method: "GET" | "POST" = "GET", body?: Record<
   await refresh();
 }
 
+function confirmDeletion() {
+  if (window.confirm("Delete your account and all your drafts? This cannot be undone.")) {
+    void call("/delete", "POST");
+  }
+}
+
 function openSocket() {
   const ws = new WebSocket(`${location.origin.replace("http", "ws")}/ws`);
   ws.addEventListener("open", () => ws.send("ping"));
@@ -51,7 +57,7 @@ function openSocket() {
           >
             unlink
           </button>
-          <button v-else @click="call('/delete', 'POST')">delete account</button>
+          <button v-else @click="confirmDeletion">delete account</button>
         </li>
       </ul>
       <form action="/auth/github" method="post"><button type="submit">connect GitHub</button></form>
@@ -71,6 +77,7 @@ function openSocket() {
         <button @click="openSocket()">websocket</button>
         <button @click="call('/throw-after-clear')">throw after clear</button>
       </p>
+      <DraftReview :key="session.userId" :user-id="session.userId" />
     </template>
     <template v-else>
       <form>

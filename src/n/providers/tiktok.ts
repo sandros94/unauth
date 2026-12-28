@@ -25,9 +25,11 @@ export interface TikTokProfile {
 }
 
 /** Options of {@link defineTikTokProvider}. */
-export interface TikTokProviderConfig extends PresetConfig {
-  /** The app's client key, which TikTok names `client_key`. */
-  clientId: string;
+export interface TikTokProviderConfig extends Omit<PresetConfig, "clientId"> {
+  /** The app's client key, TikTok's name for the client identifier. */
+  clientKey: string;
+  /** @deprecated The client key under the name OAuth gives it, read when `clientKey` is empty. */
+  clientId?: string;
   clientSecret: string;
 }
 
@@ -40,7 +42,8 @@ const FIELDS = "open_id,union_id,avatar_url,avatar_url_100,avatar_large_url,disp
  * no PKCE, absent from the web flow
  * (https://developers.tiktok.com/doc/login-kit-web); the client secret in the request body;
  * scopes comma-separated. The user is unwrapped from `data.user`, and an `error.code` other than
- * `"ok"` is refused. TikTok exposes no email: `email` stays unset.
+ * `"ok"` is refused. TikTok exposes no email: `email` stays unset. Throws
+ * `ERR_UNAUTH_CONFIG_INVALID` for an empty client key.
  *
  * @default scopes `["user.info.basic"]`
  */
@@ -48,7 +51,7 @@ export function defineTikTokProvider(options: TikTokProviderConfig): OAuthProvid
   return defineOAuth2Provider({
     id: options.id ?? "tiktok",
     label: options.label ?? "TikTok",
-    clientId: options.clientId,
+    clientId: options.clientKey || options.clientId || "",
     clientSecret: options.clientSecret,
     clientIdParameter: "client_key",
     authorization: "https://www.tiktok.com/v2/auth/authorize/",
@@ -76,7 +79,7 @@ export type TikTokHandlerConfig<
  */
 export const defineTikTokHandler: PresetHandler<TikTokProviderConfig, TikTokProfile> =
   /* @__PURE__ */ presetHandler(defineTikTokProvider, {
-    keys: ["clientId", "clientSecret", "scopes", "authorizationParams", "id", "label"],
+    keys: ["clientKey", "clientId", "clientSecret", "scopes", "authorizationParams", "id", "label"],
   });
 
 function tiktokProfile(context: ProfileContext): ProfileResult<TikTokProfile> {

@@ -37,7 +37,7 @@ export async function verifyPassword(
   username: string,
   password: string,
 ): Promise<{ id: string } | undefined> {
-  const db = await useAccounts();
+  const db = await useAccountDatabase();
   const { rows } = await db.sql<{
     rows: { user_id: string; password_hash: string }[];
   }>`SELECT credentials.user_id, credentials.password_hash FROM identities JOIN credentials ON credentials.user_id = identities.user_id WHERE identities.provider = 'password' AND identities.subject = ${username}`;
@@ -69,7 +69,7 @@ export async function unlinkIdentity(
   if ((await ownerOf(identity)) !== userId) {
     throw createError({ statusCode: 404, message: "This account is not linked to you" });
   }
-  const db = await useAccounts();
+  const db = await useAccountDatabase();
   const { rows } = await db.sql<{
     rows: { count: number }[];
   }>`SELECT COUNT(*) AS count FROM identities WHERE user_id = ${userId}`;
@@ -86,14 +86,14 @@ export async function unlinkIdentity(
 }
 
 export async function deleteUser(userId: string): Promise<void> {
-  const db = await useAccounts();
+  const db = await useAccountDatabase();
   await db.sql`DELETE FROM credentials WHERE user_id = ${userId}`;
   await db.sql`DELETE FROM identities WHERE user_id = ${userId}`;
   await db.sql`DELETE FROM users WHERE id = ${userId}`;
 }
 
 export async function listIdentities(userId: string): Promise<LinkedIdentity[]> {
-  const db = await useAccounts();
+  const db = await useAccountDatabase();
   const { rows } = await db.sql<{
     rows: IdentityRow[];
   }>`SELECT provider, subject, name, email, linked_at FROM identities WHERE user_id = ${userId} ORDER BY linked_at`;
@@ -118,7 +118,7 @@ let dummyHash = "";
 
 let accounts: ReturnType<typeof setUp> | undefined;
 
-function useAccounts(): ReturnType<typeof setUp> {
+export function useAccountDatabase(): ReturnType<typeof setUp> {
   return (accounts ??= setUp());
 }
 
@@ -137,6 +137,14 @@ async function setUp() {
         linked_at INTEGER NOT NULL,
         PRIMARY KEY (provider, subject)
       );
+      CREATE TABLE IF NOT EXISTS drafts (
+        id TEXT PRIMARY KEY,
+        author TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        reviewer TEXT REFERENCES users(id) ON DELETE SET NULL,
+        text TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS drafts_author ON drafts(author);
+      CREATE INDEX IF NOT EXISTS drafts_reviewer ON drafts(reviewer);
       CREATE TABLE IF NOT EXISTS credentials (
         user_id TEXT PRIMARY KEY REFERENCES users(id),
         password_hash TEXT NOT NULL,
@@ -149,7 +157,7 @@ async function setUp() {
 }
 
 async function ownerOf(identity: AccountIdentity): Promise<string | undefined> {
-  const db = await useAccounts();
+  const db = await useAccountDatabase();
   const { rows } = await db.sql<{
     rows: { user_id: string }[];
   }>`SELECT user_id FROM identities WHERE provider = ${identity.provider} AND subject = ${identity.subject}`;
@@ -157,7 +165,7 @@ async function ownerOf(identity: AccountIdentity): Promise<string | undefined> {
 }
 
 async function createUser(identity: AccountIdentity): Promise<{ id: string }> {
-  const db = await useAccounts();
+  const db = await useAccountDatabase();
   const id = crypto.randomUUID();
   const now = Date.now();
   await db.sql`INSERT INTO users (id, created_at) VALUES (${id}, ${now})`;
@@ -166,11 +174,11 @@ async function createUser(identity: AccountIdentity): Promise<{ id: string }> {
 }
 
 async function storePasswordHash(userId: string, passwordHash: string) {
-  const db = await useAccounts();
+  const db = await useAccountDatabase();
   await db.sql`INSERT INTO credentials (user_id, password_hash, updated_at) VALUES (${userId}, ${passwordHash}, ${Date.now()}) ON CONFLICT (user_id) DO UPDATE SET password_hash = excluded.password_hash, updated_at = excluded.updated_at`;
 }
 
 async function insertIdentity(userId: string, identity: AccountIdentity, now: number) {
-  const db = await useAccounts();
+  const db = await useAccountDatabase();
   await db.sql`INSERT INTO identities (provider, subject, user_id, name, email, linked_at) VALUES (${identity.provider}, ${identity.subject}, ${userId}, ${identity.name ?? null}, ${identity.email ?? null}, ${now})`;
 }

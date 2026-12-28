@@ -2,7 +2,7 @@
 
 [![npm version](https://npmx.dev/api/registry/badge/version/unauth?name=true)](https://npmx.dev/package/unauth) [![npm downloads](https://npmx.dev/api/registry/badge/downloads/unauth)](https://npmx.dev/package/unauth) [![bundle size](https://npmx.dev/api/registry/badge/size/unauth)](https://npmx.dev/package/unauth)
 
-A collection of low-level and high-level, server-agnostic, Authentication and Authorization (soon) utilities.
+Authentication and authorization tools for the web, built on Web APIs.
 
 > [!WARNING]
 > This package is in active development. It is not recommended for production use yet unless you are willing to help with testing and feedback. Expect breaking changes.
@@ -212,9 +212,153 @@ const magic = defineProvider<{ email: string }>({
 - `complete` receives the callback's `params` with `state` already checked against the record, and returns the identity it verified. A callback without a usable proof must throw: the engine never completes on its own.
 - `consume` records each token's `jti` until `expiresAt` and answers whether this was its first use; `usedLinks` is whatever store the deployment has.
 
+### Authorization (unreleased)
+
+`unauth/z` checks permissions against evidence your application supplies. Keep statements in whatever form suits your store. Pass the relevant rules to the reader. A role and one assignment are enough to start.
+
+```ts
+import { defineCatalog, read } from "unauth/z";
+
+const catalog = defineCatalog({
+  permissions: ["post:publish", "post:edit-others"],
+  roles: { writer: ["post:publish"] },
+});
+const auth = read(catalog);
+const access = auth.with({
+  subject: "lea",
+  rules: [{ subject: "lea", kind: "assign", value: "writer" }],
+});
+
+access.can("post:publish"); // true
+access.could("post:publish").by?.value; // "writer"
+access.can(["post:publish", "post:edit-others"]); // [true, false]
+```
+
+The outer `subject` identifies whom you are asking about. Each rule names its own source. Select evidence for **all** the permissions you plan to check, including applicable restrictions. `could` returns a decision with the original deciding rule when there is one. Don't send that rule to the client by default. It can contain private application data.
+
+Use a stable, nonempty string for each subject. Safe integers are shorthand in questions, rules and links. `42` means `"42"`, not `"042"`. Keep larger IDs as strings from storage onward. Converting an already rounded number to a string cannot recover the original ID.
+
+If a user and a team can both have ID `42`, give them distinct identifiers. No prefix is required. For example, an application can encode a fixed pair as UTF-8 bytes and use its hex string everywhere it names that subject:
+
+```ts
+const user = { type: "user", id: 42 };
+const bytes = new TextEncoder().encode(JSON.stringify([user.type, user.id]));
+const subject = bytes.toHex(); // "5b2275736572222c34325d"
+```
+
+A list returns one result per permission, in order, including duplicates. An array such as `[false]` is truthy. Use `access.can(permissions).every(Boolean)` to require all permissions or `.some(Boolean)` to require any. If at least one check is mandatory, require a nonempty list. `[].every(Boolean)` is true.
+
+`with` keeps a reference to the evidence. Each `can` or `could` call reads it at one instant, now unless you supply `at` in seconds since the Unix epoch. Keep the evidence stable during the call. Reuse evidence only for questions it covers.
+
+For [a resource shared by several teams](./docs/z/places.md), give it one place and keep team assignments separate. Prepare a target from ordered named segments, a tagged template or an existing key. Use `target.key` in rules and `target.chain` to look up all covering keys, including `/`. Pass the original target or its key to `can` and `could`.
+
+```ts
+const site = "acme";
+const post = "hello";
+const target = auth.place({ site }, { post });
+
+auth.place`/site=${site}/post=${post}`.key === target.key; // true
+auth.place("/site=acme/post=hello").key === target.key; // true
+access.can("post:publish", target); // true
+```
+
+To narrow a statement read, prepare the question first. `auth.related(input)` and `related(catalog, input)` are equivalent. Use `question.values` to look up all three rule kinds, not just assignments. The [newsroom example](./playgrounds/h3/newsroom.ts) uses one indexed query for the whole list.
+
+```ts
+const question = auth.related(["post:publish", "post:edit-others"]);
+question.has("post:publish"); // true
+question.values.includes("writer"); // true
+access.can(question); // [true, false]
+access.could(question)[0]?.by?.value; // "writer"
+```
+
+Use `question.has(permission)` to choose where to look for evidence **before** expanding the lookup with `question.values`. For example, a file service can accept cached evidence for reading but requires current evidence for sharing. If a batch asks about sharing, the service checks the whole batch against current evidence.
+
+```ts
+import type { PreparedQuestion } from "unauth/z";
+
+const files = read(
+  defineCatalog({
+    permissions: ["file:read", "file:share"],
+    implies: { "file:share": ["file:read"] },
+  }),
+);
+const preview = files.related("file:read");
+const toolbar = files.related(["file:read", "file:share"]);
+
+function sourceFor(question: PreparedQuestion) {
+  return question.has("file:share") ? "database" : "cache";
+}
+
+sourceFor(preview); // "cache"
+sourceFor(toolbar); // "database"
+preview.values.includes("file:share"); // true
+```
+
+A rule for `file:share` can affect reading, so the cached evidence must account for it. Using `values` to choose the source would send even the preview to the database. `has` checks what you asked for. Use `can` or `could` to check access.
+
+`question.input` keeps the original order and duplicates. `question.catalog` is a lazy projection of the distinct permissions, implication arrows and role entries relevant to that input. It omits place constraints. Use the full catalog to validate places and writes. Pass the original question to the reader. If you only need lookup values, serialize `question.values` rather than the whole question.
+
+To [carry a snapshot in a trusted session](./docs/z/grants.md), call `auth.issue(evidence)` for unrestricted coverage or `auth.issue(evidence, question.input)` for just those permissions. Neither form filters the supplied facts. Read it with `auth.with({ subject, grants })`. Outside coverage, `can` and `could` return `undefined` for that question. A denial is an answer, not a reason to try another source.
+
+Use `EvidenceQuery` to [type your own evidence lookup](./docs/z/places.md#pass-the-question-and-target-to-your-application). It pairs `subject` and `question` with an optional `target` and `at`. You can extend it with application fields.
+
+If the catalog changes, [check that your selection still covers the question](./docs/z/catalog-changes.md). A previously empty role can now make a deny relevant. The optional `digest(catalog)` and `verify(catalog, expected)` from `unauth/z/digest` compare declarations, not access decisions.
+
+See [direct memberships](./docs/z/direct-memberships.md) for how to select team rules and include a suspension that applies to the user even when it comes from outside their teams.
+
+For [nested memberships](./docs/z/nested-memberships.md), **keep the route**. Supply `links` as `[member, source]` pairs that apply at the requested place and time. Here the desk's exclusion blocks Lea's only route to the writers:
+
+```ts
+const desk = auth.with({
+  subject: "lea",
+  rules: [
+    { subject: "writers", kind: "assign", value: "writer" },
+    { subject: "desk", kind: "exclude", value: "post:publish" },
+  ],
+  links: [
+    ["lea", "desk"],
+    ["desk", "writers"],
+  ],
+});
+
+desk.can("post:publish"); // false
+```
+
+Adding `["lea", "writers"]` gives Lea a route around the exclusion. A `deny` addressing Lea through the desk blocks both routes. Include every deny that addresses Lea, even from a group that contributes no assignments. Omitting `links` declares all sources direct. `links: []` leaves only personal assignments. Never omit links after a failed lookup.
+
+Use `branches` only for independent sources of authority. For example, [a tenant can pause its staff without suspending platform Support](./docs/z/policy-boundaries.md). A platform suspension must govern both:
+
+```ts
+const events = defineCatalog({ permissions: ["event:edit"] });
+const lee = read(events).with({
+  subject: "lee",
+  rules: [], // Put a platform suspension here.
+  branches: [
+    {
+      rules: [
+        { subject: "staff", kind: "assign", value: "event:edit" },
+        { subject: "lee", kind: "deny", value: "event:edit" },
+      ],
+    },
+    { rules: [{ subject: "support", kind: "assign", value: "event:edit" }] },
+  ],
+});
+
+lee.can("event:edit"); // true through Support
+```
+
+The server chooses the branches, not the client. Each branch supplies its own links. Its restrictions also govern any branches nested inside it. Don't split ordinary groups into independent branches if one group's deny must bind them all.
+
+A [snapshot can supply a whole branch](./docs/z/policy-boundaries.md#use-a-snapshot-for-one-branch), for example `branches: [{ grants: tenantGrants }, support]`. Enclosing restrictions still govern both. Every snapshot must cover the question or the combined result is `undefined`. Use `MixedEvidence` for this input and `Evidence` for direct evidence you can issue grants from.
+
+When a [service acts under a limited delegation](./docs/z/delegation.md), check the person's authority and the specific delegation limit separately. Require **both** to allow the operation. If your application also requires approval of the service, check that independently. A service may have permission to act for someone but not on its own.
+
+[Share a private draft in Nuxt](./playgrounds/nuxt-4/README.md#share-a-draft) to see a reader lose access without signing out. [Run the newsroom walkthrough](./playgrounds/h3/README.md#newsroom-who-can-publish-a-draft) to see a server check the draft's author, handle a suspension and refuse a write in the same session. [Run the forge walkthrough](./playgrounds/h3/README.md#forge-can-this-job-deploy-here) to combine a developer's team access and check a CI installation separately before queuing a deployment. The [model](./spec/UNAUTHZ.md) explains how rules, links and branches combine.
+
 ### Frameworks
 
-The [`playgrounds/`](./playgrounds) run the same application on h3, Nitro 3 and Nuxt 4.
+The [playgrounds](./playgrounds) include sign-in apps for h3, Nitro 3 and Nuxt 4.
 
 ## Development
 
