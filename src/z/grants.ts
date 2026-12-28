@@ -21,7 +21,7 @@ export type GrantCoverage<P extends Permission = Permission> =
 /** A JSON snapshot. Keep it in a trusted carrier bound to the subject. Indices are local to this object. */
 export interface Grants {
   readonly v: 1;
-  /** Other subjects, numbered from one. Zero always means the subject of the question. */
+  /** Other subjects, numbered from one. Issuers write strings. Readers also accept safe integer shorthand. */
   readonly s: readonly Subject[];
   /** Values as written, including roles, wildcards and permission coverage. */
   readonly k: readonly string[];
@@ -83,12 +83,12 @@ type Input = Evidence | Branch;
 export function issue(catalog: Catalog, evidence: Evidence, coverage?: GrantCoverage): Grants {
   const subject = subjectKey(evidence?.subject);
   const sources = new Map<string, number>([[subject, 0]]);
-  const s: Subject[] = [];
+  const s: string[] = [];
   function source(id: Subject): number {
     const key = subjectKey(id);
     const found = sources.get(key);
     if (found !== undefined) return found;
-    const position = s.push(id);
+    const position = s.push(key);
     sources.set(key, position);
     return position;
   }
@@ -247,7 +247,8 @@ function entry<T>(table: readonly T[], index: number): T {
   return item;
 }
 
-function coverageFor(grants: Grants, chain?: Set<string>): Set<Permission> | undefined {
+/** Inspect coverage independently of live answers. Omitted coverage permits every question. */
+export function coverageFor(grants: Grants, chain?: Set<string>): Set<Permission> | undefined {
   if (grants.c === undefined) return undefined;
   if (!Array.isArray(grants.c)) malformed("grants");
   const covered = new Set<Permission>();
@@ -268,8 +269,31 @@ function coverageFor(grants: Grants, chain?: Set<string>): Set<Permission> | und
   return covered;
 }
 
+/** Possible answer changes in an already validated snapshot, including nested rules. */
+export function grantSchedule(grants: Grants): number[] {
+  const times = new Set<number>();
+  if (grants.nbf !== undefined) times.add(grants.nbf);
+  if (grants.exp !== undefined) times.add(grants.exp);
+
+  for (const layer of grants.b) {
+    for (const rows of Object.values(layer.r)) {
+      for (const [, , , end, start] of rows) {
+        if (start !== undefined) times.add(start);
+        if (end !== null && end !== undefined) times.add(end);
+      }
+    }
+  }
+
+  return [...times].toSorted((a, b) => a - b);
+}
+
 /** Check the wrapper even when another branch already used the same snapshot. */
-export function grantOf(source: GrantSource): Grants {
+export function grantOf(source: {
+  grants: Grants;
+  rules?: unknown;
+  links?: unknown;
+  branches?: unknown;
+}): Grants {
   if (source.rules !== undefined || source.links !== undefined || source.branches !== undefined)
     malformed("grants");
   return source.grants;

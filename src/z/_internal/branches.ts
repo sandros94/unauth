@@ -92,6 +92,14 @@ export function readBranches(
     if (!frame) return covered ? root : undefined;
     const { branches } = frame.input;
     if (!branches || frame.next === branches.length) {
+      // Children have already been checked, including coverage and refusals. Restrictions
+      // in an assignment-free subtree cannot affect a parent or sibling.
+      if (frame.layer.children.length) {
+        frame.layer.children = frame.layer.children.filter(
+          (child) => child.assignments.length || child.children.length,
+        );
+      }
+
       active.delete(frame.input);
       stack.pop();
       continue;

@@ -1,0 +1,8 @@
+if (process.env.UNAUTH_TEST_BUILD) throw new Error('Server catalog module ran at build time');
+
+const permissions = ['draft:read', 'draft:edit'] as const;
+export const drafts = {
+  permissions,
+  roles: { reader: ['draft:read'] },
+  notes: 'private-catalog-notes',
+} as const;

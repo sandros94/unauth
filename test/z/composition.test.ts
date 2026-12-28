@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { indexOfCatalog } from "../../src/z/catalog.ts";
 import {
   type Branch,
   read,
@@ -200,6 +201,36 @@ describe("can", () => {
         .with({ subject: "0", rules: [], branches: [input] })
         .can("r:xyz"),
     ).toBe(true);
+  });
+
+  it("skips shared subtrees with no candidate assignments after checking their evidence", () => {
+    let shared: Branch = { rules: [deny, personal] };
+    for (let i = 0; i < 6; i++) {
+      shared = {
+        rules: [],
+        branches: ["a", "b"].map((prefix) => ({
+          rules: [{ ...exclude, subject: `${prefix}${i}` }],
+          branches: [shared],
+        })),
+      };
+    }
+
+    const auth = read(catalog);
+    const question = auth.related("r:xyz");
+    const input = { subject: "Sam", rules: [], branches: [shared] };
+    const lookups = vi.spyOn(indexOfCatalog(catalog).parents, "get");
+    try {
+      expect(auth.with(input).can(question)).toBe(false);
+      expect(lookups.mock.calls.length).toBeLessThan(10);
+    } finally {
+      lookups.mockRestore();
+    }
+
+    expect(auth.with(input).can("event:edit", event)).toBe(true);
+    const missing = { rules: [{ ...deny, value: "missing" }] };
+    expect(() => auth.with({ ...input, branches: [shared, missing] }).can(question)).toThrow(
+      expect.objectContaining({ code: "ERR_AUTHZ_ROLE_INVALID" }),
+    );
   });
 
   it("reuses the same shared branch under equivalent cuts", () => {

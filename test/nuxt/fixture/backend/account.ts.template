@@ -1,0 +1,7 @@
+import type { RequestEvent } from 'nuxt/server';
+
+// A build must neither run this module nor include it in the browser bundle.
+if (process.env.UNAUTH_TEST_BUILD) throw new Error('Server configuration ran at build time');
+export function tenant(event: RequestEvent) {
+  return event.req.headers.get('x-tenant') ?? 'server-tenant-only';
+}

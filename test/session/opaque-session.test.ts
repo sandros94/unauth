@@ -640,7 +640,7 @@ describe("defineOpaqueSession", () => {
     if (id === undefined) {
       expectTypeOf(data).toEqualTypeOf<undefined>();
     } else {
-      expectTypeOf(data).toEqualTypeOf<Data>();
+      expectTypeOf(data).toEqualTypeOf<Readonly<Data>>();
       expectTypeOf(expiresAt).toEqualTypeOf<number | undefined>();
     }
     expectTypeOf(await session.create({ userId: "u" })).toEqualTypeOf<OpaqueSessionRecord<Data>>();

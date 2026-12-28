@@ -55,7 +55,7 @@ place(catalog, shared.key).key === shared.key; // true
 
 A _prepared place_ has a canonical `key` and a `chain` of exact lookup keys, nearest first. The reader builds the chain when needed. Pass the original object to `can` or `could`. A reader using another catalog checks the key against its own hierarchy before using the chain. If you store or send the target, keep the key and prepare it again. A spread or JSON copy isn't a prepared place.
 
-If you don't need places, omit them from rules and calls to `can`. Everything then applies at `/`. Set `places: false` to reject non-root targets. Omitting `places` from the catalog allows any canonical key.
+If you don't need places, omit them from rules and calls to `can`. Everything then applies at `/`. In JavaScript, `place: undefined` also means the root. `null` is invalid. If a lookup must find a specific menu, handle a missing result before building the rule or asking the question. Set `places: false` to reject non-root targets. Omitting `places` from the catalog allows any canonical key.
 
 ## Give each team access where it needs it
 

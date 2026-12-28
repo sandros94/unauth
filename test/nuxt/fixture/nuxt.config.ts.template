@@ -1,0 +1,9 @@
+export default defineNuxtConfig({
+  compatibilityDate: '2026-12-01',
+  modules: ['unauth/nuxt'],
+  serverDir: 'backend',
+  // In a single server bundle an unused provider must not need its credentials at startup.
+  nitro: { inlineDynamicImports: true },
+  alias: { '#private': new URL('./backend', import.meta.url).pathname },
+  devtools: { enabled: false },
+});

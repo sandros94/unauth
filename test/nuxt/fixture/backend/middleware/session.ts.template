@@ -1,0 +1,15 @@
+import { defineHandler } from 'nuxt/server';
+import { sessionPublic, sessionUpdate } from '#unauth/server';
+import { tenant } from '../account';
+
+export default defineHandler(async event => {
+  if (event.url.pathname !== '/') return;
+  if (event.url.searchParams.has('shared')) event.res.headers.set('cache-control', 'public, max-age=60');
+  if (event.url.searchParams.has('supplied')) {
+    event.context.unauth = { path: '/api/current', view: await sessionPublic(event) };
+  }
+  if (event.req.headers.has('x-rotate')) {
+    await sessionUpdate(event, { data: { tenant: tenant(event), padding: 'middleware' } });
+    event.res.headers.append('set-cookie', 'theme=dark; Path=/');
+  }
+});

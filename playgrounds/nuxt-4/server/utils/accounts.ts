@@ -128,6 +128,25 @@ async function setUp() {
     argon2Hash(crypto.randomUUID()),
     db.exec(`
       CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS blog_roles (
+        user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        role TEXT NOT NULL
+      );
+      INSERT INTO blog_roles (user_id, role)
+        SELECT id, CASE WHEN ROW_NUMBER() OVER (ORDER BY created_at, rowid) = 1
+          THEN 'admin' ELSE 'reader' END FROM users
+          WHERE NOT EXISTS (SELECT 1 FROM blog_roles);
+      CREATE TRIGGER IF NOT EXISTS blog_registration AFTER INSERT ON users BEGIN
+        INSERT INTO blog_roles (user_id, role) VALUES (NEW.id,
+          CASE WHEN EXISTS (SELECT 1 FROM blog_roles) THEN 'reader' ELSE 'admin' END);
+      END;
+      CREATE TABLE IF NOT EXISTS blog_posts (
+        id TEXT PRIMARY KEY,
+        author TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        title TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'draft'
+      );
+      CREATE INDEX IF NOT EXISTS blog_posts_author ON blog_posts(author);
       CREATE TABLE IF NOT EXISTS identities (
         provider TEXT NOT NULL,
         subject TEXT NOT NULL,
@@ -137,6 +156,7 @@ async function setUp() {
         linked_at INTEGER NOT NULL,
         PRIMARY KEY (provider, subject)
       );
+      CREATE INDEX IF NOT EXISTS identities_owner ON identities(user_id, linked_at);
       CREATE TABLE IF NOT EXISTS drafts (
         id TEXT PRIMARY KEY,
         author TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

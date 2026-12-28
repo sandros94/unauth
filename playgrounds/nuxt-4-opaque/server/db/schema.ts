@@ -1,7 +1,9 @@
-import { bigint, index, jsonb, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
+import { bigint, index, jsonb, pgTable, primaryKey, serial, text } from "drizzle-orm/pg-core";
+import type { SessionData } from "#shared/types/session";
 
 export const users = pgTable("users", {
   id: text().primaryKey(),
+  role: text().notNull().default("reader"),
   createdAt: bigint("created_at", { mode: "number" }).notNull(),
 });
 
@@ -49,3 +51,15 @@ export const sessions = pgTable(
   },
   (table) => [index("sessions_user_id").on(table.userId)],
 );
+
+export const blogRoles = pgTable("blog_roles", {
+  name: text().primaryKey(),
+  entries: text().array().notNull(),
+});
+
+export const posts = pgTable("blog_posts", {
+  id: serial().primaryKey(),
+  author: text().references(() => users.id, { onDelete: "set null" }),
+  title: text().notNull(),
+  status: text().$type<"draft" | "published">().notNull().default("draft"),
+});

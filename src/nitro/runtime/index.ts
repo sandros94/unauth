@@ -1,4 +1,4 @@
-import type { Disclosure, ManagedServer } from "../config.ts";
+import type { Disclosure, ManagedServer } from "../_internal/definition.ts";
 import type { SessionActions } from "./session.ts";
 
 export { authorization, type Authorization, type CheckedPermission } from "./authorization.ts";
@@ -9,6 +9,8 @@ export {
   type RequestCheck,
   type Resolvers,
 } from "./request.ts";
+export { publicAuthorization, type PublicAccess, type AccessProjection } from "./public.ts";
+export type { PublicDecision } from "../../_internal/decisions.ts";
 export { providerRoute } from "./sign-in.ts";
 export { externalSessions } from "./external.ts";
 export { opaqueSessions } from "./managed.ts";

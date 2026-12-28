@@ -156,9 +156,75 @@ If the permission must still hold when you write, keep the check and the change 
 
 When several permissions must hold together, use evidence that describes one consistent state. Two `true` answers from different versions can describe access nobody held at any one time.
 
+## Choose what the browser may know
+
+Add `authz.public` in `server/unauth.config.ts` when several routes need the same public view. A route can also return its own hints, like `canShare` above. Neither approach authorizes a later operation.
+
+Suppose a page needs to decide when to show profile controls, but only needs a yes or no for managing members. At sign-in, this application stores two things in the managed session:
+
+- `grants` issued from **only the facts safe to disclose**, complete for `profile:edit` and covered only for that permission.
+- `data.manageMembers`, an optional answer the application is willing to display until it refreshes the session data. The server checks current access before changing members.
+
+```ts
+// server/unauth.config.ts
+import { defineUnauthConfig } from "unauth/nitro/config";
+
+export default defineUnauthConfig<{ name: string }, { actor: number; manageMembers?: boolean }>()({
+  session: {
+    maxAge: "1h",
+    public: ({ user }) => ({ name: user.name }),
+  },
+  authz: {
+    catalog: { permissions: ["profile:edit", "member:manage"] },
+    async public(_event, { session }) {
+      const current = await session.read();
+      if (!current?.data) return;
+      const { actor, manageMembers } = current.data;
+      return {
+        subject: actor,
+        grants: current.grants,
+        decisions:
+          manageMembers === undefined
+            ? []
+            : [{ permission: "member:manage", allowed: manageMembers }],
+      };
+    },
+  },
+});
+```
+
+Call `authz.public(event)` from server code. It doesn't create an endpoint or change `sessionPublic(event)`. This route sends both views in **one browser request**:
+
+```ts
+// server/routes/me.get.ts
+import { defineHandler } from "nitro";
+import { authz, sessionPublic } from "#unauth/server";
+
+export default defineHandler(async (event) => {
+  event.res.headers.set("Cache-Control", "no-store");
+  event.res.errHeaders.set("Cache-Control", "no-store");
+  const view = await sessionPublic(event);
+  return { ...view, access: await authz.public(event) };
+});
+```
+
+Both projections reuse the managed session on this event. An ordinary signed-in read needs no store lookup for a sealed session or one for an opaque session. Configured rolling can renew the credential. The response grows with the public user, every fact in the selected grants and the number of decisions.
+
+The callback receives the configured `authz` reader. Use `authz.with(evidence)` to compute from facts you have, or `authz.for(event)` with your resolvers to select evidence when needed. The callback runs on each call. Identical request checks [reuse their results](#when-access-changes), not the callback's output. Only readable session owners supply `session.read()` and `session.require()`. If an external owner can change between reads, derive related fields from one read in your own route.
+
+### What the view contains
+
+- `decisions`: each `{ permission, place?, allowed }` answers one exact question. Omit `place` for the root or use `authz.place(...).key`. A root answer doesn't apply to descendants. Keep `false` for denial and omit uncovered answers. Duplicate questions are invalid. The projection drops `by` and extra application fields.
+- `grants`: the projection checks the [snapshot format](../../spec/UNAUTHZ.md#84-the-grants-object) and copies its model fields, not custom claims. It doesn't evaluate the snapshot. **Coverage doesn't hide facts.** If the session holds private grants, select complete, browser-safe evidence before issuing a separate snapshot or send decisions instead.
+- `subject`: include it when the recipient needs it to bind the grants. Otherwise supply that same subject through your own application context before evaluation. Don't infer it from the signed-in user.
+
+Use `PublicAccess` and `PublicDecision` from `unauth/nitro/config` or `unauth/nuxt/config` to type application-owned views and individual answers. The optional type parameter narrows the permission names, for example `PublicDecision<"member:manage">`.
+
+Return grants, decisions or both. The projection doesn't resolve disagreements. Keep their questions separate or choose the source explicitly in your application. Return `undefined` to omit the view. A thrown error rejects the call, not the user's session. Never trust a view sent back by the browser to enforce access.
+
 ## Check a dynamic name
 
-With the inline catalog above, TypeScript rejects `access.can("draft:shrae")`. It also checks lists, prepared questions and [grant coverage](grants.md). If you move the catalog into a separate variable, use `as const satisfies CatalogData` with `CatalogData` from `unauth/z` to retain the literal names.
+With the [draft catalog](#check-a-draft), TypeScript rejects `access.can("draft:shrae")`. It also checks lists, prepared questions and [grant coverage](grants.md). If you move the catalog into a separate variable, use `as const satisfies CatalogData` with `CatalogData` from `unauth/z` to retain the literal names.
 
 When a name comes from outside your code, check it before use. If TypeScript only knows the catalog as `CatalogData`, it cannot tell which names are declared. Check those names too.
 

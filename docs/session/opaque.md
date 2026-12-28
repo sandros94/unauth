@@ -45,6 +45,8 @@ if (id === undefined) return new Response(null, { status: 401 });
 await session.update({ workspace }, { activity: true });
 ```
 
+Treat session data as read-only, including nested values and objects you pass to `create` or `update`. The handle can share those objects with other readers and the store. Direct mutation can affect a later write even if an update callback throws. Return a patch instead. To change one nested field, supply a new object for that field's parent.
+
 `use(event)` and `sessions.token(event)` do no storage I/O. The token is unverified. A route doing its own lookup can hash it and check the binding, version of the stored format, retirement and deadlines in the same query as its application data. Such a query does not roll or record activity. See the [Postgres example](../../playgrounds/nuxt-4-opaque/server/routes/me.get.ts).
 
 The first `record` read shares one lookup across callers on that request. It can also renew a writable cookie once. Later reads check time again, not changes in storage. Missing or invalid credentials produce an empty record. `session.error` distinguishes an unknown token, expiry or malformed header from absence. Storage failures reject the read. Don't convert them to a guest session.

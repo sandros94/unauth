@@ -1,4 +1,5 @@
 import { createError, readBody } from "nuxt/server";
+import { useAuthSession } from "../utils/session";
 
 export default defineTransactionalHandler(async (event) => {
   const body: { provider?: unknown; subject?: unknown } | undefined = await readBody(event);

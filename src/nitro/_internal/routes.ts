@@ -1,24 +1,31 @@
-import type { Nitro } from "nitro/types";
+import type { ServerFiles } from "./server.ts";
 import { presetFactories } from "../providers.ts";
 import type { ConfigPlan } from "./config.ts";
 
+interface Settings {
+  origin?: string;
+  providers?: Record<string, { clientId?: string; clientSecret?: string }>;
+}
+
+export function providerDefaults(settings: Settings, providers: string[]): void {
+  settings.origin ??= "";
+  settings.providers ??= {};
+  for (const name of providers) {
+    if (preset(name))
+      settings.providers[name] = { clientId: "", clientSecret: "", ...settings.providers[name] };
+  }
+}
+
 /** Each provider gets one unfiltered route. Only configured preset factories enter the server bundle. */
-export function registerProviders(
-  nitro: Nitro,
+export function providerRoutes(
+  { handlers, virtual }: ServerFiles,
   options: { file: string; signIn: NonNullable<ConfigPlan["signIn"]>; authz: boolean },
 ): void {
   const { file, signIn, authz } = options;
-  const { handlers, virtual, runtimeConfig } = nitro.options;
-  const settings = runtimeConfig.unauth;
-  settings.origin ??= "";
-  settings.providers ??= {};
   for (const name of signIn.providers) {
     const handler = `#unauth/sign-in/${name}`;
     const factory = preset(name);
-    if (factory)
-      settings.providers[name] = { clientId: "", clientSecret: "", ...settings.providers[name] };
     virtual[handler] = providerModule(name, { factory, file, account: signIn.account, authz });
-    // A missing preset credential must not prevent unrelated routes from starting.
     handlers.push({ route: `/auth/${name}`, handler, lazy: true });
   }
 }
@@ -39,19 +46,24 @@ function providerModule(
     ? "(event, identity) => signIn.account(event, identity, { authz: server.authz })"
     : "signIn.account";
   return `import config from ${JSON.stringify(file)}
-import { useRuntimeConfig } from 'nitro/runtime-config'
-import { providerRoute, deriveJWK } from 'unauth/nitro/runtime'
+import { defineHandler, key, useRuntimeConfig } from '#unauth/host'
+import { providerRoute } from 'unauth/nitro/runtime'
 ${account ? `import * as server from '#unauth/server'` : ""}
 ${factory ? `import { ${factory} as preset } from 'unauth/n/providers/${name}'` : ""}
-const {signIn} = config
-const settings = useRuntimeConfig().unauth
-const registration = signIn.providers[${key}]
-const provider = ${factory ? `preset({ ...registration, ...settings.providers[${key}] })` : "registration"}
-export default providerRoute(provider, {
-  name: ${key}, origin: signIn.origin ?? settings.origin,
-  key: () => deriveJWK(settings.secret, { info: 'unauth:flow' }),
-  redirect: signIn.redirect, fetch: signIn.fetch,
-  ${account ? `sessions: server, account: ${resolveAccount}, link: signIn.link, reauthenticate: signIn.reauthenticate` : `onSuccess: signIn.onSuccess`}
-})
+// Single-file builds may load every route at startup. Only this route needs these credentials.
+let handle
+export default defineHandler(event => (handle ??= createHandler())(event))
+function createHandler() {
+  const { signIn } = config
+  const settings = useRuntimeConfig().unauth
+  const registration = signIn.providers[${key}]
+  const provider = ${factory ? `preset({ ...registration, ...settings.providers[${key}] })` : "registration"}
+  return providerRoute(provider, {
+    name: ${key}, origin: signIn.origin ?? settings.origin,
+    key: () => key('unauth:flow'),
+    redirect: signIn.redirect, fetch: signIn.fetch,
+    ${account ? `sessions: server, account: ${resolveAccount}, link: signIn.link, reauthenticate: signIn.reauthenticate` : `onSuccess: signIn.onSuccess`}
+  })
+}
 `;
 }

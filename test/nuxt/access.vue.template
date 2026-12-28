@@ -1,0 +1,79 @@
+<script setup lang="ts">
+import { accountLabel } from '#shared/labels';
+
+const global = useAuthz();
+const { user, signedIn, status } = await useAuthSession();
+const access = () => global.can('draft:read');
+const { data, status: controls } = await useProtectedFetch('/account?controls', { access });
+const label = await useProtectedData('label', async () => 'visible', { access });
+const blocked = await useProtectedData('blocked', async () => 'unexpected', {
+  access: () => false,
+  getCachedData: () => { throw new Error('Access must be checked before the application cache'); },
+});
+await blocked.refresh();
+const paused = await useProtectedFetch('/account', { access, enabled: false });
+await paused.refresh();
+if (import.meta.server) {
+  const open = ref<boolean | undefined>(true);
+  let runs = 0;
+  const manual = await useProtectedData('manual', async () => ++runs, {
+    access: () => open.value,
+    immediate: false,
+  });
+  if (runs) throw new Error('A manual loader ran automatically');
+  await manual.refresh();
+  if (manual.data.value !== 1) throw new Error('An allowed manual refresh did not run');
+  open.value = undefined;
+  if (manual.data.value !== undefined) throw new Error('Retained a result after losing access');
+  await manual.refresh();
+  if (runs !== 1) throw new Error('Ran a closed loader');
+
+  let permit = true;
+  const checked = await useProtectedData('checked', async () => ++runs, {
+    access: () => permit,
+    immediate: false,
+    getCachedData: () => {
+      if (!permit) throw new Error('Read the application cache with stale access');
+      return undefined;
+    },
+  });
+  permit = false;
+  await checked.refresh();
+  if (runs !== 1) throw new Error('Used a stale answer on manual refresh');
+}
+if (import.meta.server && useRequestHeader('x-rotate') === 'fail') throw createError({ status: 503 });
+const grants = useAuthz(() => data.value && 'access' in data.value ? data.value.access : undefined);
+const local = useAuthz(() => data.value && 'detail' in data.value ? data.value.detail : undefined);
+const absent = useAuthz(() => undefined);
+const { $can, $could } = useNuxtApp();
+async function readView() {
+  const view = await $fetch('/api/current');
+  const name: 'draft:read' | 'draft:edit' | undefined = view.access?.decisions?.[0]?.permission;
+  // @ts-expect-error Public decisions have no private witness.
+  view.access?.decisions?.[0]?.by;
+  return name;
+}
+if (false) {
+  // @ts-expect-error A decision object is not a boolean.
+  useProtectedFetch('/account', { access: () => global.could('draft:read') });
+  // @ts-expect-error The loader requires a synchronous check.
+  useProtectedData('invalid', async () => 'hidden', { access: async () => true });
+  // @ts-expect-error Only names in the catalog are valid.
+  global.can('draft:raed');
+  // @ts-expect-error Plugin injections must be as strict as the composable.
+  $could('draft:raed');
+  // @ts-expect-error Unknown access is not denial.
+  const allowed: boolean = $can('draft:read');
+}
+</script>
+<template>
+  <p>{{ accountLabel }}: reader {{ authzCatalog.permissions.join(' ') }}</p>
+  <span id="session">{{ signedIn }}:{{ user?.name }}:{{ status }}</span>
+  <p id="loads">{{ controls }}:{{ label.data.value ?? '-' }}:{{ blocked.data.value ?? '-' }}:{{ paused.status.value }}</p>
+  <p id="global">{{ $can('draft:read') ?? 'unknown' }}:{{ $could('draft:edit')?.allowed ?? 'unknown' }}</p>
+  <p id="local">{{ local.can('draft:read') ?? 'unknown' }}:{{ local.could('draft:edit')?.allowed ?? 'unknown' }}</p>
+  <p id="missing">{{ absent.can('draft:read') ?? 'unknown' }}</p>
+  <p id="source">{{ grants.could('draft:read', { place: global.place('/') })?.by?.subject ?? 'unknown' }}</p>
+  <!-- @vue-expect-error -->
+  <p v-if="false && $can('draft:raed')">Invalid</p>
+</template>

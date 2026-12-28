@@ -1,5 +1,17 @@
-import { access, preview, reader } from "./types/consumer.mjs";
+import { access, preview, reader, visible } from "./types/consumer.mjs";
 
+declare const event: import("nitro").H3Event;
+const answersOnly = await visible(event);
+// @ts-expect-error Extracting just the decisions still preserves the declared names.
+const other: "draft:delete" = answersOnly![0]!.permission;
+const view = await reader.public(event);
+if (view?.decisions) {
+  const name: "draft:read" | "draft:share" = view.decisions[0]!.permission;
+  // @ts-expect-error A public answer has no private witness.
+  view.decisions[0]!.by;
+}
+// @ts-expect-error Only the server event is accepted.
+await reader.public(0);
 const target = reader.place({ draft: "notes" });
 const answers: boolean[] = access.can(preview, target);
 const shared: boolean = access.could("draft:share", target).allowed;

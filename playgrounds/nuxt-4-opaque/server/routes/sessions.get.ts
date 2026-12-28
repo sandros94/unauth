@@ -1,6 +1,7 @@
 import { createError, defineEventHandler } from "nuxt/server";
 
 export default defineEventHandler(async (event) => {
+  event.res.headers.set("Cache-Control", "no-store");
   const key = await sessionKey(event);
   if (!key) throw createError({ statusCode: 401, message: "Sign in first" });
   const now = Date.now();

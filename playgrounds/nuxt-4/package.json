@@ -6,19 +6,21 @@
     "dev": "nuxt dev",
     "build": "nuxt build",
     "start": "node .output/server/index.mjs",
-    "prepare": "nuxt prepare",
-    "postinstall": "pnpm prepare",
+    "dev:prepare": "nuxt prepare",
     "typecheck": "nuxt typecheck",
+    "test:blog": "nuxt build --envName test && node --test test/blog.mjs",
     "test:drafts": "nuxt build --envName test && node --test test/drafts.mjs"
   },
   "dependencies": {
     "h3": "^1.15.11",
-    "nuxt": "^4.6.2",
+    "nitropack": "^2.14.0",
+    "nuxt": "catalog:",
     "unauth": "workspace:*",
-    "vue": "^3.5.0"
+    "vue": "catalog:"
   },
   "devDependencies": {
-    "typescript": "^6.0.3",
-    "vue-tsc": "^3.3.13"
+    "rolldown": "catalog:",
+    "typescript": "npm:typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2",
+    "vue-tsc": "catalog:"
   }
 }

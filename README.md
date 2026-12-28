@@ -30,6 +30,8 @@ npx nypm install unauth
 
 ### Session
 
+For [sessions in Nuxt](docs/session/nuxt.md), add `unauth/nuxt` to `modules` and define `server/unauth.config.ts` with `unauth/nuxt/config`. Use `#unauth/server` in your server routes and `await useAuthSession()` for the public view in Vue. Managed sessions include [session and logout endpoints](docs/session/nuxt.md#read-the-session-and-sign-out). Set `unauth.endpoints: false` to disable both.
+
 For [managed sessions in Nitro 3](docs/session/nitro.md), configure `unauth/nitro` and import `sessionCreate` and `sessionRequire` from `#unauth/server`. Try [switching between personal and read-only notebooks](playgrounds/nitro/README.md) with a local password account.
 
 The standalone `unauth/n` sign-in handler doesn't read or write the application's session. `onSuccess(event, result)` gets the request event and the proven `result.identity`. The application saves whatever session it wants. Here are two ways to write the `createSession` and `useAuthSession` the examples below call:
@@ -216,7 +218,7 @@ const magic = defineProvider<{ email: string }>({
 
 ### Authorization (unreleased)
 
-In [Nitro 3](./docs/z/nitro.md), declare `authz.catalog` in `server/unauth.config.ts` and import `authz` from `#unauth/server`. No session is required.
+In [Nitro 3](./docs/z/nitro.md), declare `authz.catalog` in `server/unauth.config.ts` and import `authz` from `#unauth/server`. No session is required. In Nuxt, you can [list roles and permissions in Vue](./docs/session/nuxt.md#list-roles-and-permissions-in-vue) without shipping the authorization engine or [check a public view](./docs/session/nuxt.md#check-a-public-view-in-vue) with `useAuthz()`. The [Fetch and AsyncData addons](./docs/session/nuxt.md#load-data-only-while-access-is-confirmed) can clear a result when access changes.
 
 `unauth/z` checks permissions against evidence your application supplies. Keep statements in whatever form suits your store. Pass the relevant rules to the reader. A role and one assignment are enough to start.
 
@@ -362,7 +364,11 @@ When a [service acts under a limited delegation](./docs/z/delegation.md), check 
 
 ### Frameworks
 
-The [playgrounds](./playgrounds) include sign-in apps for h3, Nitro 3 and Nuxt 4.
+Compare the same blog permissions in three Nuxt apps: [sealed session grants](./playgrounds/nuxt-4/README.md), [opaque sessions and editable roles](./playgrounds/nuxt-4-opaque/README.md) or [a session owned by Nuxt Auth Utils](./playgrounds/nuxt-auth-utils/README.md).
+
+For hierarchical access, [move a project in Cloud](./playgrounds/cloud/README.md), [time out a member in Chat](./playgrounds/chat/README.md) or [share a folder in Files](./playgrounds/files/README.md). Cloud checks current statements, Chat caches room grants and Files selects a source for each operation.
+
+The [H3 walkthroughs](./spec/examples/README.md) exercise Appendix A.1, GitHub repository access and WordPress capabilities without starting a server.
 
 ## Development
 
@@ -375,6 +381,7 @@ The [playgrounds](./playgrounds) include sign-in apps for h3, Nitro 3 and Nuxt 4
 - Enable [Corepack](https://github.com/nodejs/corepack) using `corepack enable`
 - Install dependencies using `pnpm install`
 - Run `pnpm dev:prepare` once, then `pnpm dev` (h3), [`pnpm dev:nitro` with a local secret](playgrounds/nitro/README.md#run-locally) or `pnpm dev:nuxt`
+- Run `pnpm test:examples` for the H3 walkthroughs and SQLite comparisons. Run `pnpm test:playgrounds` for the Nitro and Nuxt HTTP checks.
 
 </details>
 

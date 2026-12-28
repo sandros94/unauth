@@ -17,7 +17,7 @@ const STATE = "st4te";
 const RETURN_TO = `${REDIRECT_URI}?state=${STATE}`;
 const STEAMID = "76561197960287930";
 const CLAIMED_ID = `https://steamcommunity.com/openid/id/${STEAMID}`;
-const API_KEY = "0123456789ABCDEF0123456789ABCDEF";
+const API_KEY = "mock-steam-key";
 const VALID = `ns:${NS}\nis_valid:true\n`;
 
 const PLAYER = {

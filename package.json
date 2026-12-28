@@ -1,7 +1,17 @@
 {
   "name": "unauth",
   "version": "0.1.1",
-  "description": "Low-level OIDC utilities",
+  "description": "Authentication and authorization tools for the web, built on Web APIs.",
+  "keywords": [
+    "access-control",
+    "authentication",
+    "authorization",
+    "jwt",
+    "oauth2",
+    "oidc",
+    "rbac",
+    "sessions"
+  ],
   "license": "MIT",
   "author": {
     "name": "Sandro Circi",
@@ -29,6 +39,14 @@
     "./nitro/runtime": {
       "types": "./dist/nitro/runtime/index.d.mts",
       "default": "./dist/nitro/runtime/index.mjs"
+    },
+    "./nuxt": {
+      "types": "./dist/nuxt/index.d.mts",
+      "default": "./dist/nuxt/index.mjs"
+    },
+    "./nuxt/config": {
+      "types": "./dist/nuxt/config.d.mts",
+      "default": "./dist/nuxt/config.mjs"
     },
     "./n/providers/*": {
       "types": "./dist/n/providers/*.d.mts",
@@ -86,16 +104,19 @@
     "dev:nuxt": "pnpm --dir playgrounds/nuxt-4 dev",
     "dev:nuxt-opaque": "pnpm --dir playgrounds/nuxt-4-opaque dev",
     "dev:nitro": "pnpm --dir playgrounds/nitro dev",
-    "dev:prepare": "obuild --stub && pnpm --dir playgrounds/nitro dev:prepare && pnpm --dir playgrounds/nuxt-4 prepare && pnpm --dir playgrounds/nuxt-4-opaque prepare && pnpm simple-git-hooks",
+    "dev:prepare": "obuild --stub && pnpm --filter \"./playgrounds/*\" run dev:prepare && pnpm simple-git-hooks",
     "lint": "oxlint --deny-warnings . && oxfmt --check .",
     "fmt": "automd && oxlint --fix . && oxfmt .",
     "prepack": "pnpm build",
     "test": "vitest run",
+    "test:examples": "tsc -p spec/examples/tsconfig.json && vitest run --config spec/examples/vitest.config.ts",
+    "test:playgrounds": "pnpm --filter \"./playgrounds/*\" run test:blog && pnpm --filter \"./playgrounds/*\" run test:access && pnpm --dir playgrounds/nuxt-4 test:drafts && pnpm --dir playgrounds/nuxt-4-opaque test:sessions",
     "test:nitro": "node test/nitro/consumer.mjs",
+    "test:nuxt": "node test/nuxt/consumer.mjs",
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit",
     "bench": "vitest bench --run",
-    "typecheck:playgrounds": "tsc -p playgrounds/h3 && tsc -p playgrounds/nitro && pnpm --dir playgrounds/nuxt-4 typecheck && pnpm --dir playgrounds/nuxt-4-opaque typecheck"
+    "typecheck:playgrounds": "tsc -p playgrounds/h3 && tsc -p playgrounds/nitro && pnpm --filter \"./playgrounds/*\" run typecheck"
   },
   "dependencies": {
     "unjwt": "catalog:",
@@ -107,6 +128,7 @@
     "automd": "^0.4.3",
     "h3": "catalog:",
     "nitro": "catalog:",
+    "nuxt": "catalog:",
     "obuild": "^0.4.45",
     "oxfmt": "^0.73.0",
     "oxlint": "^1.88.0",
@@ -118,10 +140,14 @@
   },
   "peerDependencies": {
     "nitro": "^3.0.26122300",
+    "nuxt": "^4.7.0 || ^5.0.0-alpha.1",
     "rolldown": "^1.2.14"
   },
   "peerDependenciesMeta": {
     "nitro": {
+      "optional": true
+    },
+    "nuxt": {
       "optional": true
     },
     "rolldown": {

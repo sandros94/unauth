@@ -3,25 +3,16 @@ import { execFileSync } from "node:child_process";
 import { cp, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { pack } from "../pack.mjs";
 
 const root = await mkdtemp(join(tmpdir(), "unauth-nitro-"));
 const build = (command, args, options = {}) =>
   execFileSync(command, args, { cwd: root, stdio: "inherit", ...options });
 try {
-  const packageDir = fileURLToPath(new URL("../../", import.meta.url));
-  const archive = "unauth.tgz";
-  build("pnpm", ["pack", "--out", join(root, archive)], { cwd: packageDir });
-
-  // Only the packed manifest has version ranges the standalone app can use without our catalog.
-  const manifest = execFileSync("tar", ["-xOzf", archive, "package/package.json"], {
-    cwd: root,
-    encoding: "utf8",
-  });
-  const { devDependencies } = JSON.parse(manifest);
+  const { devDependencies } = pack(root);
   const { nitro, rolldown, typescript } = devDependencies;
   const dependencies = {
-    "unauth": `file:./${archive}`,
+    "unauth": "file:./unauth.tgz",
     nitro,
     rolldown,
     typescript,

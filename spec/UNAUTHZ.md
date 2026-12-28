@@ -51,7 +51,7 @@ These are choices about **size** and **freshness**, not rules attached to partic
 
 The model does not define how statements are kept, who may write them, how grants are transported, or any programming interface. Those belong to the application.
 
-Start with the question. Before reading anyone's statements, the catalog tells us which permissions can matter and the target tells us where to look. Each concrete permission has four spellings to look up, its own and the three wildcards that include it. The catalog also gives the names of roles that can contribute or restrict those permissions. These are lookup rules, not a bound on the cost of searching an unindexed list.
+Start with the question. Before reading anyone's statements, the catalog tells us which permissions can matter and the target tells us where to look. Each concrete permission has four spellings to look up, its own and the three wildcards that include it. The catalog also gives the names of roles that can contribute or restrict those permissions. These are lookup rules, not a bound on the cost of searching an unindexed list or deciding the question. A small graph can describe many routes to one assignment. If different restrictions apply along each route, the engine may need to distinguish many alternatives even for one permission.
 
 A rule may start or end without a write. A question uses one time for every rule. [Section 8](#8-grants) distinguishes what the issuer knew from what a reader can determine later.
 
@@ -62,6 +62,10 @@ The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "S
 Place keys, permissions and role entries are given in ABNF [RFC5234] in [Appendix C](#appendix-c-abnf). The proposal in [Section 8.4](#84-the-grants-object) uses a JSON object [RFC8259] for grants. Procedures are given in the pseudocode notation of [Appendix B](#appendix-b-pseudocode-notation). Examples are JSON or plain prose, they are illustrative and never normative.
 
 Every time in this document, the start or end of a rule, the time grants are issued, the time of a question or of a read, is a `NumericDate` as [RFC7519] defines it: a number of seconds since 1970-01-01T00:00:00Z, ignoring leap seconds, which need not be whole. Two times compare as numbers: one is **earlier** than another when its number is smaller, and **later** when it is greater. **From** a time **on** means at that time and at every later one. The **time of issue** of grants is the time they were issued at, and **at issue** means at that time.
+
+For interchange, follow [I-JSON's guidance on numbers](https://datatracker.ietf.org/doc/html/rfc7493#section-2.2). A sender SHOULD NOT rely on more range or precision than IEEE 754 binary64 provides. Two distinct decimal times can round to the same number in a reader. Applications that need to distinguish them must agree on sufficient precision before exchanging data. The model does not round times to whole seconds.
+
+In JSON text for catalogs and grants, [member names within each object](https://datatracker.ietf.org/doc/html/rfc7493#section-2.3) MUST be unique after decoding escapes. This is a requirement on the representation. A reader given a parsed object cannot recover duplicate names discarded by a parser.
 
 ## 3. Terminology
 
@@ -93,7 +97,7 @@ A **rule** is an assertion about one subject at one place. Its defined members a
 - `deny` blocks matching paths from every source in its policy at the place and below it. No assignment in that policy overrides it.
 - `exclude` blocks matching paths in its policy on routes through its `subject`, including either end of the route. It reaches assignments at its own place or a wider place. A narrower assignment can restore access ([Section 7](#7-decision-making)).
 
-For all three kinds, `value` is a concrete permission, a wildcard pattern or a catalog role name. An absent `place` means the root. When present it is the text of a key ([Section 6](#6-place)). Nothing else stands for the root.
+For all three kinds, `value` is a concrete permission, a wildcard pattern or a catalog role name. An absent `place` means the root. A language binding that uses `undefined` for an omitted field treats `place: undefined` as absent. When present, `place` is the text of a key ([Section 6](#6-place)). No other value, including `null`, stands for the root.
 
 A rule is **live** at time `t` when `notBefore` is absent or `notBefore ≤ t`, and `expiresAt` is absent or `t < expiresAt`. It has **ended** from `expiresAt` on. A rule outside its interval has no effect. Rules with the same kind, subject, value and place apply independently, even when their intervals overlap. The application decides which statements to retain ([Section 10](#10-changing-statements)).
 
@@ -196,11 +200,11 @@ A comparison does not authenticate a catalog or a snapshot. The application MUST
 
 A place says where a rule applies. Places form one tree. At the top is the root, which has no name and whose key is `/`. Under it, every place is named by a path of segments, and each segment pairs a level with a value: the level says what kind of place it is (`org`, `unit`), the value says which one (`acme`, `u7`). A rule at a place applies there and everywhere under it.
 
-The catalog MAY declare the **structure**: the level names, and which level may sit under the root and under which other level ([Section 5.2](#52-catalog-data-and-fingerprint)). A level MAY have several child levels, MAY sit under several parents, and MAY nest under itself, so a tree may be as deep as the application wants unless its structure says otherwise. A structure MAY also declare that a level sits under anything, the root and every level, as a folder or a media library does.
+The catalog MAY declare the **structure**: the level names, and which level may sit under the root and under which other level ([Section 5.2](#52-catalog-data-and-fingerprint)). A level MAY have several child levels, MAY sit under several parents, and MAY nest under itself directly or through other levels. For example, `a` under the root, `b` under `a` and `a` under `b` allow `/a=1/b=2/a=3` and any number of further repetitions. A structure MAY also declare that a level sits under anything, the root and every level, as a folder or a media library does.
 
 A catalog says one of three things about places. It declares a structure, and a key **fits** when the level of each of its segments is declared and may sit under the level before it, the root for the first. It declares that the application has no places, and only the root fits. Or it says nothing, and every canonical key fits: an engine then checks keys against the grammar alone, and the application validates places where it builds them. There is no middle way: a structure declares every level, or no level is checked.
 
-An engine MUST refuse a key that does not fit, wherever it is given one: in a question, in a place bound at issue, in a rule it is asked to validate ([Section 10](#10-changing-statements)). When answering a question, a rule at a key that does not fit is inert ([Section 5](#5-catalog)). It applies nowhere, whether read from statements or from grants ([Section 8.3](#83-reading)). An engine knows nothing about which resources or permissions belong at a level. Whether a given place exists, whether `acme` is a real organisation, is the application's knowledge: it answers that before it asks the engine. Places under the same parent have no order among themselves. One thing has one place at a time: a level that sits under several parents holds different things under each, never one thing with two keys, since a deny at one key would be bypassed at the other.
+An engine MUST refuse a key that does not fit, wherever it is given one: in a question, in a place bound at issue, in a rule it is asked to validate ([Section 10](#10-changing-statements)). When answering a question, a rule at a key that does not fit is inert ([Section 5](#5-catalog)). It applies nowhere, whether read from statements or from grants ([Section 8.3](#83-reading)). An engine knows nothing about which resources or permissions belong at a level. The application decides whether a place exists or can be created. For example, the engine can check a proposed `/org=acme` without knowing whether `acme` is an existing organisation. Places under the same parent have no order among themselves. One thing has one place at a time: a level that sits under several parents holds different things under each, never one thing with two keys, since a deny at one key would be bypassed at the other.
 
 The **key** is the text of a place, and the only form an engine reads or writes. The root is `/`. Every other key writes its segments from the root down, each as `/`, the level, `=`, the value: `/org=acme/unit=u7`. A `/` starts every segment and appears nowhere else, so a key has as many segments as it has `/` characters. A level never contains `=`, so a segment splits at its first `=`, and a value MAY contain `=`, `:` or any other character that identifiers in the wild use: `/account=did:plc:abc`. [Appendix C](#appendix-c-abnf) gives the grammar.
 
@@ -382,7 +386,7 @@ Every supplied snapshot MUST cover the question for the combination to answer it
 The following JSON representation [RFC8259] is provisional. The object has four required members. Positions are non-negative integers local to this object, never positions in the reader's catalog. All references MUST resolve.
 
 - `v`: the format version, the number `1`.
-- `s`: other subjects as defined in [Section 3](#3-terminology), numbered from one. Subject zero is the subject supplied by the application.
+- `s`: other subjects, numbered from one. The issuer MUST write subject strings, expanding any integer shorthand as in [Section 3](#3-terminology). Readers MAY also accept that shorthand. The numbers in rules and links are positions, not identifiers. Position zero refers to the subject supplied by the application.
 - `k`: rule values and coverage names, numbered from zero. Each is a pattern, concrete permission or role name.
 - `b`: a nonempty list of policy layers, numbered from zero. The last is the root. All others MUST be reachable from it.
 
@@ -541,7 +545,7 @@ What the model does not do, with what an application does instead.
 
 **Coverage is not proof of completeness.** If the application selects a wildcard assignment for one question and omits a deny relevant only to another, declaring both questions covered does not make the second answer reliable.
 
-**Keys have no bound in the model.** An engine checks a key against its grammar, and against the structure when the catalog declares one, before computing anything. A structure in which no level nests under itself bounds the depth of every key. A value has no bound, and neither has the depth where a level nests under itself, so an application MAY refuse keys over a length or depth it declares, so that a hostile request cannot hand it a chain of thousands of places.
+**Keys have no bound in the model.** An engine checks a key against its grammar, and against the structure when the catalog declares one, before computing anything. A declared structure bounds key depth exactly when no cycle of levels is reachable from the root. A value has no bound, and neither has the depth where a reachable cycle exists, so an application MAY refuse keys over a length or depth it declares, so that a hostile request cannot hand it a chain of thousands of places.
 
 **Roles have no bound in the model.** The application may limit the size and depth of role definitions it accepts. An engine need not enumerate every path through nested roles to answer a question.
 
@@ -559,7 +563,7 @@ What the model does not do, with what an application does instead.
 
 ## Appendix A. Scenarios
 
-Each scenario describes the relevant rules and relationships and the answers the model gives. The answers hold when asked of the statements and when asked of grants issued from them. Unless a scenario says otherwise, the application uses one policy with direct sources and nothing changes over time. Teams and memberships belong to the application. It supplies the applicable statements and preserves the relationships needed to answer the question.
+Each scenario describes the relevant rules and relationships and the answers the model gives. For covered questions, the answers hold both for the statements and for grants issued from them. Only grants can answer **not covered**. Unless a scenario says otherwise, the application uses one policy with direct sources and nothing changes over time. Teams and memberships belong to the application. It supplies the applicable statements and preserves the relationships needed to answer the question.
 
 **A.1. One person and an assistant, no places.** Ed is allowed `*` at the root. He runs an agent, `assistant`, which is allowed `post:read` and `post:draft`.
 
@@ -584,7 +588,7 @@ Each scenario describes the relevant rules and relationships and the answers the
 - A file added to a folder later: readable by the group, with no statement written.
 - Three hours on, Sue reads her file: denied. Everything else she holds: unchanged, and nothing was issued again.
 - Pat asks about the platform's billing page: not covered, never denied.
-- A folder is limited to people added directly: the application asks `limited-file:read` there, which `viewer` does not include, and only direct assignments of it count.
+- A folder is limited to people added directly. The application asks `limited-file:read` there and supplies only personal assignments, keeping all applicable restrictions. Omitting that permission from `viewer` alone would not suffice. A contributing team with `*` would still give it.
 - A unit moves to another drive and its statements are rewritten: a deny placed at the old drive no longer applies under the new one.
 
 **A.5. A chat server.** Channels sit under the server. Gil is assigned `player` at the server.

@@ -1,4 +1,4 @@
-import type { H3Event } from "nitro";
+import type { WebRequestEvent } from "../n/request-event.ts";
 import type { Provider, ProvenIdentity } from "../n/flow/types.ts";
 import type { StartFlowOptions } from "../n/flow/start-flow.ts";
 import type { CatalogData } from "../z/types.ts";
@@ -59,7 +59,7 @@ export type Identity<P> = {
 
 interface SignIn<P> {
   providers: P & Checked<P>;
-  /** Trusted application origin. Defaults to the deployment's NITRO_UNAUTH_ORIGIN. */
+  /** Trusted application origin. Defaults to the deployment's private runtime configuration. */
   origin?: string;
   redirect?: string;
   fetch?: StartFlowOptions["fetch"];
@@ -67,26 +67,32 @@ interface SignIn<P> {
 
 type Awaitable<T> = T | Promise<T>;
 
-export interface IndependentSignIn<P> extends SignIn<P> {
-  onSuccess(event: H3Event, identity: Identity<NoInfer<P>>): Awaitable<Response | void>;
+export interface IndependentSignIn<P, E = WebRequestEvent> extends SignIn<P> {
+  onSuccess(event: E, identity: Identity<NoInfer<P>>): Awaitable<Response | void>;
   account?: never;
   link?: never;
   reauthenticate?: never;
 }
 
-export interface AccountSignIn<P, U, D, C extends CatalogData = never> extends SignIn<P> {
+export interface AccountSignIn<
+  P,
+  U,
+  D,
+  C extends CatalogData = never,
+  E = WebRequestEvent,
+> extends SignIn<P> {
   /** With a catalog, use the third argument's `authz` to issue grants before session creation. */
   account(
-    event: H3Event,
+    event: E,
     identity: Identity<NoInfer<P>>,
     ...context: [C] extends [never] ? [] : [context: { authz: Authorization<NoInfer<C>> }]
   ): Awaitable<SessionContents<U, D>>;
   link?(
-    event: H3Event,
+    event: E,
     proof: { user: NoInfer<U>; identity: Identity<NoInfer<P>> },
   ): Awaitable<boolean | void>;
   reauthenticate?(
-    event: H3Event,
+    event: E,
     proof: { user: NoInfer<U>; identity: Identity<NoInfer<P>> },
   ): Awaitable<boolean>;
   onSuccess?: never;

@@ -34,7 +34,8 @@ export interface OpaqueSessionRecord<TData> extends OpaqueSessionTimes {
   createdAt: number;
   absoluteExpiresAt: number | undefined;
   credential: OpaqueCredential;
-  data: TData;
+  /** Treat the whole value, including nested objects, as read-only. Use session operations to change it. */
+  readonly data: Readonly<TData>;
 }
 
 /**

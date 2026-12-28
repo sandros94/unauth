@@ -114,6 +114,8 @@ export default defineHandler(async (event) => {
 
 `sessionPublic(event)` returns `{ signedIn: false }` for a guest. Here it returns `{ signedIn: true, user: { name } }` after authentication. Without `public`, it returns only `{ signedIn: true }`. The callback receives `user` and `data`, never the credential or grants. Construct a new object with the fields you want to disclose. Returning `user` as is can disclose private fields even if its TypeScript type omits them.
 
+To include [selected grants or exact decisions](../z/nitro.md#choose-what-the-browser-may-know) in the same response, configure `authz.public` separately. Calling `sessionPublic(event)` alone never runs it.
+
 ## Work with the private session
 
 Import individual functions or `session` from `#unauth/server`. For example, `session.require(event)` is `sessionRequire(event)`. Never return the private session to a browser.
@@ -127,6 +129,8 @@ Import individual functions or `session` from `#unauth/server`. For example, `se
 | `sessionRotateToken(event, { renew? })` | Issue a new credential for the same session. |
 | `sessionReplace(event, { id }, { user, data?, grants? })` | After reauthentication, check the initiating session ID and establish a fresh session. No implicit data or grant carryover. |
 | `sessionClear(event)` | Clear the cookie. With an opaque store, revoke the presented credential too. |
+
+Change a managed session through its operations, such as `session.update(event, edit)` or `sessionUpdate(event, edit)`. Assigning to a property of a returned session doesn't update the managed session.
 
 `session.maxAge` limits the whole authenticated interaction. `token.maxAge` limits each credential. Omit `token` for one deadline and no automatic renewal. Updates and rotation preserve expiry unless you pass `{ renew: true }`. Rolling renews on the first eligible cookie read per request. `true` checks every request. A duration checks the age of the **current credential**. Sealed edits issue a new credential and restart this clock. Ordinary opaque edits don't. Renewal never moves the absolute deadline.
 

@@ -1,4 +1,12 @@
 export default defineNuxtConfig({
+  modules: ["unauth/nuxt"],
+  unauth: {
+    authz: "all",
+    endpoints: {
+      session: { owner: "app", path: "/api/session" },
+      logout: { owner: "app", path: "/logout" },
+    },
+  },
   compatibilityDate: "2026-10-01",
 
   $test: {
@@ -10,11 +18,7 @@ export default defineNuxtConfig({
   },
 
   runtimeConfig: {
-    github: {
-      clientId: "",
-      clientSecret: "",
-    },
-    public: {
+    unauth: {
       origin: "http://localhost:3000",
     },
   },

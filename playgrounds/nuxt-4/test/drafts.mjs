@@ -1,21 +1,10 @@
 import assert from "node:assert/strict";
-import { once } from "node:events";
-import { createServer } from "node:http";
 import { test } from "node:test";
 
-await test("a reviewer loses access without signing out", async (t) => {
-  process.env.NUXT_APP_SECRET = crypto.randomUUID();
-  const { listener } = await import("./.output/server/index.mjs");
-  const server = createServer(listener).listen(0, "127.0.0.1");
-  t.after(() => server.close());
-  await once(server, "listening");
-  const origin = `http://127.0.0.1:${server.address().port}`;
+import { startListener } from "./listener.mjs";
 
-  function request(path, cookie, method = "GET", body) {
-    const headers = { cookie, origin, "content-type": "application/json" };
-    const options = { method, headers, body: JSON.stringify(body) };
-    return fetch(origin + path, options);
-  }
+await test("a reviewer loses access without signing out", async (t) => {
+  const { origin, request } = await startListener(t);
 
   async function register() {
     const response = await request("/register", "", "POST", {
@@ -23,13 +12,61 @@ await test("a reviewer loses access without signing out", async (t) => {
       password: crypto.randomUUID(),
     });
     assert.equal(response.status, 200);
-    const cookie = response.headers.getSetCookie().at(-1).split(";")[0];
-    const { userId } = await response.json();
+    const cookies = response.headers.getSetCookie();
+    assert.equal(cookies.length, 1);
+    assert.match(cookies[0], /^__Host-unauth=.+;.*HttpOnly/i);
+    const cookie = cookies[0].split(";")[0];
+    const { userId, ...rest } = await response.json();
+    assert.deepEqual(rest, {});
+    const profile = await request("/me", cookie);
+    assert.equal(profile.headers.get("cache-control"), "no-store");
+    assert.deepEqual(Object.keys(await profile.json()).toSorted(), [
+      "identities",
+      "name",
+      "userId",
+    ]);
     return { cookie, userId };
   }
 
+  const guest = await request("/api/session", "");
+  assert.equal(guest.headers.get("cache-control"), "no-store");
+  assert.deepEqual(guest.headers.getSetCookie(), []);
+  assert.deepEqual(await guest.json(), { signedIn: false });
+  assert.equal((await request("/me", "")).status, 401);
+
   const author = await register();
+  const view = await request("/api/session", author.cookie);
+  assert.equal(view.headers.get("cache-control"), "no-store");
+  const profile = await (await request("/me", author.cookie)).json();
+  const { access, ...session } = await view.json();
+  assert.deepEqual(Object.keys(access), ["decisions"]);
+  assert.deepEqual(session, {
+    signedIn: true,
+    user: {
+      userId: author.userId,
+      name: profile.name,
+      identities: [{ provider: "password", subject: profile.identities[0].subject }],
+    },
+  });
   const reader = await register();
+  for (const headers of [
+    {},
+    { origin: "https://other.invalid" },
+    { origin, "sec-fetch-site": "cross-site" },
+  ]) {
+    const response = await fetch(origin + "/logout", {
+      method: "POST",
+      headers: { cookie: reader.cookie, ...headers },
+    });
+    assert.equal(response.status, 403);
+    assert.equal(response.headers.get("set-cookie"), null);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+  }
+  const link = await fetch(origin + "/auth/github?intent=link", {
+    headers: { cookie: author.cookie },
+    redirect: "manual",
+  });
+  assert.equal(link.status, 403);
   const text = "Opening night is on Friday.";
   const anonymous = await request("/api/drafts", "", "POST", { text });
   assert.equal(anonymous.status, 401);
@@ -81,4 +118,29 @@ await test("a reviewer loses access without signing out", async (t) => {
   assert.equal((await request(path, reader.cookie)).status, 404);
   const stale = await request("/api/drafts", author.cookie, "POST", { text });
   assert.equal(stale.status, 401);
+  const cleared = await request("/throw-after-clear", reader.cookie);
+  assert.equal(cleared.status, 401);
+  assert.match(cleared.headers.get("set-cookie"), /^__Host-unauth=;/);
+  // A sealed cookie copied before sign-out still opens until its deadline.
+  assert.equal((await request("/me", reader.cookie)).status, 200);
+
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 16 * 60_000 });
+  assert.equal((await request("/me", reader.cookie)).headers.getSetCookie().length, 1);
+  const page = await request("/", reader.cookie);
+  assert.equal(page.status, 200);
+  assert.equal(page.headers.get("cache-control"), "no-store");
+  const html = await page.text();
+  assert.ok(html.includes(reader.userId));
+  assert.ok(html.includes("unauth:view"));
+  assert.ok(!html.includes("linkedAt"));
+  assert.ok(!html.includes(reader.cookie.split("=")[1]));
+  assert.equal(page.headers.getSetCookie().length, 1, "Forward the rolled cookie during SSR");
+  const rolled = page.headers.getSetCookie()[0].split(";")[0];
+  assert.notEqual(rolled, reader.cookie);
+  t.mock.timers.tick(45 * 60_000);
+  assert.equal((await request("/me", reader.cookie)).status, 401);
+  assert.equal((await request("/me", rolled)).status, 200);
+  const logout = await request("/logout", rolled, "POST");
+  assert.deepEqual(await logout.json(), { ok: true });
+  assert.match(logout.headers.get("set-cookie"), /^__Host-unauth=;/);
 });
