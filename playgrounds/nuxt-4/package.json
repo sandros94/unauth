@@ -8,6 +8,7 @@
     "start": "node .output/server/index.mjs",
     "dev:prepare": "nuxt prepare",
     "typecheck": "nuxt typecheck",
+    "test:blog": "nuxt build --envName test && node --test test/blog.mjs",
     "test:drafts": "nuxt build --envName test && node --test test/drafts.mjs"
   },
   "dependencies": {

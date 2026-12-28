@@ -7,7 +7,7 @@ import {
 } from "nuxt/server";
 import { base64UrlStringify } from "unauth/utils";
 import { defineAtprotoHandler } from "unauth/n/providers/atproto";
-import { session } from "#unauth/server";
+import { authz, session } from "#unauth/server";
 import { publicFetch } from "../../../../nitro/server/utils/public-fetch";
 
 export default defineEventHandler(
@@ -43,7 +43,11 @@ export default defineEventHandler(
         return;
       }
       const { id } = await findOrCreateUser(identity);
-      await session.create(event, { user: { id, name: identity.name ?? identity.subject } });
+      const grants = authz.issue(await readBlogEvidence(id));
+      await session.create(event, {
+        user: { id, name: identity.name ?? identity.subject },
+        grants,
+      });
     },
   }),
 );

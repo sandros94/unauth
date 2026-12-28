@@ -44,8 +44,13 @@ async function call(path: string, method: "GET" | "POST" = "GET", body?: Record<
   await refresh();
 }
 
+async function refreshBlogSession() {
+  await refresh();
+  if (sessionError.value) throw sessionError.value;
+}
+
 function confirmDeletion() {
-  if (window.confirm("Delete your account and all your drafts? This cannot be undone.")) {
+  if (window.confirm("Delete your account, drafts and blog posts? This cannot be undone.")) {
     void call("/delete", "POST");
   }
 }
@@ -100,6 +105,11 @@ function openSocket() {
         <button @click="call('/throw-after-clear')">throw after clear</button>
       </p>
       <DraftReview :key="session.userId" :user-id="session.userId" />
+      <BlogPosts
+        :key="`blog:${session.userId}`"
+        :user-id="session.userId"
+        :refresh-session="refreshBlogSession"
+      />
     </template>
     <template v-else-if="signedIn === false">
       <form>
