@@ -8,7 +8,9 @@ export type KnownUnauthErrorCode =
   | "ERR_SESSION_INVALID" // `use()` got an event the driver does not take, or a token does not fit its cookies
   | "ERR_SESSION_TOKEN_INVALID" // the request's session token names no live session, or its session header holds no token
   | "ERR_SESSION_READONLY_EVENT" // the session cannot change: the event has no response, or it was already sent
-  | "ERR_SESSION_NONE" // the request has no session to rotate
+  | "ERR_SESSION_NONE" // no live session to change
+  | "ERR_SESSION_CONFLICT" // the expected session no longer matches
+  | "ERR_SESSION_DELIVERY" // storage changed but the response could not be updated
   // authn (`unauth/n`)
   | "ERR_AUTHN_UNAUTHENTICATED" // no signed-in session; for the application's own guards, never thrown by unauth
   | "ERR_AUTHN_LOGIN_HINT_REQUIRED" // the provider needs to know which account signs in (`loginHint`)
@@ -43,6 +45,8 @@ export interface UnauthErrorCauseMap {
   ERR_SESSION_TOKEN_INVALID:
     | { reason: "unknown" | "expired" }
     | { reason: "header"; header: string };
+  ERR_SESSION_CONFLICT: { operation: "update" | "rotate" | "touch" | "replace" | "end" };
+  ERR_SESSION_DELIVERY: { operation: "write" | "drop"; cause?: unknown };
   /**
    * Why the callback carries no flow: `missing`, no flow cookie came back at all (the sign-in
    * started on another host, or cookies are off); `unreadable`, the cookie expired or does not
@@ -111,7 +115,7 @@ export interface OAuthErrorResponse {
 export interface UnauthErrorOptions {
   /** The failure underneath, or the structured context listed in {@link UnauthErrorCauseMap}. */
   cause?: unknown;
-  /** The HTTP status to answer with, a hint; unauth uses 400, 401, 403, 421, 500 and 502. */
+  /** The HTTP status to answer with, a hint; unauth uses 400, 401, 403, 409, 421, 500 and 502. */
   status?: number;
 }
 

@@ -93,7 +93,8 @@ export async function unlinkIdentity(
       user: {
         sessions: {
           tokenHash: sessionKey,
-          OR: [{ expiresAt: { gt: Date.now() } }, { expiresAt: { isNull: true } }],
+          version: { isNotNull: true },
+          expiresAt: { gt: Date.now() },
         },
       },
     },

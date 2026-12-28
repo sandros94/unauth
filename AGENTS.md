@@ -23,6 +23,7 @@
 - `pnpm fmt` — automatically fix lint issues.
 - `pnpm test` — run all tests.
 - `pnpm test:coverage` — run tests with coverage reporting.
+- `pnpm --dir playgrounds/nuxt-4-opaque test:sessions` builds the Nuxt listener and exercises opaque sessions over HTTP with in-memory PGlite. Never remove a development database.
 - `pnpm typecheck` — type-check the library and its tests.
 - `pnpm typecheck:playgrounds` — type-check the four playgrounds (h3 and nitro with the root TypeScript, the two nuxt ones with their own `nuxt typecheck`).
 
@@ -34,7 +35,7 @@ Each script is independent — `test` does **not** run lint or type-check. **Alw
 - `src/` — Library source code.
 - `test/` — Tests (unit, nuxt environment, e2e).
 - `playgrounds/` — Apps for manual testing and development of the library (h3, nitro, nuxt-4, nuxt-4-opaque).
-- `docs/` — Documentation site (planned, not started: the API still shifts).
+- `docs/session/opaque.md` covers opaque session lifetimes, conditional storage, transaction boundaries and migration.
 
 ## Testing Strategy
 

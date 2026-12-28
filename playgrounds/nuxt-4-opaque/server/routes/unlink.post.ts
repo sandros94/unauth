@@ -11,7 +11,7 @@ export default defineTransactionalHandler(async (event) => {
     provider: body.provider,
     subject: body.subject,
   });
-  await useAuthSession(event).rotate();
+  await useAuthSession(event).rotate(undefined, { activity: true });
 
   return { identities: await listIdentities(event, userId) };
 });

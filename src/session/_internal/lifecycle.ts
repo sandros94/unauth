@@ -1,52 +1,107 @@
-import type { OpaqueSessionRecord, OpaqueSessionTimes } from "../opaque-store.ts";
+import { configError, isRecord } from "../../_internal/shared.ts";
+import type { OpaqueCredential, OpaqueSessionRecord, OpaqueSessionTimes } from "../opaque-store.ts";
 
-/** The lifetimes a definition decided, in ms; `undefined` is none. */
+/** Durations in milliseconds. An omitted deadline imposes no bound. */
 export interface Lifetimes {
-  /** Absolute: the session ends this long after it was created, whatever happens. */
-  maxAge: number | undefined;
-  /** Idle: the session ends this long after its last activity. */
-  idle: number | undefined;
+  maxAge?: number;
+  idle?: number;
+  tokenAge?: number;
+  rolling?: true | number;
 }
 
-/** When a session created at `createdAt` and active at `now` ends; `undefined` for never. */
-export function endOf(
-  lifetimes: Lifetimes,
-  at: { createdAt: number; now: number },
-): number | undefined {
-  const absolute = lifetimes.maxAge === undefined ? undefined : at.createdAt + lifetimes.maxAge;
-  const idle = lifetimes.idle === undefined ? undefined : at.now + lifetimes.idle;
-  if (absolute === undefined) return idle;
-  if (idle === undefined) return absolute;
-  return Math.min(absolute, idle);
+export function earliest(a: number | undefined, b: number | undefined): number | undefined {
+  return a === undefined ? b : b === undefined ? a : Math.min(a, b);
 }
 
-/** The absolute end alone, what the cookie's `Expires` carries; `undefined` is a browser-session cookie. */
-export function absoluteEndOf(lifetimes: Lifetimes, createdAt: number): number | undefined {
-  return lifetimes.maxAge === undefined ? undefined : createdAt + lifetimes.maxAge;
+/** Keep callers from editing the clocks or version that authorize the next operation. */
+export function sessionSnapshot<TData>(
+  record: OpaqueSessionRecord<TData>,
+): OpaqueSessionRecord<TData> {
+  return Object.freeze({ ...record, credential: Object.freeze({ ...record.credential }) });
 }
 
-/** Whether `record` has ended by `now`. */
 export function hasEnded(record: OpaqueSessionRecord<unknown>, now: number): boolean {
   return record.expiresAt !== undefined && record.expiresAt <= now;
 }
 
-/**
- * Whether a read at `now` extends `record`: an idle lifetime is set, and at least half of it has
- * passed since the last activity, so a busy session costs one write per half-idle, not per read.
- */
-export function isDueForTouch(
-  record: OpaqueSessionRecord<unknown>,
-  lifetimes: Lifetimes,
+export function newRecord<TData extends object>(
+  data: TData,
+  settings: Lifetimes & { generateId: () => string; prefix: string },
   now: number,
-): boolean {
-  return lifetimes.idle !== undefined && now - record.updatedAt >= lifetimes.idle / 2;
+): OpaqueSessionRecord<TData> {
+  if (!isRecord(data)) throw new TypeError(`${settings.prefix} Provide a session data object.`);
+  const id = settings.generateId();
+  if (typeof id !== "string" || !id)
+    throw configError('A session\'s "generateId" must return a non-empty string.', {
+      prefix: settings.prefix,
+    });
+  const absoluteExpiresAt = deadline(now, settings.maxAge);
+  const credential = issue(settings, absoluteExpiresAt, now);
+  const idleExpiresAt = deadline(now, settings.idle);
+  return {
+    id,
+    createdAt: now,
+    updatedAt: now,
+    version: 0,
+    absoluteExpiresAt,
+    idleExpiresAt,
+    credential,
+    expiresAt: earliest(credential.expiresAt, idleExpiresAt),
+    data,
+  };
 }
 
-/** The times a write at `now` gives `record`. */
-export function timesAt(
-  record: Pick<OpaqueSessionRecord<unknown>, "createdAt">,
-  lifetimes: Lifetimes,
+export function isRollDue(
+  record: OpaqueSessionRecord<unknown>,
+  settings: Lifetimes,
   now: number,
+): boolean {
+  const { rolling } = settings;
+  const { issuedAt, expiresAt } = record.credential;
+  return (
+    rolling !== undefined &&
+    expiresAt !== undefined &&
+    expiresAt !== record.absoluteExpiresAt &&
+    now > issuedAt &&
+    (rolling === true || now - issuedAt >= rolling)
+  );
+}
+
+export function nextCredential(
+  record: OpaqueSessionRecord<unknown>,
+  settings: Lifetimes,
+  now: number,
+  renew: boolean,
+): OpaqueCredential {
+  if (!renew || settings.tokenAge === undefined) return { ...record.credential, issuedAt: now };
+  return issue(settings, record.absoluteExpiresAt, now);
+}
+
+export function timesAt(
+  record: OpaqueSessionRecord<unknown>,
+  options: { now: number; credential: OpaqueCredential; idle?: number },
 ): OpaqueSessionTimes {
-  return { updatedAt: now, expiresAt: endOf(lifetimes, { createdAt: record.createdAt, now }) };
+  const { now, credential, idle } = options;
+  const idleExpiresAt =
+    idle === undefined ? record.idleExpiresAt : Math.max(record.idleExpiresAt ?? now, now + idle);
+  const expiresAt = earliest(
+    record.absoluteExpiresAt,
+    earliest(credential.expiresAt, idleExpiresAt),
+  );
+  return { version: record.version + 1, updatedAt: now, idleExpiresAt, expiresAt };
+}
+
+function issue(
+  settings: Lifetimes,
+  absoluteExpiresAt: number | undefined,
+  issuedAt: number,
+): OpaqueCredential {
+  return {
+    issuedAt,
+    expiresAt: earliest(absoluteExpiresAt, deadline(issuedAt, settings.tokenAge)),
+  };
+}
+
+function deadline(now: number, duration: number | undefined): number | undefined {
+  return duration === undefined ? undefined : now + duration;
 }

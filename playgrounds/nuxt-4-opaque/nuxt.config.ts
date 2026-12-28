@@ -9,7 +9,10 @@ export default defineNuxtConfig({
       clientSecret: "",
     },
     db: {
-      dataDir: fileURLToPath(new URL("./.data/pglite", import.meta.url)),
+      dataDir:
+        process.env.UNAUTH_TEST_SESSIONS === "1"
+          ? "memory://"
+          : fileURLToPath(new URL("./.data/pglite", import.meta.url)),
       migrations: fileURLToPath(new URL("./server/db/migrations", import.meta.url)),
     },
     public: {
