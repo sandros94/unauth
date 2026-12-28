@@ -1,7 +1,17 @@
 {
   "name": "unauth",
   "version": "0.1.1",
-  "description": "Low-level OIDC utilities",
+  "description": "Authentication and authorization tools for the web, built on Web APIs.",
+  "keywords": [
+    "access-control",
+    "authentication",
+    "authorization",
+    "jwt",
+    "oauth2",
+    "oidc",
+    "rbac",
+    "sessions"
+  ],
   "license": "MIT",
   "author": {
     "name": "Sandro Circi",
