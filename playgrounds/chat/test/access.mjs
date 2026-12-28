@@ -115,6 +115,7 @@ await test("chat access follows the selected room and current membership", async
   await call(panel, erin);
   await call(panel, erin, assign, 403);
   t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const mutedAt = Date.now() / 1000;
   await call(panel, erin, timeout);
   const timed = await (await call(`${directory}&room=chat`, bob)).json();
   const restricted = reader.with(timed.selected.access);
@@ -137,6 +138,14 @@ await test("chat access follows the selected room and current membership", async
   await call(panel, alice, { ...edit, permissions: ["*"] }, 400);
   await call(panel, alice, { ...edit, role: "everyone" }, 400);
   await call(panel, alice, edit);
+  const refreshed = await (await call(`${directory}&room=chat`, bob)).json();
+  const selection = refreshed.selected.access;
+  assert.equal(reader.with(selection).can("message:send", room), true);
+  assert.equal(
+    reader.with({ ...selection, at: mutedAt }).can("message:send", room),
+    false,
+    "A new selection retains the timeout and leaves its evaluation to the reader",
+  );
   await call(panel, erin, timeout, 403);
   const overwrite = {
     action: "overwrite",

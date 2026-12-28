@@ -110,7 +110,7 @@ function getEvidence(
   }
 
   const expiresAt = member.until;
-  if (expiresAt !== undefined && expiresAt > Date.now() / 1000) {
+  if (expiresAt !== undefined) {
     for (const value of ["message:send", "thread:send", "reaction:add"]) {
       if (values.includes(value)) rules.push({ kind: "deny", subject, value, place, expiresAt });
     }
