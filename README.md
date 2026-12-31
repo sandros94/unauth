@@ -24,15 +24,19 @@ Built on:
 
 ## Usage
 
+The new authorization and framework APIs are available in the [preview](docs/index.md#install-the-preview). Start with [authentication](docs/1.authn/0.index.md), [authorization](docs/2.authz/0.index.md), [framework integration](docs/3.frameworks/0.index.md) or the [import reference](docs/4.reference/0.index.md).
+
+For the published package:
+
 ```sh
 npx nypm install unauth
 ```
 
 ### Session
 
-For [sessions in Nuxt](docs/session/nuxt.md), add `unauth/nuxt` to `modules` and define `server/unauth.config.ts` with `unauth/nuxt/config`. Use `#unauth/server` in your server routes and `await useAuthSession()` for the public view in Vue. Managed sessions include [session and logout endpoints](docs/session/nuxt.md#read-the-session-and-sign-out). Set `unauth.endpoints: false` to disable both.
+For [sessions in Nuxt](docs/3.frameworks/3.nuxt/0.index.md), add `unauth/nuxt` to `modules` and define `server/unauth.config.ts` with `unauth/nuxt/config`. Use `#unauth/server` in your server routes and `await useAuthSession()` for the public view in Vue. Managed sessions include [session and logout endpoints](docs/3.frameworks/3.nuxt/1.sessions/2.routes.md). Set `unauth.endpoints: false` to disable both.
 
-For [managed sessions in Nitro 3](docs/session/nitro.md), configure `unauth/nitro` and import `sessionCreate` and `sessionRequire` from `#unauth/server`. Try [switching between personal and read-only notebooks](playgrounds/nitro/README.md) with a local password account.
+For [managed sessions in Nitro 3](docs/3.frameworks/2.nitro/0.index.md), configure `unauth/nitro` and import `sessionCreate` and `sessionRequire` from `#unauth/server`. Try [switching between personal and read-only notebooks](playgrounds/nitro/README.md) with a local password account.
 
 The standalone `unauth/n` sign-in handler doesn't read or write the application's session. `onSuccess(event, result)` gets the request event and the proven `result.identity`. The application saves whatever session it wants. Here are two ways to write the `createSession` and `useAuthSession` the examples below call:
 
@@ -80,7 +84,7 @@ export async function useAuthSession(event: H3Event) {
 }
 ```
 
-Here each token lasts at most an hour. Reading a writable cookie after 30 minutes renews it, never beyond 30 days from sign-in. `clear()` revokes the presented token, not every credential. `create(data)` starts a new session. `update(patch)` only changes an existing one. See [opaque session lifetimes, stores and migration](./docs/session/opaque.md) before upgrading. The old `idle` option and stored format have changed.
+Here each token lasts at most an hour. Reading a writable cookie after 30 minutes renews it, never beyond 30 days from sign-in. `clear()` revokes the presented token, not every credential. `create(data)` starts a new session. `update(patch)` only changes an existing one. See [the opaque session migration guide](./docs/1.authn/2.sessions/2.opaque/3.migration.md) before upgrading. The old `idle` option and stored format have changed.
 
 The full versions, with lifetimes, rotation and sign-out, are [`playgrounds/nuxt-4`](./playgrounds/nuxt-4) and [`playgrounds/nuxt-4-opaque`](./playgrounds/nuxt-4-opaque).
 
@@ -218,7 +222,7 @@ const magic = defineProvider<{ email: string }>({
 
 ### Authorization (unreleased)
 
-In [Nitro 3](./docs/z/nitro.md), declare `authz.catalog` in `server/unauth.config.ts` and import `authz` from `#unauth/server`. No session is required. In Nuxt, you can [list roles and permissions in Vue](./docs/session/nuxt.md#list-roles-and-permissions-in-vue) without shipping the authorization engine or [check a public view](./docs/session/nuxt.md#check-a-public-view-in-vue) with `useAuthz()`. The [Fetch and AsyncData addons](./docs/session/nuxt.md#load-data-only-while-access-is-confirmed) can clear a result when access changes.
+In [Nitro 3](./docs/3.frameworks/2.nitro/3.access/0.index.md), declare `authz.catalog` in `server/unauth.config.ts` and import `authz` from `#unauth/server`. No session is required. In Nuxt, you can [list roles and permissions in Vue](./docs/3.frameworks/3.nuxt/2.access/0.index.md#list-roles-and-permissions-in-vue) without shipping the authorization engine or [check a public view](./docs/3.frameworks/3.nuxt/2.access/1.checks.md) with `useAuthz()`. The [Fetch and AsyncData addons](./docs/3.frameworks/3.nuxt/2.access/2.loading.md) can clear a result when access changes.
 
 `unauth/z` checks permissions against evidence your application supplies. Keep statements in whatever form suits your store. Pass the relevant rules to the reader. A role and one assignment are enough to start.
 
@@ -256,7 +260,7 @@ A list returns one result per permission, in order, including duplicates. An arr
 
 `with` keeps a reference to the evidence. Each `can` or `could` call reads it at one instant, now unless you supply `at` in seconds since the Unix epoch. Keep the evidence stable during the call. Reuse evidence only for questions it covers.
 
-For [a resource shared by several teams](./docs/z/places.md), give it one place and keep team assignments separate. Prepare a target from ordered named segments, a tagged template or an existing key. Use `target.key` in rules and `target.chain` to look up all covering keys, including `/`. Pass the original target or its key to `can` and `could`.
+For [a resource shared by several teams](./docs/2.authz/3.places/0.index.md), give it one place and keep team assignments separate. Prepare a target from ordered named segments, a tagged template or an existing key. Use `target.key` in rules and `target.chain` to look up all covering keys, including `/`. Pass the original target or its key to `can` and `could`.
 
 ```ts
 const site = "acme";
@@ -305,15 +309,15 @@ A rule for `file:share` can affect reading, so the cached evidence must account 
 
 `question.input` keeps the original order and duplicates. `question.catalog` is a lazy projection of the distinct permissions, implication arrows and role entries relevant to that input. It omits place constraints. Use the full catalog to validate places and writes. Pass the original question to the reader. If you only need lookup values, serialize `question.values` rather than the whole question.
 
-To [carry a snapshot in a trusted session](./docs/z/grants.md), call `auth.issue(evidence)` for unrestricted coverage or `auth.issue(evidence, question.input)` for just those permissions. Neither form filters the supplied facts. Read it with `auth.with({ subject, grants })`. Outside coverage, `can` and `could` return `undefined` for that question. A denial is an answer, not a reason to try another source.
+To [carry a snapshot in a trusted session](./docs/2.authz/6.grants/0.index.md), call `auth.issue(evidence)` for unrestricted coverage or `auth.issue(evidence, question.input)` for just those permissions. Neither form filters the supplied facts. Read it with `auth.with({ subject, grants })`. Outside coverage, `can` and `could` return `undefined` for that question. A denial is an answer, not a reason to try another source.
 
-Use `EvidenceQuery` to [type your own evidence lookup](./docs/z/places.md#pass-the-question-and-target-to-your-application). It pairs `subject` and `question` with an optional `target` and `at`. You can extend it with application fields.
+Use `EvidenceQuery` to [type your own evidence lookup](./docs/2.authz/3.places/1.lookup.md). It pairs `subject` and `question` with an optional `target` and `at`. You can extend it with application fields.
 
-If the catalog changes, [check that your selection still covers the question](./docs/z/catalog-changes.md). A previously empty role can now make a deny relevant. The optional `digest(catalog)` and `verify(catalog, expected)` from `unauth/z/digest` compare declarations, not access decisions.
+If the catalog changes, [check that your selection still covers the question](./docs/2.authz/6.grants/3.catalog-changes.md). A previously empty role can now make a deny relevant. The optional `digest(catalog)` and `verify(catalog, expected)` from `unauth/z/digest` compare declarations, not access decisions.
 
-See [direct memberships](./docs/z/direct-memberships.md) for how to select team rules and include a suspension that applies to the user even when it comes from outside their teams.
+See [direct memberships](./docs/2.authz/4.memberships/0.index.md) for how to select team rules and include a suspension that applies to the user even when it comes from outside their teams.
 
-For [nested memberships](./docs/z/nested-memberships.md), **keep the route**. Supply `links` as `[member, source]` pairs that apply at the requested place and time. Here the desk's exclusion blocks Lea's only route to the writers:
+For [nested memberships](./docs/2.authz/4.memberships/1.nested.md), **keep the route**. Supply `links` as `[member, source]` pairs that apply at the requested place and time. Here the desk's exclusion blocks Lea's only route to the writers:
 
 ```ts
 const desk = auth.with({
@@ -333,7 +337,7 @@ desk.can("post:publish"); // false
 
 Adding `["lea", "writers"]` gives Lea a route around the exclusion. A `deny` addressing Lea through the desk blocks both routes. Include every deny that addresses Lea, even from a group that contributes no assignments. Omitting `links` declares all sources direct. `links: []` leaves only personal assignments. Never omit links after a failed lookup.
 
-Use `branches` only for independent sources of authority. For example, [a tenant can pause its staff without suspending platform Support](./docs/z/policy-boundaries.md). A platform suspension must govern both:
+Use `branches` only for independent sources of authority. For example, [a tenant can pause its staff without suspending platform Support](./docs/2.authz/5.policies/0.index.md). A platform suspension must govern both:
 
 ```ts
 const events = defineCatalog({ permissions: ["event:edit"] });
@@ -356,9 +360,9 @@ lee.can("event:edit"); // true through Support
 
 The server chooses the branches, not the client. Each branch supplies its own links. Its restrictions also govern any branches nested inside it. Don't split ordinary groups into independent branches if one group's deny must bind them all.
 
-A [snapshot can supply a whole branch](./docs/z/policy-boundaries.md#use-a-snapshot-for-one-branch), for example `branches: [{ grants: tenantGrants }, support]`. Enclosing restrictions still govern both. Every snapshot must cover the question or the combined result is `undefined`. Use `MixedEvidence` for this input and `Evidence` for direct evidence you can issue grants from.
+A [snapshot can supply a whole branch](./docs/2.authz/5.policies/0.index.md#use-a-snapshot-for-one-branch), for example `branches: [{ grants: tenantGrants }, support]`. Enclosing restrictions still govern both. Every snapshot must cover the question or the combined result is `undefined`. Use `MixedEvidence` for this input and `Evidence` for direct evidence you can issue grants from.
 
-When a [service acts under a limited delegation](./docs/z/delegation.md), check the person's authority and the specific delegation limit separately. Require **both** to allow the operation. If your application also requires approval of the service, check that independently. A service may have permission to act for someone but not on its own.
+When a [service acts under a limited delegation](./docs/2.authz/5.policies/1.delegation.md), check the person's authority and the specific delegation limit separately. Require **both** to allow the operation. If your application also requires approval of the service, check that independently. A service may have permission to act for someone but not on its own.
 
 [Share a private draft in Nuxt](./playgrounds/nuxt-4/README.md#share-a-draft) to see a reader lose access without signing out. [Run the newsroom walkthrough](./playgrounds/h3/README.md#newsroom-who-can-publish-a-draft) to see a server check the draft's author, handle a suspension and refuse a write in the same session. [Run the forge walkthrough](./playgrounds/h3/README.md#forge-can-this-job-deploy-here) to combine a developer's team access and check a CI installation separately before queuing a deployment. The [model](./spec/UNAUTHZ.md) explains how rules, links and branches combine.
 
@@ -381,6 +385,7 @@ The [H3 walkthroughs](./spec/examples/README.md) exercise Appendix A.1, GitHub r
 - Enable [Corepack](https://github.com/nodejs/corepack) using `corepack enable`
 - Install dependencies using `pnpm install`
 - Run `pnpm dev:prepare` once, then `pnpm dev` (h3), [`pnpm dev:nitro` with a local secret](playgrounds/nitro/README.md#run-locally) or `pnpm dev:nuxt`
+- Run `pnpm dev:docs` to preview the guides or `pnpm docs:build` to build the site.
 - Run `pnpm test:examples` for the H3 walkthroughs and SQLite comparisons. Run `pnpm test:playgrounds` for the Nitro and Nuxt HTTP checks.
 
 </details>

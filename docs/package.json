@@ -1,0 +1,14 @@
+{
+  "name": "unauth-docs",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "undocs build",
+    "dev": "undocs dev"
+  },
+  "devDependencies": {
+    "undocs": "npm:undocs-nightly@0.10.1-20261222-223529-567c8b7"
+  },
+  "packageManager": "pnpm@12.11.2"
+}

@@ -1,0 +1,6 @@
+name: unauth
+shortDescription: Authentication and authorization for the web
+description: Sign people in, keep a session and check permissions with Web APIs. Use each part on its own or with H3, Nitro and Nuxt.
+github: sandros94/unauth
+themeColor: mono
+landing: false
