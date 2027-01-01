@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.14",
+    "argon2": "catalog:",
     "drizzle-orm": "1.0.0-rc.5",
     "nitro": "catalog:",
     "nuxt": "catalog:",

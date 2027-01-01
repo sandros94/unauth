@@ -12,6 +12,7 @@
     "test:drafts": "nuxt build --envName test && node --test test/drafts.mjs"
   },
   "dependencies": {
+    "argon2": "catalog:",
     "h3": "^1.15.11",
     "nitropack": "^2.14.0",
     "nuxt": "catalog:",

@@ -13,7 +13,7 @@ unauth provides authentication and authorization tools for the web. It targets N
 - `unauth/token`: opaque tokens.
 - `unauth/z`: the authorization engine under development. Read `spec/UNAUTHZ.md` before working on it. Grants transport selected evidence, not decisions. Preserve covered answers across JSON, including scheduled rules, contributing routes and policy boundaries. Keep evidence routing and cache fallback in the application.
 - `unauth/z/digest`: optional catalog comparison. Keep hashing out of `unauth/z` and migration policy in the application.
-- `unauth/jwk`, `unauth/jws`, `unauth/jwe`, `unauth/utils`, `unauth/dpop`, `unauth/error`, `unauth/argon2`: mirrors of `unjwt` and `unsecure` subpaths.
+- `unauth/jwk`, `unauth/jws`, `unauth/jwe`, `unauth/utils`, `unauth/dpop`, `unauth/error`: related tools from `unjwt` and `unsecure`. Password hashing and passkey verification belong to applications. See `docs/1.authn/4.how-to/`.
 
 ## Where unauth's responsibility ends
 

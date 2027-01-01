@@ -1,6 +1,6 @@
 import { type RequestEvent, createError } from "nuxt/server";
 import { and, eq } from "drizzle-orm";
-import { argon2Hash, argon2NeedsRehash, argon2Verify } from "unauth/argon2";
+import { hash, needsRehash, verify } from "argon2";
 import { credentials, identities, users } from "../db/schema";
 
 export interface AccountIdentity {
@@ -35,7 +35,7 @@ export async function registerPassword(
   if ((await ownerOf(handle, identity)) !== undefined) {
     throw createError({ statusCode: 409, message: "This user is already registered" });
   }
-  const passwordHash = await argon2Hash(password);
+  const passwordHash = await hash(password);
   return handle.transaction(async (tx) => {
     const user = await createUser(tx, identity);
     await storePasswordHash(tx, user.id, passwordHash);
@@ -56,12 +56,22 @@ export async function verifyPassword(
   });
   const credential = identity?.user.credentials;
   if (!credential) {
-    await argon2Verify(await dummyHash(), password);
+    await verify(await dummyHash(), password);
     return undefined;
   }
-  if (!(await argon2Verify(credential.passwordHash, password))) return undefined;
-  if (argon2NeedsRehash(credential.passwordHash)) {
-    await storePasswordHash(handle, identity.userId, await argon2Hash(password));
+  if (!(await verify(credential.passwordHash, password))) return undefined;
+
+  if (needsRehash(credential.passwordHash)) {
+    const passwordHash = await hash(password);
+    await handle
+      .update(credentials)
+      .set({ passwordHash, updatedAt: Date.now() })
+      .where(
+        and(
+          eq(credentials.userId, identity.userId),
+          eq(credentials.passwordHash, credential.passwordHash),
+        ),
+      );
   }
   return { id: identity.userId };
 }
@@ -155,7 +165,7 @@ export async function seedBlogAdmin(password: string): Promise<void> {
   const identity = { provider: "password", subject: "blog-admin" };
   if (!password || (await ownerOf(db, identity)) !== undefined) return;
 
-  const passwordHash = await argon2Hash(password);
+  const passwordHash = await hash(password);
   await db.transaction(async (tx) => {
     const { id } = await createUser(tx, identity, "admin");
     await storePasswordHash(tx, id, passwordHash);
@@ -165,7 +175,7 @@ export async function seedBlogAdmin(password: string): Promise<void> {
 let dummy: Promise<string> | undefined;
 
 function dummyHash(): Promise<string> {
-  return (dummy ??= argon2Hash(crypto.randomUUID()));
+  return (dummy ??= hash(crypto.randomUUID()));
 }
 
 async function ownerOf(
