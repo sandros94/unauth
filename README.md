@@ -24,7 +24,7 @@ Built on:
 
 ## Usage
 
-The new authorization and framework APIs are available in the [preview](docs/index.md#install-the-preview). Start with [authentication](docs/1.authn/0.index.md), [authorization](docs/2.authz/0.index.md), [framework integration](docs/3.frameworks/0.index.md) or the [import reference](docs/4.reference/0.index.md).
+[Install the preview](docs/0.getting-started/1.installation.md) for the new authorization and framework APIs. Read the [introduction](docs/0.getting-started/0.index.md) or start with [authentication](docs/1.authn/0.index.md), [authorization](docs/2.authz/0.index.md), [framework integration](docs/3.frameworks/0.index.md) or the [import reference](docs/4.reference/0.index.md).
 
 For the published package:
 

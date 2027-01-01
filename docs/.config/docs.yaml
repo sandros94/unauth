@@ -1,6 +1,53 @@
+# yaml-language-server: $schema=https://unpkg.com/undocs/schema/config.json
 name: unauth
-shortDescription: Authentication and authorization for the web
-description: Sign people in, keep a session and check permissions with Web APIs. Use each part on its own or with H3, Nitro and Nuxt.
+shortDescription: Sign-in and permissions
+description: Help users sign in, remember them between visits and check what they can do. Use authentication and authorization together or add only the part your app needs.
 github: sandros94/unauth
 themeColor: mono
-landing: false
+
+landing:
+  heroDescription: Alice signs in to a blog. She can save a draft, but she needs her editor Bob to publish it. unauth helps your app check who signed in and what they're allowed to do.
+  heroLinks:
+    primary:
+      label: Get Started
+      icon: i-lucide-rocket
+      to: /getting-started
+    installation:
+      label: Install the preview
+      icon: i-lucide-download
+      to: /getting-started/installation
+  heroCode:
+    lang: text
+    title: A blog with two users
+    content: |
+      Authentication
+      Who signed in?
+
+        Alice and Bob both signed in.
+
+      Authorization
+      What can each of them do?
+
+                         Alice   Bob
+        Save a draft     Yes     Yes
+        Publish a post   No      Yes
+  contributors: false
+  features:
+    - title: Authentication (AuthN)
+      description: "[Check who's signing in](/authn). Let people use an account they already have with [GitHub or another provider](/reference/providers)."
+      icon: i-lucide-user-round-check
+    - title: Sessions
+      description: "[Remember who signed in](/authn/sessions) so users don't have to sign in again each time they open a page."
+      icon: i-lucide-cookie
+    - title: Authorization (AuthZ)
+      description: "[Check what a user can do](/authz). Let writers save drafts and give editors permission to publish them."
+      icon: i-lucide-list-checks
+    - title: Roles and teams
+      description: "Give all editors the same [permissions with a role](/authz/permissions), or let someone publish because they [belong to a team](/authz/memberships)."
+      icon: i-lucide-users
+    - title: H3 and Nitro
+      description: "[Check permissions on the server](/frameworks/h3) before publishing a post. In [Nitro](/frameworks/nitro), you can also set up sign-in and sessions in one file."
+      icon: i-lucide-shield-check
+    - title: Nuxt
+      description: "[Show who signed in](/frameworks/nuxt/sessions) and [show a button](/frameworks/nuxt/access/checks) only to people who can use it. Your server still checks each request."
+      icon: i-devicon-nuxt
