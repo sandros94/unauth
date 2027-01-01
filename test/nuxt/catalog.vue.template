@@ -6,13 +6,16 @@ import { accountLabel } from '#shared/labels';
 if (false) useAuthz();
 const read: 'draft:read' = catalog.permissions[0];
 const roles = Object.keys(catalog.roles);
-const { signedIn, status } = await useAuthSession();
+const { signedIn, status, user } = await useAuthSession();
+const { $sessionFetch } = useNuxtApp();
 async function owner() {
-  const view = await $fetch('/api/_unauth/session');
-  const name: 'app' = view.owner;
-  // @ts-expect-error The generated route must not be part of the application handler's response.
-  view.user;
-  return name;
+  const direct = await $fetch('/api/_unauth/session');
+  const view = await $sessionFetch('/api/_unauth/session');
+  const owners: ['app', 'app'] = [direct.owner, view.owner];
+  const name: string | undefined = user.value?.name;
+  // @ts-expect-error The optional user is still typed.
+  user.value?.private;
+  return owners;
 }
 // @ts-expect-error Role names are literal, not an open dictionary.
 const otherRole: keyof typeof authzCatalog.roles = 'author';

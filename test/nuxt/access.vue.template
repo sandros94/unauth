@@ -2,7 +2,40 @@
 import { accountLabel } from '#shared/labels';
 
 const global = useAuthz();
-const { user, signedIn, status } = await useAuthSession();
+const { $sessionFetch } = useNuxtApp();
+const action = useRequestHeader('x-action');
+if (action === 'early') await $sessionFetch('/identity');
+const { user, signedIn, status, clear } = await useAuthSession();
+if (action === 'invalid') {
+  const failure = await $sessionFetch('/identity', { query: { invalid: true } }).then(() => null, error => error);
+  if (failure?.code !== 'ERR_UNAUTH_CONFIG_INVALID') throw new Error('Expected invalid session');
+} else if (action === 'clear') {
+  await $sessionFetch('/identity', { onResponse: clear });
+  if (signedIn.value !== undefined) throw new Error('Republished after clear');
+  // Only a new GET has access. The original middleware response must not be used twice.
+  await useAuthSession();
+} else if (action === 'omit' || action === 'guest') {
+  await $sessionFetch('/identity');
+} else if (action && action !== 'early') {
+  const hooks: string[] = [];
+  try {
+    const result = await $sessionFetch('/switch', {
+      method: 'POST',
+      headers: { 'x-workspace': action },
+      onResponse: [({ response }) => { hooks.push(String(response.status)); }, () => { hooks.push('done'); }],
+      onResponseError() { hooks.push('failed'); },
+    });
+    if (action !== 'personal' || hooks.join() !== '200,done' || result.user.name !== 'Irene') throw new Error('Unexpected switch');
+    Reflect.set(result.user, 'name', 'Edited');
+    if (user.value?.name !== 'Irene' || global.can('draft:read') !== false) throw new Error('Expected an independent shared session');
+    const current = await $sessionFetch('/api/current');
+    if (!current.signedIn || current.access?.decisions?.[0]?.allowed !== false) throw new Error('Stale credential');
+  } catch (error) {
+    const denied = action === 'denied' && hooks.join() === '403,done,failed';
+    const deferred = action === 'shared' && (error as { code?: string }).code === 'ERR_UNAUTH_CONFIG_INVALID' && !hooks.length;
+    if (!denied && !deferred) throw error;
+  }
+}
 const access = () => global.can('draft:read');
 const { data, status: controls } = await useProtectedFetch('/account?controls', { access });
 const label = await useProtectedData('label', async () => 'visible', { access });
@@ -68,6 +101,7 @@ if (false) {
 </script>
 <template>
   <p>{{ accountLabel }}: reader {{ authzCatalog.permissions.join(' ') }}</p>
+  <button @click="$sessionFetch('/api/current')">Check session</button>
   <span id="session">{{ signedIn }}:{{ user?.name }}:{{ status }}</span>
   <p id="loads">{{ controls }}:{{ label.data.value ?? '-' }}:{{ blocked.data.value ?? '-' }}:{{ paused.status.value }}</p>
   <p id="global">{{ $can('draft:read') ?? 'unknown' }}:{{ $could('draft:edit')?.allowed ?? 'unknown' }}</p>

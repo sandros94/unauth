@@ -6,6 +6,7 @@ import {
   moveCookies,
   publicView,
   requireLocalRequest,
+  sessionFetchHeaders,
   suppliedView,
 } from "../../src/nuxt/runtime/session.ts";
 
@@ -41,6 +42,28 @@ describe("public session input", () => {
       expect(() => publicView(data, true)).toThrow(
         expect.objectContaining({ code: "ERR_UNAUTH_CONFIG_INVALID" }),
       );
+    }
+  });
+});
+
+describe("$sessionFetch requests", () => {
+  it("keeps application headers separate from the managed request", () => {
+    const headers = new Headers({ "x-workspace": "personal" });
+    const request = sessionFetchHeaders("/api/switch", "/app/", headers);
+    expect(request.get("x-workspace")).toBe("personal");
+    request.set("cookie", "id=new");
+    expect(headers.has("cookie")).toBe(false);
+  });
+
+  it("rejects unsafe destinations, custom credentials and shared renders", () => {
+    for (const call of [
+      () => sessionFetchHeaders("https://other.invalid/login", "/"),
+      () => sessionFetchHeaders("//other.invalid/login", "/"),
+      () => sessionFetchHeaders("/api/login", "https://other.invalid"),
+      () => sessionFetchHeaders("/api/login", "/", { Cookie: "id=other" }),
+      () => sessionFetchHeaders("/api/login", "/", undefined, true),
+    ]) {
+      expect(call).toThrow(expect.objectContaining({ code: "ERR_UNAUTH_CONFIG_INVALID" }));
     }
   });
 });

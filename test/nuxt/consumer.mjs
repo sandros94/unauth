@@ -91,7 +91,8 @@ try {
       `import { defineHandler } from 'nuxt/server'
 export default defineHandler(event => {
   event.res.headers.set('cache-control', 'no-store')
-  return { signedIn: false, owner: 'app' } as const
+  const view: { signedIn: boolean; user?: { name: string }; owner: 'app' } = { signedIn: false, owner: 'app' }
+  return view
 })`,
     );
     const collision = spawnSync("pnpm", ["exec", "nuxt", "prepare"], {
@@ -109,6 +110,8 @@ export default defineHandler(event => {
       join(cwd, "app/app.vue"),
       `<script setup lang="ts">
 const { user } = await useAuthSession();
+const { $sessionFetch } = useNuxtApp();
+if (false) await $sessionFetch('/switch', { method: 'POST' });
 // @ts-expect-error Middleware can supply a user even without a read endpoint.
 const absent: undefined = user.value;
 // @ts-expect-error No endpoint type describes the supplied projection.

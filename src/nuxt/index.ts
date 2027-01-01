@@ -22,6 +22,7 @@ import { declarations, installServer, serverFiles } from "../nitro/_internal/ser
 import { addons, composable, plugin } from "./_internal/access.ts";
 import { staticCatalog } from "./_internal/catalog.ts";
 import { cookies, renderSession, sessionComposable } from "./_internal/session.ts";
+import { sessionFetch } from "./_internal/session-fetch.ts";
 import { endpointHandler, sessionEndpoints, type EndpointOptions } from "./_internal/endpoints.ts";
 
 const host = `import { createError, deriveSecret } from 'nuxt/server'
@@ -103,6 +104,11 @@ const unauth: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
         getContents: () => sessionComposable(routes.session?.path, authz === "all"),
       });
       addImports({ from: session.dst, name: "useAuthSession" });
+      addPluginTemplate({
+        filename: "unauth/session-fetch.ts",
+        write: true,
+        getContents: () => sessionFetch,
+      });
     }
 
     let published: string | undefined;

@@ -1,0 +1,8 @@
+import { defineHandler } from 'nuxt/server';
+import { session } from '#unauth/server';
+
+export default defineHandler(async event => {
+  event.res.headers.set('cache-control', 'no-store');
+  if (event.url.searchParams.has('invalid')) return Response.json({ signedIn: false, user: {} });
+  return { signedIn: Boolean(await session.read(event)) };
+});

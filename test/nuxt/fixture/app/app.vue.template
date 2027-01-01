@@ -4,6 +4,7 @@ import { accountLabel } from '#shared/labels';
 import type { catalog } from '#unauth/catalog';
 // @ts-expect-error No browser checks by default.
 if (false) useAuthz();
+const { $sessionFetch } = useNuxtApp();
 const loading = useAuthSession();
 const { user, session, signedIn, status, error, refresh } = await loading;
 if (user !== loading.user || status !== loading.status || error !== loading.error || refresh !== loading.refresh) throw new Error('Different session handles');
@@ -19,6 +20,23 @@ if (false) {
   if (user.value) user.value.name = 'Edited';
   // @ts-expect-error The shared session is read-only.
   session.value = undefined;
+}
+async function update() {
+  const result = await $sessionFetch('/switch', { method: 'POST', headers: { 'x-workspace': 'personal' } });
+  const confirmed: true = result.signedIn;
+  const name: string = result.user.name;
+  // @ts-expect-error The action only returns public user fields.
+  result.user.private;
+  // @ts-expect-error No GET handler for this action.
+  await $sessionFetch('/switch', { method: 'GET' });
+  const post = { method: 'POST', headers: { 'x-workspace': 'personal' } } as const;
+  // @ts-expect-error Options passed by reference must still select the declared method.
+  await $sessionFetch('/identity', post);
+  // @ts-expect-error The generated logout returns 204, not a public session.
+  await $sessionFetch('/api/_unauth/logout', { method: 'POST' });
+  // @ts-expect-error Never send the session to a custom origin.
+  await $sessionFetch('/switch', { method: 'POST', baseURL: 'https://other.invalid' });
+  return name;
 }
 async function profile() {
   const result = await $fetch('/api/_unauth/session');
