@@ -21,6 +21,6 @@ if (access?.decisions) {
 }
 // @ts-expect-error The host event survives emission.
 await server.authz.public(0);
-type Event = Parameters<typeof config.signIn.account>[0];
+type Event = Parameters<typeof config.signIn.account>[0]['event'];
 // @ts-expect-error A downstream consumer still needs an event.
 const invalid: Event = 0;

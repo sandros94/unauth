@@ -91,7 +91,7 @@ describe.each(["sealed", "opaque"])("%s managed sessions", (kind) => {
     const reader = authorization({ permissions: ["report:read"] });
     const authz = publicAuthorization(
       reader,
-      async (_event, { session: bound }) => {
+      async ({ session: bound }) => {
         const current = await bound.read();
         if (!current?.grants) return undefined;
         return { subject: current.user.id, grants: current.grants };
@@ -293,7 +293,11 @@ describe("managed sealed sessions", () => {
     await expect(sessions.sessionReplace(e, previous, { user })).rejects.toMatchObject({
       code: "ERR_SESSION_NONE",
     });
-    expect(beforeReplace).toHaveBeenCalledOnce();
+    expect(beforeReplace).toHaveBeenCalledExactlyOnceWith({
+      event: e,
+      previous,
+      next: expect.objectContaining({ user, id: expect.not.stringMatching(previous.id) }),
+    });
     expect(e.res.headers.getSetCookie()).toHaveLength(0);
   });
 

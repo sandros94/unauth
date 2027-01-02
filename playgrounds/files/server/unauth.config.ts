@@ -6,7 +6,7 @@ export default defineUnauthConfig<{ name: string; member: boolean }>()({
   session: { maxAge: "5m", public: ({ user }) => ({ name: user.name }) },
   authz: {
     catalog,
-    async public(_event, { session, authz }) {
+    async public({ session, authz }) {
       const current = await session.read();
       if (!current) return;
       const { name } = current.user;

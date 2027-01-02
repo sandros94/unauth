@@ -29,7 +29,7 @@ async function setup() {
   );
   const account = vi.fn(() => ({ user, data: { tenant: "private" } }));
   const link = vi.fn();
-  const reauthenticate = vi.fn((_event: WebRequestEvent, _proof: { user: typeof user }) => true);
+  const reauthenticate = vi.fn((_proof: { user: typeof user }) => true);
   const route = providerRoute(provider, {
     name: "employees",
     origin,
@@ -88,7 +88,10 @@ describe("provider operations", () => {
     const callback = await app.start();
     callback.searchParams.set("intent", "link");
     expect((await app.send(callback.href)).status).toBe(302);
-    expect(app.account).toHaveBeenCalledOnce();
+    expect(app.account).toHaveBeenCalledExactlyOnceWith({
+      event: expect.objectContaining({ req: expect.any(Request) }),
+      identity: expect.objectContaining({ provider: "employees", subject: "user-1" }),
+    });
     expect(app.link).not.toHaveBeenCalled();
     expect((await app.current()).id).not.toBe(previous.id);
   });
@@ -103,13 +106,11 @@ describe("provider operations", () => {
     const callback = await app.start("link");
     callback.searchParams.set("intent", "reauthenticate");
     expect((await app.send(callback.href)).status).toBe(302);
-    expect(app.link).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        user,
-        identity: expect.objectContaining({ provider: "employees", subject: "user-1" }),
-      }),
-    );
+    expect(app.link).toHaveBeenCalledWith({
+      event: expect.objectContaining({ req: expect.any(Request) }),
+      user,
+      identity: expect.objectContaining({ provider: "employees", subject: "user-1" }),
+    });
     expect(app.account).not.toHaveBeenCalled();
     expect(app.reauthenticate).not.toHaveBeenCalled();
     expect((await app.current()).id).toBe(previous.id);
@@ -136,7 +137,7 @@ describe("provider operations", () => {
     app.reauthenticate.mockReturnValueOnce(false);
     expect((await app.send((await app.start("reauthenticate")).href)).status).toBe(403);
     expect(await app.current()).toEqual(previous);
-    app.reauthenticate.mockImplementationOnce((_event, proof) => {
+    app.reauthenticate.mockImplementationOnce((proof) => {
       proof.user.id = "another-account";
       return true;
     });
@@ -158,6 +159,33 @@ describe("provider operations", () => {
     expect(await app.current()).toEqual(previous);
     expect(app.reauthenticate).not.toHaveBeenCalled();
     expect(app.account).not.toHaveBeenCalled();
+  });
+
+  it("passes the callback request and proven identity to independent sign-in", async () => {
+    const fake = await createFakeProvider();
+    const onSuccess = vi.fn(() => new Response("signed in"));
+    const route = providerRoute(provider, {
+      name: "employees",
+      origin,
+      key,
+      fetch: fake.fetch,
+      onSuccess,
+    });
+    const start = { req: new Request(`${origin}/auth/employees`), res: { headers: new Headers() } };
+    const redirect = await route(start);
+    const jar = cookieJar();
+    jar.update(start.res.headers);
+    jar.update(redirect.headers);
+    const callback = fake.approve(redirect.headers.get("location")!);
+    const event = {
+      req: new Request(callback, { headers: { cookie: jar.toString() } }),
+      res: { headers: new Headers() },
+    };
+    expect(await (await route(event)).text()).toBe("signed in");
+    expect(onSuccess).toHaveBeenCalledExactlyOnceWith({
+      event,
+      identity: expect.objectContaining({ provider: "employees", subject: "user-1" }),
+    });
   });
 
   it("refuses ambiguous or unsupported starts and provider key mismatches", async () => {

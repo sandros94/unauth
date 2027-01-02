@@ -6,14 +6,14 @@ it("uses Nuxt's event in server callbacks and the generated utilities", () => {
   const config = defineUnauthConfig({
     signIn: {
       providers: { github: true },
-      account(event, identity) {
+      account({ identity, event }) {
         expectTypeOf(event).toEqualTypeOf<RequestEvent>();
         return { user: { login: identity.profile.login, privateId: 1 } };
       },
     },
     session: {
       maxAge: 60,
-      beforeReplace(event) {
+      beforeReplace({ event }) {
         expectTypeOf(event).toEqualTypeOf<RequestEvent>();
       },
       public({ user }) {
@@ -23,7 +23,7 @@ it("uses Nuxt's event in server callbacks and the generated utilities", () => {
     authz: {
       catalog: { permissions: ["draft:read"] },
       resolve: {
-        async subjectWithEvidence(event, { session }) {
+        async subjectWithEvidence({ session, event }) {
           expectTypeOf(event).toEqualTypeOf<RequestEvent>();
           return { subject: (await session.require()).user.privateId, rules: [] };
         },

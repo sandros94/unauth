@@ -30,16 +30,15 @@ export type SessionContext<S> = [S] extends [never]
 /** Each hook supplies only the information the caller has not established. */
 export interface Resolvers<P extends Permission, S = never, E = WebRequestEvent> {
   /** Establish the default subject without selecting evidence. */
-  subject?: (event: E, context: SessionContext<S>) => Awaitable<Subject>;
+  subject?: (context: { event: E } & SessionContext<S>) => Awaitable<Subject>;
   /** Select evidence for an established subject. Never infer a different subject from the event. */
-  evidence?: (
-    event: E,
-    query: Selection<P> & { readonly subject: Subject },
-  ) => Awaitable<Facts & { subject?: never; at?: never }>;
+  evidence?: (context: {
+    event: E;
+    query: Selection<P> & { readonly subject: Subject };
+  }) => Awaitable<Facts & { subject?: never; at?: never }>;
   /** Resolve both together instead of calling subject and evidence in sequence. */
   subjectWithEvidence?: (
-    event: E,
-    query: Selection<P> & SessionContext<S>,
+    context: { event: E; query: Selection<P> } & SessionContext<S>,
   ) => Awaitable<Facts & { subject: Subject; at?: never }>;
 }
 
@@ -143,7 +142,7 @@ export function requestAuthorization(
 
   async function current(event: WebRequestEvent) {
     if (!subject) invalid("Configure authz.resolve.subject to resolve a subject alone.");
-    const id = await subject(event, sessionContext(event, session));
+    const id = await subject({ event, ...sessionContext(event, session) });
     subjectKey(id);
     return id;
   }
@@ -167,9 +166,10 @@ export function requestAuthorization(
       let facts: Facts;
       let selected: Subject;
       if (!explicit && subjectWithEvidence) {
-        const result = await subjectWithEvidence(event, {
+        const result = await subjectWithEvidence({
+          event,
           ...sessionContext(event, session),
-          ...query,
+          query: { ...query },
         });
         if (!isRecord(result) || "at" in result)
           invalid("Return the subject and evidence without replacing the evaluation instant.");
@@ -179,7 +179,7 @@ export function requestAuthorization(
         if (!evidence)
           invalid("Configure an evidence resolver before asking a permission question.");
         selected = explicit?.subject ?? (await current(event));
-        const result = await evidence(event, { ...query, subject: selected });
+        const result = await evidence({ event, query: { ...query, subject: selected } });
         if (!isRecord(result) || "subject" in result || "at" in result)
           invalid("Return evidence without replacing the subject or evaluation instant.");
         facts = result;

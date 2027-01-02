@@ -44,8 +44,11 @@ describe("request authorization", () => {
     expect(await access.can("draft:read")).toBe(false);
     expect(subject).not.toHaveBeenCalled();
     expect(await access.subject()).toBe("guest");
-    expect(subject).toHaveBeenCalledOnce();
-    expect(subjectWithEvidence).toHaveBeenCalledOnce();
+    expect(subject).toHaveBeenCalledExactlyOnceWith({ event: e });
+    expect(subjectWithEvidence).toHaveBeenCalledExactlyOnceWith({
+      event: e,
+      query: { question: expect.any(Object), at: expect.any(Number) },
+    });
     expect(evidence).toHaveBeenCalledOnce();
     // @ts-expect-error Supplying an invalid subject must not select the default actor.
     expect(() => authz.for(e, { subject: undefined })).toThrow(
@@ -119,7 +122,7 @@ describe("request authorization", () => {
 
   it("uses one subject snapshot for the cache key and the evidence lookup", async () => {
     const authz = requestAuthorization(catalog, {
-      evidence(_, { subject }) {
+      evidence({ query: { subject } }) {
         return { rules: subject === 0 ? [row] : [] };
       },
     });
@@ -142,7 +145,7 @@ describe("request authorization", () => {
     expect(incoming.values).not.toContain("editor");
     const selected: EvidenceQuery[] = [];
     const authz = requestAuthorization(catalog, {
-      evidence(_, query) {
+      evidence({ query }) {
         selected.push(query);
         return { rules: [{ ...row, value: "editor" }] };
       },
@@ -167,7 +170,7 @@ describe("request authorization", () => {
         calls.push("subject");
         return 0;
       },
-      evidence(_, q) {
+      evidence({ query: q }) {
         calls.push("evidence");
         expect(q.subject).toBe(0);
         expect(q.target).toBe(target);
@@ -209,8 +212,10 @@ describe("request authorization", () => {
     try {
       const times: number[] = [];
       const authz = requestAuthorization(catalog, {
-        subjectWithEvidence(_, q) {
-          times.push(q.at);
+        subjectWithEvidence({ query }) {
+          times.push(query.at);
+          // Changing the hook's copy must not change the instant used to evaluate the result.
+          Object.assign(query, { at: 2 });
           now = 2000;
           return { subject: 0, rules: [{ ...row, expiresAt: 2 }] };
         },
@@ -307,9 +312,11 @@ describe("request authorization", () => {
       authz: {
         catalog,
         resolve: {
-          evidence(_, query) {
+          evidence(context) {
             // @ts-expect-error Explicit checks do not borrow the default session.
-            expect(query.session).toBeUndefined();
+            expect(context.session).toBeUndefined();
+            expect(context.query).not.toHaveProperty("event");
+            expect(context.event.req).toBeInstanceOf(Request);
             return { rules: [row] };
           },
         },
@@ -347,7 +354,7 @@ describe("request authorization", () => {
     const config = defineUnauthConfig({
       signIn: {
         providers: { github: true },
-        account(_, identity) {
+        account({ identity }) {
           return { user: { login: identity.profile.login } };
         },
       },
@@ -355,12 +362,12 @@ describe("request authorization", () => {
       authz: {
         catalog: { permissions: ["draft:read"] },
         resolve: {
-          async subject(_, { session }) {
+          async subject({ session }) {
             const { user } = await session.require();
             expectTypeOf(user.login).toEqualTypeOf<string>();
             return user.login;
           },
-          evidence(_, query) {
+          evidence({ query }) {
             expectTypeOf(query).toExtend<EvidenceQuery>();
             expectTypeOf(query.question.input).toEqualTypeOf<
               "draft:read" | readonly "draft:read"[]
@@ -379,7 +386,9 @@ describe("request authorization", () => {
       authz: {
         catalog,
         resolve: {
-          async subjectWithEvidence(_, { session }) {
+          async subjectWithEvidence({ session, query }) {
+            // @ts-expect-error The joint resolver supplies the subject.
+            expect(query.subject).toBeUndefined();
             const current = await session.read();
             expectTypeOf(current?.user).toEqualTypeOf<number | undefined>();
             return { subject: 0, rules: [] };
@@ -393,7 +402,7 @@ describe("request authorization", () => {
       authz: {
         catalog,
         resolve: {
-          subject(_, ctx) {
+          subject(ctx) {
             // @ts-expect-error Create-only owners cannot read a session.
             expect(ctx.session).toBeUndefined();
             return 0;

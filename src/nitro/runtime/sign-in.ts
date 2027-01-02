@@ -28,9 +28,9 @@ interface AccountFlow<E, U, D, P> {
       contents: SessionContents<U, D>,
     ): Promise<unknown>;
   };
-  account(event: E, identity: ProvenIdentity<P>): Awaitable<SessionContents<U, D>>;
-  link?(event: E, proof: { user: U; identity: ProvenIdentity<P> }): Awaitable<void | boolean>;
-  reauthenticate?(event: E, proof: { user: U; identity: ProvenIdentity<P> }): Awaitable<boolean>;
+  account(context: { identity: ProvenIdentity<P>; event: E }): Awaitable<SessionContents<U, D>>;
+  link?(context: { user: U; identity: ProvenIdentity<P>; event: E }): Awaitable<void | boolean>;
+  reauthenticate?(context: { user: U; identity: ProvenIdentity<P>; event: E }): Awaitable<boolean>;
   onSuccess?: never;
 }
 
@@ -42,7 +42,7 @@ type RouteOptions<E extends WebRequestEvent, U, D, P> = Pick<
   origin: string;
 } & (
     | AccountFlow<E, U, D, P>
-    | { onSuccess(event: E, identity: ProvenIdentity<P>): Awaitable<Response | void> }
+    | { onSuccess(context: { identity: ProvenIdentity<P>; event: E }): Awaitable<Response | void> }
   );
 
 /** A normal sign-in never infers linking from session presence. Only the sealed start selects a bound operation. */
@@ -94,8 +94,8 @@ export function providerRoute<E extends WebRequestEvent, U, D, P>(
     },
     async onSuccess(event, { identity, memo }) {
       if (!memo) {
-        if (options.onSuccess) return options.onSuccess(event, identity);
-        const contents = await options.account(event, identity);
+        if (options.onSuccess) return options.onSuccess({ identity, event });
+        const contents = await options.account({ identity, event });
         await options.sessions.sessionCreate(event, contents);
         return undefined;
       }
@@ -104,12 +104,11 @@ export function providerRoute<E extends WebRequestEvent, U, D, P>(
         throw invalid("unavailable");
       const { id, user } = await current(event);
       if (memo.id !== id) throw refused(operation, "changed");
-      const proof = { user: structuredClone(user), identity };
+      const proof = { user: structuredClone(user), identity, event };
       if (operation === "link") {
-        if ((await flow.link?.(event, proof)) === false) throw refused(operation, "refused");
+        if ((await flow.link?.(proof)) === false) throw refused(operation, "refused");
       } else {
-        if ((await flow.reauthenticate?.(event, proof)) !== true)
-          throw refused(operation, "refused");
+        if ((await flow.reauthenticate?.(proof)) !== true) throw refused(operation, "refused");
         if (!flow.sessions.sessionReplace) throw invalid("unavailable");
         await flow.sessions.sessionReplace(event, { id }, { user });
       }

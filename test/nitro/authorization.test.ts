@@ -109,7 +109,7 @@ describe("Nitro catalog", () => {
     const managed = defineUnauthConfig({
       signIn: {
         providers: { github: true },
-        account(_event, identity) {
+        account({ identity }) {
           return { user: { login: identity.profile.login } };
         },
       },

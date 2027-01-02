@@ -37,10 +37,11 @@ export interface SessionLifetime {
 export interface SealedOptions<E, U, D> extends SessionLifetime {
   store?: never;
   /** Called after preparing a successor, before setting its cookie. Throw to refuse. */
-  beforeReplace?: (
-    event: E,
-    change: { previous: AuthSession<U, D>; next: AuthSession<U, D> },
-  ) => void | Promise<void>;
+  beforeReplace?: (change: {
+    previous: AuthSession<U, D>;
+    next: AuthSession<U, D>;
+    event: E;
+  }) => void | Promise<void>;
 }
 
 export interface OpaqueOptions<E, U, D> extends SessionLifetime {
