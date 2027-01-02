@@ -111,7 +111,7 @@ describe("server configuration", () => {
     const config = define({
       signIn: {
         providers: { github: true },
-        account(_event, identity) {
+        account({ identity }) {
           expectTypeOf(identity.profile.login).toEqualTypeOf<string>();
           return { user: { id: identity.subject }, data: { source: identity.provider } };
         },

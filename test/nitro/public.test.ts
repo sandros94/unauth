@@ -20,7 +20,7 @@ it("exposes the configured reader and only the owner's supported reads", () => {
     session: { external: { read: () => ({ user: { name: "A" }, actor: 0 }) } },
     authz: {
       catalog,
-      async public(e, { authz, session }) {
+      async public({ event: e, authz, session }) {
         const current = await session.require();
         expectTypeOf(current.actor).toEqualTypeOf<number>();
         // @ts-expect-error No resolver is configured.
@@ -50,7 +50,7 @@ it("exposes the configured reader and only the owner's supported reads", () => {
     session: { external: { create() {} } },
     authz: {
       catalog,
-      async public(_event, ctx) {
+      async public(ctx) {
         // @ts-expect-error A write-only owner provides no session to read.
         await ctx.session.read();
         return { decisions: [] };
@@ -84,10 +84,12 @@ it("uses existing request work and never publishes a direct witness or session f
   };
   const app = publicAuthorization(
     authz,
-    async (e, context) => {
+    async (context) => {
       expect(Object.keys(context.session)).toEqual(["read", "require"]);
       expect(context.authz).toBe(authz);
-      const answer = await context.authz.for(e, { subject: 0 }).could(admin.permission, target);
+      const answer = await context.authz
+        .for(context.event, { subject: 0 })
+        .could(admin.permission, target);
       const decision = { permission: admin.permission, place: target.key, ...answer };
       return { subject: 0, decisions: [decision], token: "private" };
     },
@@ -129,7 +131,7 @@ it("transports scheduled and nested facts without exposing application claims or
     toJSON: () => "private",
     b: issued.b.map((layer) => ({ ...layer, notes: "private" })),
   };
-  const app = publicAuthorization(reader, (_event, context) => {
+  const app = publicAuthorization(reader, (context) => {
     expect(context).not.toHaveProperty("session");
     return { subject, grants, decisions: [admin] };
   });

@@ -1,5 +1,4 @@
 import { createError, defineHandler } from "nuxt/server";
-import { sessionCreate } from "#unauth/server";
 import { PEOPLE } from "#shared/people";
 import { readForm, requireText } from "../utils/http";
 

@@ -68,7 +68,7 @@ interface SignIn<P> {
 type Awaitable<T> = T | Promise<T>;
 
 export interface IndependentSignIn<P, E = WebRequestEvent> extends SignIn<P> {
-  onSuccess(event: E, identity: Identity<NoInfer<P>>): Awaitable<Response | void>;
+  onSuccess(context: { identity: Identity<NoInfer<P>>; event: E }): Awaitable<Response | void>;
   account?: never;
   link?: never;
   reauthenticate?: never;
@@ -81,19 +81,21 @@ export interface AccountSignIn<
   C extends CatalogData = never,
   E = WebRequestEvent,
 > extends SignIn<P> {
-  /** With a catalog, use the third argument's `authz` to issue grants before session creation. */
+  /** With a catalog, use `authz` to issue grants before session creation. */
   account(
-    event: E,
-    identity: Identity<NoInfer<P>>,
-    ...context: [C] extends [never] ? [] : [context: { authz: Authorization<NoInfer<C>> }]
+    context: { identity: Identity<NoInfer<P>>; event: E } & ([C] extends [never]
+      ? unknown
+      : { authz: Authorization<NoInfer<C>> }),
   ): Awaitable<SessionContents<U, D>>;
-  link?(
-    event: E,
-    proof: { user: NoInfer<U>; identity: Identity<NoInfer<P>> },
-  ): Awaitable<boolean | void>;
-  reauthenticate?(
-    event: E,
-    proof: { user: NoInfer<U>; identity: Identity<NoInfer<P>> },
-  ): Awaitable<boolean>;
+  link?(context: {
+    user: NoInfer<U>;
+    identity: Identity<NoInfer<P>>;
+    event: E;
+  }): Awaitable<boolean | void>;
+  reauthenticate?(context: {
+    user: NoInfer<U>;
+    identity: Identity<NoInfer<P>>;
+    event: E;
+  }): Awaitable<boolean>;
   onSuccess?: never;
 }

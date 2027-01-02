@@ -1,5 +1,3 @@
-import { defineUnauthConfig } from "unauth/nuxt/config";
-
 export default defineUnauthConfig({
   authz: {
     catalog: {

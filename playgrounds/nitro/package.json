@@ -10,6 +10,7 @@
     "start": "node .output/server/index.mjs"
   },
   "dependencies": {
+    "argon2": "catalog:",
     "db0": "^0.4.2",
     "nitro": "catalog:",
     "unauth": "workspace:*",

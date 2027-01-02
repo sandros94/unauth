@@ -13,12 +13,15 @@
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.14",
+    "@noble/hashes": "^2.5.1",
+    "@phc/format": "^1.0.0",
     "nitro": "catalog:",
     "nuxt": "catalog:",
     "unauth": "workspace:*",
     "vue": "catalog:"
   },
   "devDependencies": {
+    "@types/phc__format": "^1.0.1",
     "rolldown": "catalog:",
     "typescript": "npm:typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2",
     "vue-tsc": "catalog:"

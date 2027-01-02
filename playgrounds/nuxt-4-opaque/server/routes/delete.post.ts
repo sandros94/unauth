@@ -1,4 +1,3 @@
-import { sessionRequire } from "#unauth/server";
 import { useAuthSession } from "../utils/session";
 
 export default defineTransactionalHandler(async (event) => {

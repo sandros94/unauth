@@ -18,8 +18,7 @@ export type PublicAccess<P extends Permission = Permission> = { subject?: Subjec
 );
 
 export type AccessProjection<E, A, S, P extends Permission> = (
-  event: E,
-  context: { authz: A } & SessionContext<S>,
+  context: { event: E; authz: A } & SessionContext<S>,
 ) => PublicAccess<P> | undefined | Promise<PublicAccess<P> | undefined>;
 
 type ReaderName<A> = A extends DecisionReader<infer P> ? P : never;
@@ -43,7 +42,7 @@ export function publicAuthorization(
   return {
     ...authz,
     async public(event: WebRequestEvent) {
-      const view = await project(event, { authz, ...sessionContext(event, session) });
+      const view = await project({ event, authz, ...sessionContext(event, session) });
       if (view === undefined) return undefined;
       if (!isRecord(view)) invalid("Return grants, decisions or undefined from authz.public.");
       const { subject, grants, decisions } = view;

@@ -11,6 +11,7 @@
     "test:access": "nuxt build --preset node-middleware && node test/access.mjs"
   },
   "dependencies": {
+    "argon2": "catalog:",
     "nitro": "catalog:",
     "nuxt": "catalog:",
     "unauth": "workspace:*",

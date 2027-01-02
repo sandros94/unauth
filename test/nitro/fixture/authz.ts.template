@@ -6,7 +6,7 @@ export default defineUnauthConfig({
       permissions: ["draft:read", "draft:share"],
       places: { "/": ["draft"] },
     },
-    public(_event, context) {
+    public(context) {
       // @ts-expect-error A catalog does not provide a session.
       if (false) context.session.read();
       const subject = 0;

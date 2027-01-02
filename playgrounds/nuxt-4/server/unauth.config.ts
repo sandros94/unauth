@@ -1,17 +1,15 @@
-import { defineUnauthConfig } from "unauth/nuxt/config";
-
 import { findOrCreateUser, linkIdentity } from "./utils/accounts";
 import { BLOG_CATALOG, readBlogEvidence } from "./utils/blog";
 
 export default defineUnauthConfig({
   signIn: {
     providers: { github: true },
-    async account(_event, identity, { authz }) {
+    async account({ identity, authz }) {
       const { id } = await findOrCreateUser(identity);
       const grants = authz.issue(await readBlogEvidence(id));
       return { user: { id, name: identity.profile.login }, grants };
     },
-    link(_event, { user, identity }) {
+    link({ user, identity }) {
       return linkIdentity(user.id, identity);
     },
   },
@@ -24,7 +22,7 @@ export default defineUnauthConfig({
   },
   authz: {
     catalog: BLOG_CATALOG,
-    async public(_event, { session, authz }) {
+    async public({ session, authz }) {
       const current = await session.read();
       if (!current?.grants) return;
 

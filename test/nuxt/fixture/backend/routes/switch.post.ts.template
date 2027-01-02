@@ -1,0 +1,15 @@
+import { createError, defineHandler } from 'nuxt/server';
+import { authz, session } from '#unauth/server';
+
+export default defineHandler(async event => {
+  event.res.headers.set('cache-control', 'no-store');
+  const { user, data } = await session.require(event);
+  if (!data) throw new Error('Missing workspace data');
+  const workspace = event.req.headers.get('x-workspace');
+  if (workspace !== 'personal') throw createError({ status: 403 });
+
+  const grants = authz.issue({ subject: user.id, rules: [] }, 'draft:read');
+  await session.update(event, { data: { ...data, padding: workspace }, grants });
+  event.res.headers.append('set-cookie', 'unrelated=value; Path=/');
+  return { signedIn: true, user: { name: user.name }, access: await authz.public(event) } as const;
+});

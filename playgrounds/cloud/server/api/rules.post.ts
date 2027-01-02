@@ -1,5 +1,4 @@
 import { defineHandler } from "nuxt/server";
-import { isUnauthError } from "unauth/error";
 import { validateRule } from "unauth/z";
 import { db, GROUPS } from "../db";
 import { PEOPLE } from "#shared/people";

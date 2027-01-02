@@ -53,8 +53,15 @@ try {
     403,
     "https://elsewhere.invalid",
   );
-  const alice = await login("alice");
-  const view = (await call("/api/_unauth/session", alice)).data;
+  deployment?.calls.splice(0);
+  const { cookie: alice, data: view } = await call("/api/login", null, {
+    name: "alice",
+    password: "pw",
+  });
+  if (deployment) assert.deepEqual(deployment.calls, ["sql", "sql"]);
+  assert.equal(view.signedIn, true);
+  assert.deepEqual(view.user, { name: "alice" });
+  assert.deepEqual(view, (await call("/api/_unauth/session", alice)).data);
   assert.deepEqual(view.access.grants.k, ["profile:read"]);
   assert.ok(view.access.decisions.find((d) => d.permission === "member:manage").allowed);
   assert.equal((await call("/api/profile", alice)).data.source, "session");

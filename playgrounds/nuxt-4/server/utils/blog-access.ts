@@ -1,7 +1,7 @@
 import { createError, getQuery } from "nuxt/server";
 import type { RequestEvent } from "nuxt/server";
 
-import { authz, sessionRequire } from "#unauth/server";
+import { authz } from "#unauth/server";
 
 const PAGE_SIZE = 20;
 

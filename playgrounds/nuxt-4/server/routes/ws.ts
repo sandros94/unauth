@@ -1,6 +1,5 @@
 import { defineWebSocketHandler } from "h3";
 import { useRuntimeConfig } from "nuxt/server";
-import { sessionRead } from "#unauth/server";
 
 export default defineWebSocketHandler({
   async upgrade(request) {

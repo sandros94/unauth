@@ -1,7 +1,7 @@
 import { type H3Event, HTTPError } from "nitro";
 import { assertBodySize, readBody } from "nitro/h3";
 import { useDatabase } from "nitro/database";
-import { argon2Hash, argon2NeedsRehash, argon2Verify } from "unauth/argon2";
+import { hash as hashPassword, needsRehash, verify } from "argon2";
 
 export interface AccountIdentity {
   provider: string;
@@ -39,7 +39,7 @@ export async function registerPassword(
   if ((await ownerOf(identity)) !== undefined) {
     throw new HTTPError({ status: 409, message: "This user is already registered" });
   }
-  const passwordHash = await argon2Hash(password);
+  const passwordHash = await hashPassword(password);
   const user = await createUser(identity);
   await storePasswordHash(user.id, passwordHash);
   return user;
@@ -55,12 +55,14 @@ export async function verifyPassword(
   }>`SELECT credentials.user_id, credentials.password_hash FROM identities JOIN credentials ON credentials.user_id = identities.user_id WHERE identities.provider = 'password' AND identities.subject = ${username}`;
   const credential = rows[0];
   if (credential === undefined) {
-    await argon2Verify(dummyHash, password);
+    await verify(dummyHash, password);
     return undefined;
   }
-  if (!(await argon2Verify(credential.password_hash, password))) return undefined;
-  if (argon2NeedsRehash(credential.password_hash)) {
-    await storePasswordHash(credential.user_id, await argon2Hash(password));
+  if (!(await verify(credential.password_hash, password))) return undefined;
+
+  if (needsRehash(credential.password_hash)) {
+    const passwordHash = await hashPassword(password);
+    await db.sql`UPDATE credentials SET password_hash = ${passwordHash}, updated_at = ${Date.now()} WHERE user_id = ${credential.user_id} AND password_hash = ${credential.password_hash}`;
   }
   return { id: credential.user_id };
 }
@@ -120,7 +122,7 @@ export function useAccounts(): ReturnType<typeof setUp> {
 async function setUp() {
   const db = useDatabase();
   const [hash] = await Promise.all([
-    argon2Hash(crypto.randomUUID()),
+    hashPassword(crypto.randomUUID()),
     db.exec(`
       CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS notes (

@@ -1,4 +1,3 @@
-import { defineUnauthConfig } from "unauth/nuxt/config";
 import { BLOG } from "./blog";
 import { findOrCreateUser, linkIdentity } from "./utils/accounts";
 import { useAuthSession } from "./utils/session";
@@ -13,11 +12,11 @@ export default defineUnauthConfig({
   authz: { catalog: BLOG },
   signIn: {
     providers: { github: true },
-    async account(event, identity): Promise<{ user: SessionAccount }> {
+    async account({ identity, event }): Promise<{ user: SessionAccount }> {
       const { id } = await findOrCreateUser(event, identity);
       return { user: { id, name: identity.profile.login } };
     },
-    async link(event, { user, identity }) {
+    async link({ user, identity, event }) {
       // The provider route already checked this handle against the sealed start.
       const { id } = await useAuthSession(event).record;
       return withTransaction(event, async () => {

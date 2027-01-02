@@ -70,9 +70,31 @@ export function localRequest(request: unknown, options: Destination, appBase = "
 export function requireLocalRequest(request: unknown, options: Destination, appBase = "/"): void {
   if (!localRequest(request, options, appBase))
     throw configError(
-      "Use sessionCookies only with a trusted local path, the default base URL and no automatic redirects.",
+      "Use a trusted local path, the default base URL and no automatic redirects for session requests.",
       { prefix: "[unauth/nuxt]" },
     );
+}
+
+/** Validate the destination before a request-bound fetcher can forward browser credentials. */
+export function sessionFetchHeaders(
+  route: string,
+  baseURL: string,
+  headers?: HeadersInit,
+  deferred = false,
+): Headers {
+  requireLocalRequest(route, { baseURL }, baseURL);
+  if (deferred)
+    throw configError("Call $sessionFetch in a private render or after hydration.", {
+      prefix: "[unauth/nuxt]",
+    });
+
+  const request = new Headers(headers);
+  if (request.has("cookie"))
+    throw configError("Let $sessionFetch supply the Cookie header for the current request.", {
+      prefix: "[unauth/nuxt]",
+    });
+
+  return request;
 }
 
 // unjwt reserves only the primary name and canonical chunk numbers 1 through 16.

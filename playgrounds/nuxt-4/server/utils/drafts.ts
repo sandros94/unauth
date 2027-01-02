@@ -1,7 +1,6 @@
 import { type RequestEvent, createError, getRouterParam } from "nuxt/server";
 import { defineCatalog, read } from "unauth/z";
 import type { Rule } from "unauth/z";
-import { sessionRequire } from "#unauth/server";
 
 // A blog role never applies to a private draft, even for an administrator.
 const authz = read(

@@ -2,18 +2,9 @@
 import { ADMIN, ROLES, SHARES } from "#shared/catalog";
 
 useHead({ title: "Files · Acme", htmlAttrs: { lang: "en" } });
-const session = await useAuthSession();
-const shared = useAuthz();
-const login = async () =>
-  $fetch("/api/login", {
-    method: "POST",
-    body: { name: username.value, password: password.value },
-    retry: 0,
-  });
-const signedIn = shallowRef<Awaited<ReturnType<typeof login>>>();
-const local = useAuthz(() => signedIn.value?.access);
-const account = computed(() => (signedIn.value ? local : shared));
-const user = computed(() => (signedIn.value?.signedIn ? signedIn.value.user : session.user.value));
+const { $sessionFetch } = useNuxtApp();
+const { user, error: sessionError, clear, refresh } = await useAuthSession();
+const account = useAuthz();
 const username = ref("");
 const password = ref("");
 const busy = ref(false);
@@ -23,7 +14,7 @@ const billing = useCheckedFetch("/api/billing", {
   immediate: false,
   watch: false,
   retry: 0,
-  access: () => account.value.can("billing:read", { place: ADMIN }),
+  access: () => account.can("billing:read", { place: ADMIN }),
 });
 const { data: invoice } = billing;
 
@@ -72,8 +63,7 @@ async function run(action: () => Promise<void>, savingFile = false) {
     const status = (error as { statusCode?: number }).statusCode;
     if (status === 401) {
       clearPage();
-      signedIn.value = undefined;
-      session.clear();
+      clear();
       failure.value = "Sign in again. Check your name and password.";
     } else if (status === 403 || status === 404) {
       clearPage();
@@ -91,10 +81,11 @@ async function run(action: () => Promise<void>, savingFile = false) {
 
 function signIn() {
   void run(async () => {
-    const result = await login();
+    await $sessionFetch("/api/login", {
+      method: "POST",
+      body: { name: username.value, password: password.value },
+    });
     clearPage();
-    session.clear();
-    signedIn.value = result;
     password.value = "";
   });
 }
@@ -103,8 +94,7 @@ function signOut() {
   void run(async () => {
     await $fetch("/api/_unauth/logout", { method: "POST", retry: 0 });
     clearPage();
-    session.clear();
-    signedIn.value = undefined;
+    clear();
     username.value = "";
   });
 }
@@ -378,9 +368,9 @@ function admin(action: string, name: string, details?: { team?: string; role?: s
           </button>
         </section>
       </template>
-      <template v-else-if="session.error.value"
+      <template v-else-if="sessionError"
         ><p>Couldn’t check your session.</p>
-        <button @click="session.refresh()">Retry session check</button></template
+        <button @click="refresh()">Retry session check</button></template
       >
       <form v-else @submit.prevent="signIn">
         <label

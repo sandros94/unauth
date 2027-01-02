@@ -6,6 +6,7 @@ import {
   addImports,
   addPluginTemplate,
   addServerHandler,
+  addServerImports,
   addServerPlugin,
   addServerTemplate,
   addTemplate,
@@ -22,6 +23,7 @@ import { declarations, installServer, serverFiles } from "../nitro/_internal/ser
 import { addons, composable, plugin } from "./_internal/access.ts";
 import { staticCatalog } from "./_internal/catalog.ts";
 import { cookies, renderSession, sessionComposable } from "./_internal/session.ts";
+import { sessionFetch } from "./_internal/session-fetch.ts";
 import { endpointHandler, sessionEndpoints, type EndpointOptions } from "./_internal/endpoints.ts";
 
 const host = `import { createError, deriveSecret } from 'nuxt/server'
@@ -103,6 +105,11 @@ const unauth: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
         getContents: () => sessionComposable(routes.session?.path, authz === "all"),
       });
       addImports({ from: session.dst, name: "useAuthSession" });
+      addPluginTemplate({
+        filename: "unauth/session-fetch.ts",
+        write: true,
+        getContents: () => sessionFetch,
+      });
     }
 
     let published: string | undefined;
@@ -140,6 +147,8 @@ const unauth: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
     } else nuxt.options.watch.push(file);
 
     const files = serverFiles(file, plan, host, published);
+    if (nuxt.options.nitro.imports !== false) installServerImports(files.names, version);
+
     if (plan.signIn) {
       // The app's generated runtime types describe the result, not these initial defaults.
       const runtime: Record<string, unknown> = nuxt.options.runtimeConfig;
@@ -201,6 +210,32 @@ const unauth: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
   },
 });
 export default unauth;
+
+function installServerImports(names: string[], version: 2 | 3) {
+  const core = [
+    { name: "defineUnauthConfig", from: "unauth/nuxt/config" },
+    { name: "isUnauthError", from: "unauth/error" },
+  ];
+
+  // Nitro 2 strips .mjs from resolved paths, so TypeScript misses the adjacent .d.mts.
+  // Give its declarations a .ts source without changing the runtime imports.
+  const typeFrom =
+    version === 2
+      ? addTemplate({
+          filename: "unauth/server/imports.ts",
+          write: true,
+          getContents: () =>
+            core.map(({ name, from }) => `export { ${name} } from '${from}'`).join("\n"),
+        }).dst
+      : undefined;
+
+  addServerImports([
+    ...core.map((entry) => ({ ...entry, typeFrom })),
+    ...names
+      .filter((name) => /^session[A-Z]/.test(name))
+      .map((name) => ({ name, from: "#unauth/server" })),
+  ]);
+}
 
 function installEndpoints(
   nuxt: Nuxt,

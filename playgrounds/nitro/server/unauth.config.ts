@@ -6,11 +6,11 @@ import { notebookCatalog, openNotebook } from "./utils/session.ts";
 export default defineUnauthConfig({
   signIn: {
     providers: { github: true },
-    async account(_event, identity, { authz }) {
+    async account({ identity, authz }) {
       const { id } = await findOrCreateUser(identity);
       return openNotebook(authz, { id, name: identity.profile.login }, "personal");
     },
-    link(_event, { user, identity }) {
+    link({ user, identity }) {
       return linkIdentity(user.id, identity);
     },
   },
@@ -24,7 +24,7 @@ export default defineUnauthConfig({
   authz: {
     catalog: notebookCatalog,
     resolve: {
-      async subjectWithEvidence(_event, { session }) {
+      async subjectWithEvidence({ session }) {
         const { user, grants } = await session.require();
         if (!grants) throw new Error("Missing notebook grants.");
         return { subject: user.id, grants };

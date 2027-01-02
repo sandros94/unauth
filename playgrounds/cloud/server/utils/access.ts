@@ -1,6 +1,5 @@
 import { createError, type RequestEvent } from "nuxt/server";
 import { defineCatalog, read, type PlaceKey, type Rule } from "unauth/z";
-import { sessionRead } from "#unauth/server";
 import { db } from "../db";
 import type { seedResources } from "../db/seed";
 import { forbidden, preventCaching } from "./http";

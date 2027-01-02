@@ -43,7 +43,7 @@ function providerModule(
   const key = JSON.stringify(name);
   // The config defines #unauth/server. Importing it back into the config would form a cycle.
   const resolveAccount = options.authz
-    ? "(event, identity) => signIn.account(event, identity, { authz: server.authz })"
+    ? "context => signIn.account({ ...context, authz: server.authz })"
     : "signIn.account";
   return `import config from ${JSON.stringify(file)}
 import { defineHandler, key, useRuntimeConfig } from '#unauth/host'

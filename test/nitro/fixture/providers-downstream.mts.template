@@ -5,7 +5,7 @@ import { requireAccount } from './types/consumer.mjs';
 declare const event: H3Event;
 const current = await requireAccount(event);
 const name: string = current.user.name;
-type Context = Parameters<typeof config.signIn.account>[2];
+type Context = Parameters<typeof config.signIn.account>[0];
 declare const context: Context;
 const evidence = { subject: current.user.id, rules: [] };
 context.authz.issue(evidence, 'profile:read');

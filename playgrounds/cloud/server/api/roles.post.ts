@@ -1,5 +1,4 @@
 import { defineHandler } from "nuxt/server";
-import { isUnauthError } from "unauth/error";
 import { db } from "../db";
 import { createCatalog, PRESETS, withPolicy } from "../utils/access";
 import { invalidInput, readForm, requireText } from "../utils/http";

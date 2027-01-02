@@ -84,7 +84,7 @@ export function sealedSessions<E extends WebRequestEvent, U, D>(
               if (previous) {
                 checkLive(previous);
                 if (replace && config.beforeReplace) {
-                  await config.beforeReplace(event, { previous: structuredClone(previous), next });
+                  await config.beforeReplace({ previous: structuredClone(previous), next, event });
                   checkLive(previous);
                 }
               }

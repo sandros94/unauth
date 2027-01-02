@@ -1,6 +1,6 @@
 import { createError, defineHandler } from "nuxt/server";
 
-import { authz, sessionRequire } from "#unauth/server";
+import { authz } from "#unauth/server";
 
 export default defineHandler(async (event) => {
   privateResponse(event);

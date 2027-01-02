@@ -91,16 +91,14 @@
     "./error": {
       "types": "./dist/error.d.mts",
       "default": "./dist/error.mjs"
-    },
-    "./argon2": {
-      "types": "./dist/argon2.d.mts",
-      "default": "./dist/argon2.mjs"
     }
   },
   "scripts": {
     "build": "obuild",
     "stub": "obuild --stub",
     "dev": "pnpm --dir playgrounds/h3 dev",
+    "dev:docs": "pnpm --filter unauth-docs dev",
+    "docs:build": "pnpm --filter unauth-docs build",
     "dev:nuxt": "pnpm --dir playgrounds/nuxt-4 dev",
     "dev:nuxt-opaque": "pnpm --dir playgrounds/nuxt-4-opaque dev",
     "dev:nitro": "pnpm --dir playgrounds/nitro dev",

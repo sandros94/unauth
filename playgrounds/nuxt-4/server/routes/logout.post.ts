@@ -1,5 +1,4 @@
 import { createError, defineEventHandler } from "nuxt/server";
-import { sessionClear } from "#unauth/server";
 
 export default defineEventHandler(async (event) => {
   event.res.headers.set("cache-control", "no-store");

@@ -1,5 +1,5 @@
 import { PGlite } from "@electric-sql/pglite";
-import { argon2Hash } from "unauth/argon2";
+import { hashPassword } from "../password.ts";
 import { schema } from "./schema.ts";
 
 export async function createLocalDatabase() {
@@ -8,7 +8,7 @@ export async function createLocalDatabase() {
   await db.query(
     `INSERT INTO people(name,member,password_hash)
     SELECT name,name<>'erin',$1 FROM unnest(ARRAY['alice','bob','carol','dave','erin','frank','grace','henry','irene','judy']) AS name`,
-    [await argon2Hash("pw")],
+    [hashPassword("pw")],
   );
   await db.exec(`
     INSERT INTO teams VALUES ('staff'),('finance'),('design'),('hr');

@@ -49,7 +49,6 @@ export default defineBuildConfig({
         "./src/z/digest.ts",
         "./src/dpop.ts",
         "./src/error.ts",
-        "./src/argon2.ts",
         ...PROVIDERS.map((id) => `./src/n/providers/${id}.ts`),
       ],
       rolldown: { platform: "neutral" },

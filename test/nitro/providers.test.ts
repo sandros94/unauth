@@ -19,7 +19,7 @@ describe("Nitro provider configuration", () => {
     const config = defineUnauthConfig({
       signIn: {
         providers: { github: true, google: { scopes: ["openid"] }, company },
-        account(event, identity) {
+        account({ identity, event }) {
           expectTypeOf(event).toEqualTypeOf<H3Event>();
           expectTypeOf(identity.provider).toEqualTypeOf<"github" | "google" | "company">();
           if (identity.provider === "github")
@@ -33,12 +33,12 @@ describe("Nitro provider configuration", () => {
             data: { source: identity.provider },
           };
         },
-        link(event, { identity, user }) {
+        link({ identity, user, event }) {
           expectTypeOf(event).toEqualTypeOf<H3Event>();
           expectTypeOf(user.name).toEqualTypeOf<string>();
           expectTypeOf(identity.provider).toEqualTypeOf<"github" | "google" | "company">();
         },
-        reauthenticate(_event, { identity, user }) {
+        reauthenticate({ identity, user }) {
           return user.id === identity.subject;
         },
       },
@@ -51,7 +51,9 @@ describe("Nitro provider configuration", () => {
     });
     type Session = Awaited<ReturnType<ServerFor<typeof config>["sessionRequire"]>>;
     expectTypeOf<Session["user"]>().toEqualTypeOf<{ id: string; name: string }>();
-    expectTypeOf<Parameters<typeof config.signIn.account>["length"]>().toEqualTypeOf<2>();
+    type Account = Parameters<typeof config.signIn.account>;
+    expectTypeOf<Account["length"]>().toEqualTypeOf<1>();
+    expectTypeOf<keyof Account[0]>().toEqualTypeOf<"identity" | "event">();
     expectTypeOf<Session["data"]>().toEqualTypeOf<
       { source: "github" | "company" | "google" } | undefined
     >();
@@ -60,7 +62,7 @@ describe("Nitro provider configuration", () => {
     const config = defineUnauthConfig({
       signIn: {
         providers: { github: true, company },
-        async account(_, identity, { authz }) {
+        async account({ identity, authz }) {
           const name =
             identity.provider === "github" ? identity.profile.login : identity.profile.employee;
           const subject = identity.subject;
@@ -83,7 +85,7 @@ describe("Nitro provider configuration", () => {
       authz: {
         catalog: { permissions: ["profile:read"], places: { "/": ["tenant"] } },
         resolve: {
-          async subject(_, { session }) {
+          async subject({ session }) {
             return (await session.require()).user.id;
           },
         },
@@ -95,7 +97,7 @@ describe("Nitro provider configuration", () => {
     const external = defineUnauthConfig({
       signIn: {
         providers: { company },
-        account(_, identity, { authz }) {
+        account({ identity, authz }) {
           const subject = identity.profile.employee;
           return {
             user: { id: subject },
@@ -163,7 +165,7 @@ describe("Nitro provider configuration", () => {
     const config = defineUnauthConfig({
       signIn: {
         providers: { company },
-        onSuccess(event, identity) {
+        onSuccess({ identity, event }) {
           expectTypeOf(identity.profile.employee).toEqualTypeOf<string>();
           expectTypeOf(event).toEqualTypeOf<H3Event>();
         },

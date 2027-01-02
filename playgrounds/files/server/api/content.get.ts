@@ -1,6 +1,6 @@
 import { defineEventHandler, getQuery } from "nuxt/server";
 import type { Grants, PlaceKey } from "unauth/z";
-import { authz, sessionRequire } from "#unauth/server";
+import { authz } from "#unauth/server";
 import { evidence, invalid, missing, type Facts } from "../utils/policy";
 import { query, snapshot } from "../utils/storage";
 

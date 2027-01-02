@@ -15,7 +15,7 @@ pnpm dev:nitro
 
 Open `http://127.0.0.1:3000`. If you change the address, set `NITRO_UNAUTH_ORIGIN` to the exact origin before starting Nitro. Use HTTPS away from loopback. Keep the same random secret across restarts if existing cookies should remain readable. Don't use production credentials or real notes.
 
-Password login doesn't need provider credentials. For GitHub, [set the provider credentials](../../docs/session/providers.md#configure-a-provider) and register `/auth/github` on the same origin. AT Protocol uses a [separate handler](server/routes/auth/atproto.ts) because it needs a handle from the form and a restricted fetch for discovery. Use the loopback IP for its local callback. Connecting either identity starts with an explicit `POST` to `?intent=link`. Signing in again doesn't link accounts.
+Password login doesn't need provider credentials. For GitHub, [set the provider credentials](../../docs/3.frameworks/2.nitro/2.providers/0.index.md#configure-a-provider) and register `/auth/github` on the same origin. AT Protocol uses a [separate handler](server/routes/auth/atproto.ts) because it needs a handle from the form and a restricted fetch for discovery. Use the loopback IP for its local callback. Connecting either identity starts with an explicit `POST` to `?intent=link`. Signing in again doesn't link accounts.
 
 This version uses `NITRO_UNAUTH_SECRET` instead of `SESSION_PASSWORD` and `NITRO_AUTH_SECRET`. Sign in again after upgrading. The new cookie has a different name. The existing accounts database stays in place. The playground adds a `notes` table when it opens the database.
 

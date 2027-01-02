@@ -139,10 +139,42 @@ try {
     assert.doesNotMatch(shell, /Irene/);
     assert.equal(shared.headers.get("set-cookie"), null);
     const supplied = await fetch(origin + "/?supplied", { headers: { cookie: first } });
-    const html = await supplied.text();
-    assert.match(html, /id="session">true:Irene:success/);
-    assert.match(html, /id="global">unknown:unknown/);
-    assert.match(html, /id="loads">idle:-:-:idle/);
+    const provided = await supplied.text();
+    assert.match(provided, /id="session">true:Irene:success/);
+    assert.match(provided, /id="global">unknown:unknown/);
+    assert.match(provided, /id="loads">idle:-:-:idle/);
+    for (const [action, session, read, path = "/"] of [
+      ["personal", "true:Irene:success", "false"],
+      ["denied", "true:Irene:success", "true"],
+      ["invalid", "true:Irene:success", "true"],
+      ["shared", "::idle", "unknown", "/?shared"],
+      ["clear", "true:Irene:success", "true", "/?supplied"],
+      ["early", "true::success", "unknown"],
+      ["omit", "true::success", "unknown"],
+      ["guest", "false::success", "unknown"],
+    ]) {
+      const response = await fetch(origin + path, {
+        headers: { "cookie": action === "guest" ? "" : first, "x-action": action },
+      });
+      assert.equal(response.status, 200, action);
+      const html = await response.text();
+      assert.doesNotMatch(html, privateValues);
+      assert.ok(html.includes(`id="session">${session}<`), action);
+      assert.ok(html.includes(`id="global">${read}:unknown<`), action);
+      const cookies = response.headers.getSetCookie();
+      if (action === "personal") {
+        assert.match(html, /id="loads">idle:-:-:idle/);
+        assert.equal(response.headers.get("cache-control"), "no-store");
+        assert.ok(cookies.length);
+        assert.ok(cookies.every((cookie) => cookie.startsWith("__Host-unauth")));
+        const next = await fetch(origin + "/account?step", {
+          headers: { cookie: cookies.map((cookie) => cookie.split(";")[0]).join("; ") },
+        });
+        assert.deepEqual(await next.json(), { step: "personal" });
+      } else {
+        assert.equal(cookies.length, 0, action);
+      }
+    }
     for (const rotation of ["yes", "fail", "retry"]) {
       const rendered = await fetch(origin, {
         headers: { "cookie": first, "x-rotate": rotation },

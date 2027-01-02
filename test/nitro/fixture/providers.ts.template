@@ -26,7 +26,7 @@ export default defineUnauthConfig({
         default: throw new Error('Unexpected provider request');
       }
     },
-    account(_event, identity, { authz }) {
+    account({ identity, authz }) {
       const name = identity.provider === 'github' ? identity.profile.login : identity.profile.employee;
       const subject = identity.subject;
       const grants = authz.issue({
@@ -35,10 +35,10 @@ export default defineUnauthConfig({
       }, 'profile:read');
       return { user: { id: subject, name }, data: { tenant: 'PRIVATE' }, grants };
     },
-    reauthenticate(_event, { user, identity }) {
+    reauthenticate({ user, identity }) {
       return identity.provider === 'github' && user.id === String(identity.profile.id);
     },
-    link(_event, { user, identity }) {
+    link({ user, identity }) {
       return user.id === '1' && identity.provider === 'company';
     },
   },

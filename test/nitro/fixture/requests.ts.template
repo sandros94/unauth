@@ -8,13 +8,13 @@ export default defineUnauthConfig<User, Data>()({
   authz: {
     catalog: { permissions: ["draft:read", "draft:share"], places: { "/": ["draft"] } },
     resolve: {
-      async subject(_event, { session }) {
+      async subject({ session }) {
         return (await session.require()).user.id;
       },
-      evidence(_event, { subject }) {
+      evidence({ query: { subject } }) {
         return { rules: subject === 0 ? [{ subject, kind: "assign", value: "draft:read" }] : [] };
       },
-      async subjectWithEvidence(_event, { session, target }) {
+      async subjectWithEvidence({ session, query: { target } }) {
         const { user, data, grants } = await session.require();
         if (grants) return { subject: user.id, grants };
         return {
