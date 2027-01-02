@@ -1,6 +1,6 @@
 import { defineEventHandler, readBody } from "nuxt/server";
 import { validateRule } from "unauth/z";
-import { authz, sessionRequire } from "#unauth/server";
+import { authz } from "#unauth/server";
 import { SHARES } from "../../shared/catalog";
 import { evidence, forbidden, invalid, missing, type Facts } from "../utils/policy";
 import { change, declarations, field } from "../utils/changes";

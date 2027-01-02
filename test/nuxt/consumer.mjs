@@ -39,6 +39,8 @@ try {
     const run = (...args) => execFileSync("pnpm", args, { cwd, env, stdio: "inherit" });
     run("install", "--prefer-offline");
     run("exec", "nuxt", "prepare");
+    const appImports = await readFile(join(cwd, ".nuxt/imports.d.ts"), "utf8");
+    assert.doesNotMatch(appImports, /\b(?:defineUnauthConfig|isUnauthError|sessionRequire)\b/);
     run("exec", "vue-tsc", "--build", "--force");
     run(
       "exec",

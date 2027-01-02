@@ -1,6 +1,5 @@
 import { useKV } from "nitro/kv";
 import type { SessionContents } from "unauth/nitro/runtime";
-import { defineUnauthConfig } from "unauth/nuxt/config";
 import { kvSessionStore } from "unauth/session";
 
 import { CHAT, MODERATION } from "../shared/utils/chat";

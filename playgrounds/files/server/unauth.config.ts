@@ -1,4 +1,3 @@
-import { defineUnauthConfig } from "unauth/nuxt/config";
 import { catalog, ADMIN, ADMIN_ACTIONS } from "../shared/catalog";
 import { evidence, readAdmin } from "./utils/policy";
 

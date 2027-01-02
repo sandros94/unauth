@@ -1,5 +1,5 @@
 import { defineEventHandler } from "nuxt/server";
-import { authz, sessionPublic } from "#unauth/server";
+import { authz } from "#unauth/server";
 
 export default defineEventHandler(async (event) => {
   event.res.headers.set("Cache-Control", "no-store");

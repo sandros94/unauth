@@ -1,5 +1,5 @@
 import { defineEventHandler } from "nuxt/server";
-import { authz, sessionUpdate } from "#unauth/server";
+import { authz } from "#unauth/server";
 
 export default defineEventHandler(async (event) => {
   const subject = await requireBlogUser(event);

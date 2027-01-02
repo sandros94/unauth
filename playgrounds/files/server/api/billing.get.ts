@@ -1,5 +1,5 @@
 import { defineEventHandler } from "nuxt/server";
-import { authz, sessionRequire } from "#unauth/server";
+import { authz } from "#unauth/server";
 import { ADMIN } from "../../shared/catalog";
 import { evidence, forbidden, readAdmin } from "../utils/policy";
 

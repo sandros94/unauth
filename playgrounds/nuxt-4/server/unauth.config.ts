@@ -1,5 +1,3 @@
-import { defineUnauthConfig } from "unauth/nuxt/config";
-
 import { findOrCreateUser, linkIdentity } from "./utils/accounts";
 import { BLOG_CATALOG, readBlogEvidence } from "./utils/blog";
 

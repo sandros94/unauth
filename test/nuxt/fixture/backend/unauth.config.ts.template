@@ -1,4 +1,3 @@
-import { defineUnauthConfig } from 'unauth/nuxt/config';
 import { tenant } from '#server/account';
 import { drafts as catalog } from './vocabulary';
 

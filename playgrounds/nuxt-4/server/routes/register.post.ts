@@ -1,6 +1,6 @@
 import { createError, defineEventHandler, readBody } from "nuxt/server";
 
-import { authz, sessionCreate } from "#unauth/server";
+import { authz } from "#unauth/server";
 
 export default defineEventHandler(async (event) => {
   const body: { user?: unknown; password?: unknown } | undefined = await readBody(event);

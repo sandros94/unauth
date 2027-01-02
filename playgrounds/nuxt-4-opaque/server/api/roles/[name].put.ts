@@ -1,5 +1,4 @@
 import { createError, defineEventHandler, getRouterParam, readBody } from "nuxt/server";
-import { isUnauthError } from "unauth/error";
 import { BLOG, MAX_CUSTOM_ROLES, MAX_ROLE_ENTRIES } from "../../blog";
 import { blogRoles } from "../../db/schema";
 

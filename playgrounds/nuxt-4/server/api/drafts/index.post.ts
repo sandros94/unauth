@@ -1,7 +1,5 @@
 import { createError, defineEventHandler, readBody } from "nuxt/server";
 
-import { sessionRequire } from "#unauth/server";
-
 export default defineEventHandler(async (event) => {
   const { user } = await sessionRequire(event);
   const type = event.req.headers.get("content-type")?.split(";")[0];

@@ -1,8 +1,6 @@
 import { createError, defineHandler } from "nuxt/server";
 import { hash, verify } from "argon2";
 
-import { sessionCreate, sessionRead } from "#unauth/server";
-
 // All public demo accounts share the same practice password.
 let passwordHash: Promise<string> | undefined;
 

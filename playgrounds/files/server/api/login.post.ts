@@ -1,6 +1,6 @@
 import { createError, defineEventHandler, readBody } from "nuxt/server";
 import { hashPassword, verifyPassword } from "../password.ts";
-import { authz, sessionCreate, sessionPublic } from "#unauth/server";
+import { authz } from "#unauth/server";
 import { query } from "../utils/storage";
 import { invalid } from "../utils/policy";
 

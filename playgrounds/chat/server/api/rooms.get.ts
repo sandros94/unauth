@@ -1,7 +1,5 @@
 import { defineHandler, getQuery } from "nuxt/server";
 
-import { sessionRequire } from "#unauth/server";
-
 export default defineHandler(async (event) => {
   privateResponse(event);
   const { user } = await sessionRequire(event);

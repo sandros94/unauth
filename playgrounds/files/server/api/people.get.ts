@@ -1,5 +1,5 @@
 import { defineEventHandler, getQuery } from "nuxt/server";
-import { authz, sessionRequire } from "#unauth/server";
+import { authz } from "#unauth/server";
 import { ADMIN } from "../../shared/catalog";
 import { evidence, forbidden, invalid, type Facts } from "../utils/policy";
 import { query } from "../utils/storage";

@@ -1,4 +1,3 @@
-import { defineUnauthConfig } from "unauth/nuxt/config";
 import { BLOG } from "./blog";
 import { findOrCreateUser, linkIdentity } from "./utils/accounts";
 import { useAuthSession } from "./utils/session";
